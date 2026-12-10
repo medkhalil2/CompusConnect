@@ -1,0 +1,336 @@
+import { Component, inject, signal } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { Router, RouterModule, ActivatedRoute } from '@angular/router';
+import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
+import { MatCardModule } from '@angular/material/card';
+import { MatButtonModule } from '@angular/material/button';
+import { MatIconModule } from '@angular/material/icon';
+import { MatInputModule } from '@angular/material/input';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatSelectModule } from '@angular/material/select';
+import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatChipsModule } from '@angular/material/chips';
+import { ClubService } from '../../../core/services/club.service';
+import { AuthService } from '../../../core/services/auth.service';
+
+@Component({
+  selector: 'app-club-form',
+  standalone: true,
+  imports: [
+    CommonModule,
+    RouterModule,
+    ReactiveFormsModule,
+    MatCardModule,
+    MatButtonModule,
+    MatIconModule,
+    MatInputModule,
+    MatFormFieldModule,
+    MatSelectModule,
+    MatCheckboxModule,
+    MatProgressSpinnerModule,
+    MatChipsModule,
+  ],
+  template: `
+  <div class="club-form-page">
+    <header class="page-header">
+      <div>
+        <h1>{{ isEditing() ? 'Edit Club' : 'Create Club' }}</h1>
+        <p class="subtitle">{{ isEditing() ? 'Update club details' : 'Create a new club for the campus community' }}</p>
+      </div>
+    </header>
+
+    <form [formGroup]="clubForm" (ngSubmit)="onSubmit()" class="club-form">
+      <mat-card appearance="outlined" class="form-section">
+        <mat-card-header>
+          <mat-card-title>Basic Information</mat-card-title>
+        </mat-card-header>
+        <mat-card-content>
+          <mat-form-field appearance="outline" class="full-width">
+            <mat-label>Club Name</mat-label>
+            <input matInput formControlName="name" required maxlength="100">
+            <mat-icon matPrefix>groups</mat-icon>
+            @if (clubForm.get('name')?.hasError('required')) {
+              <mat-error>Name is required</mat-error>
+            }
+          </mat-form-field>
+
+          <mat-form-field appearance="outline" class="full-width">
+            <mat-label>Short Description</mat-label>
+            <textarea matInput formControlName="shortDescription" rows="2" maxlength="200"></textarea>
+            <mat-hint align="end">{{ clubForm.get('shortDescription')?.value?.length || 0 }}/200</mat-hint>
+          </mat-form-field>
+
+          <mat-form-field appearance="outline" class="full-width">
+            <mat-label>Full Description</mat-label>
+            <textarea matInput formControlName="description" rows="5" required></textarea>
+            @if (clubForm.get('description')?.hasError('required')) {
+              <mat-error>Description is required</mat-error>
+            }
+          </mat-form-field>
+
+          <div class="form-row">
+            <mat-form-field appearance="outline" class="full-width">
+              <mat-label>Category</mat-label>
+              <input matInput formControlName="category" required placeholder="e.g., Technology, Arts, Sports">
+              <mat-icon matPrefix>category</mat-icon>
+              @if (clubForm.get('category')?.hasError('required')) {
+                <mat-error>Category is required</mat-error>
+              }
+            </mat-form-field>
+          </div>
+        </mat-card-content>
+      </mat-card>
+
+      <mat-card appearance="outlined" class="form-section">
+        <mat-card-header>
+          <mat-card-title>Settings</mat-card-title>
+        </mat-card-header>
+        <mat-card-content>
+          <div class="checkbox-row">
+            <mat-checkbox formControlName="isPublic">Public club (anyone can discover)</mat-checkbox>
+            <mat-checkbox formControlName="requiresApproval">Require approval to join</mat-checkbox>
+          </div>
+        </mat-card-content>
+      </mat-card>
+
+      <mat-card appearance="outlined" class="form-section">
+        <mat-card-header>
+          <mat-card-title>Social Links (optional)</mat-card-title>
+        </mat-card-header>
+        <mat-card-content>
+          <div class="form-row">
+            <mat-form-field appearance="outline" class="full-width">
+              <mat-label>Website</mat-label>
+              <input matInput formControlName="website" placeholder="https://example.com">
+              <mat-icon matPrefix>language</mat-icon>
+            </mat-form-field>
+            <mat-form-field appearance="outline" class="full-width">
+              <mat-label>Instagram</mat-label>
+              <input matInput formControlName="instagram" placeholder="@clubname">
+              <mat-icon matPrefix>camera_alt</mat-icon>
+            </mat-form-field>
+          </div>
+          <div class="form-row">
+            <mat-form-field appearance="outline" class="full-width">
+              <mat-label>LinkedIn</mat-label>
+              <input matInput formControlName="linkedin" placeholder="club-name">
+              <mat-icon matPrefix>work</mat-icon>
+            </mat-form-field>
+            <mat-form-field appearance="outline" class="full-width">
+              <mat-label>Discord</mat-label>
+              <input matInput formControlName="discord" placeholder="https://discord.gg/...">
+              <mat-icon matPrefix>chat</mat-icon>
+            </mat-form-field>
+          </div>
+        </mat-card-content>
+      </mat-card>
+
+      <mat-card appearance="outlined" class="form-section">
+        <mat-card-header>
+          <mat-card-title>Tags</mat-card-title>
+        </mat-card-header>
+        <mat-card-content>
+          <div class="tags-input">
+            <mat-form-field appearance="outline" class="tag-field">
+              <mat-label>Add tag</mat-label>
+              <input matInput #tagInput (keydown.enter)="addTag(tagInput)" placeholder="Press Enter to add">
+            </mat-form-field>
+            <div class="tags-list">
+              @for (tag of tags(); track tag) {
+                <mat-chip (removed)="removeTag(tag)">{{ tag }}</mat-chip>
+              }
+            </div>
+          </div>
+        </mat-card-content>
+      </mat-card>
+
+      <div class="form-actions">
+        <button mat-button type="button" routerLink="/clubs">Cancel</button>
+        <button mat-raised-button color="primary" type="submit" [disabled]="clubForm.invalid || loading()">
+          <mat-spinner diameter="20" *ngIf="loading()"></mat-spinner>
+          <span>{{ isEditing() ? 'Update Club' : 'Create Club' }}</span>
+        </button>
+      </div>
+    </form>
+  </div>
+  `,
+  styles: [`
+  .club-form-page {
+    max-width: 800px;
+    margin: 0 auto;
+  }
+
+  .page-header {
+    margin-bottom: 24px;
+  }
+
+  .page-header h1 {
+    margin: 0 0 4px;
+    font-size: 1.75rem;
+    font-weight: 700;
+  }
+
+  .subtitle {
+    margin: 0;
+    color: #6b7280;
+    font-size: 1rem;
+  }
+
+  .club-form {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .form-section {
+    overflow: visible;
+  }
+
+  .full-width {
+    width: 100%;
+  }
+
+  .form-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+
+  .checkbox-row {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .tags-input {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .tag-field {
+    width: 300px;
+  }
+
+  .tags-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .form-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    padding-top: 8px;
+  }
+
+  .form-actions button[mat-raised-button] {
+    min-width: 160px;
+  }
+
+  @media (max-width: 640px) {
+    .form-row {
+      grid-template-columns: 1fr;
+    }
+  }
+  `],
+})
+export class ClubFormComponent {
+  private router = inject(Router);
+  private route = inject(ActivatedRoute);
+  private fb = inject(FormBuilder);
+  clubService = inject(ClubService);
+  auth = inject(AuthService);
+
+  clubId = this.route.snapshot.paramMap.get('id');
+  isEditing = signal(false);
+  loading = signal(false);
+  tags = signal<string[]>([]);
+
+  clubForm: FormGroup;
+
+  constructor() {
+    this.clubForm = this.fb.group({
+      name: ['', Validators.required],
+      shortDescription: [''],
+      description: ['', Validators.required],
+      category: ['', Validators.required],
+      isPublic: [true],
+      requiresApproval: [false],
+      website: [''],
+      instagram: [''],
+      linkedin: [''],
+      discord: [''],
+    });
+
+    if (this.clubId) {
+      this.isEditing.set(true);
+      this.loadClub();
+    }
+  }
+
+  async loadClub(): Promise<void> {
+    if (!this.clubId) return;
+    const club = await this.clubService.getClub(this.clubId);
+    if (club) {
+      this.clubForm.patchValue({
+        name: club.name,
+        shortDescription: club.shortDescription,
+        description: club.description,
+        category: club.category,
+        isPublic: club.isPublic,
+        requiresApproval: club.requiresApproval,
+        website: club.socialLinks?.website,
+        instagram: club.socialLinks?.instagram,
+        linkedin: club.socialLinks?.linkedin,
+        discord: club.socialLinks?.discord,
+      });
+      this.tags.set(club.tags);
+    }
+  }
+
+  addTag(input: HTMLInputElement): void {
+    const value = input.value.trim();
+    if (value && !this.tags().includes(value)) {
+      this.tags.update(t => [...t, value]);
+    }
+    input.value = '';
+  }
+
+  removeTag(tag: string): void {
+    this.tags.update(t => t.filter(t => t !== tag));
+  }
+
+  async onSubmit(): Promise<void> {
+    if (this.clubForm.invalid) return;
+    this.loading.set(true);
+    try {
+      const user = this.auth.currentUser();
+      if (!user) throw new Error('Not authenticated');
+
+      const data = {
+        ...this.clubForm.value,
+        tags: this.tags(),
+        presidentId: user.id,
+        presidentName: `${user.firstName} ${user.lastName}`,
+        socialLinks: {
+          website: this.clubForm.value.website || undefined,
+          instagram: this.clubForm.value.instagram || undefined,
+          linkedin: this.clubForm.value.linkedin || undefined,
+          discord: this.clubForm.value.discord || undefined,
+        },
+      };
+
+      if (this.isEditing() && this.clubId) {
+        await this.clubService.updateClub(this.clubId, data);
+      } else {
+        await this.clubService.createClub(data);
+      }
+      this.router.navigate(['/clubs']);
+    } finally {
+      this.loading.set(false);
+    }
+  }
+}

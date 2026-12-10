@@ -1,0 +1,499 @@
+@use '@angular/material' as mat;
+
+/* ==========================================================================
+   CAMPUSCONNECT DESIGN SYSTEM - EPISUP UNIVERSITY
+   Palette & Typography strictly following specifications:
+   - Primary: #9E1B32 (Crimson Maroon)
+   - Secondary: #0F172A (Deep Slate / Navy Charcoal)
+   - Tertiary: #1E3A8A (Deep Royal Blue)
+   - Neutral: #64748B (Slate Gray)
+   - Headline: Plus Jakarta Sans
+   - Body: Inter
+   - Label / Code: JetBrains Mono
+   ========================================================================== */
+
+:root {
+  /* Brand Colors */
+  --primary: #9E1B32;
+  --primary-hover: #821527;
+  --primary-active: #690f1e;
+  --primary-light: #fdf2f4;
+  --primary-tint: #fae1e6;
+  --primary-border: #f5b3bf;
+  
+  --secondary: #0F172A;
+  --secondary-hover: #1e293b;
+  --secondary-light: #f1f5f9;
+
+  --tertiary: #1E3A8A;
+  --tertiary-hover: #172554;
+  --tertiary-light: #eff6ff;
+
+  --neutral-900: #0f172a;
+  --neutral-800: #1e293b;
+  --neutral-700: #334155;
+  --neutral-600: #475569;
+  --neutral-500: #64748B;
+  --neutral-400: #94a3b8;
+  --neutral-300: #cbd5e1;
+  --neutral-200: #e2e8f0;
+  --neutral-100: #f1f5f9;
+  --neutral-50: #f8fafc;
+
+  /* Semantic */
+  --success: #16a34a;
+  --success-bg: #ecfdf5;
+  --success-border: #a7f3d0;
+  --warning: #d97706;
+  --warning-bg: #fffbeb;
+  --warning-border: #fde68a;
+  --error: #dc2626;
+  --error-bg: #fef2f2;
+  --error-border: #fecaca;
+  --info: #2563eb;
+  --info-bg: #eff6ff;
+  --info-border: #bfdbfe;
+
+  /* Surfaces & Borders */
+  --bg-page: #f8fafc;
+  --bg-card: #ffffff;
+  --border-subtle: #e2e8f0;
+  --border-strong: #cbd5e1;
+  --header-height: 64px;
+
+  /* Typography */
+  --font-headline: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+/* Angular Material Theming */
+@include mat.core();
+
+$campus-connect-theme: mat.define-theme((
+  color: (
+    theme-type: light,
+    primary: mat.$red-palette,
+    tertiary: mat.$blue-palette,
+  ),
+  density: (
+    scale: 0,
+  )
+));
+
+@include mat.typography-hierarchy($campus-connect-theme);
+
+html {
+  @include mat.all-component-themes($campus-connect-theme);
+
+  /* Brand overrides of Material system tokens */
+  --mat-sys-primary: var(--primary);
+  --mat-sys-on-primary: #ffffff;
+  --mat-sys-primary-container: var(--primary-tint);
+  --mat-sys-on-primary-container: var(--primary-active);
+  --mat-sys-surface-tint: var(--primary);
+  --mat-sys-inverse-primary: var(--primary-border);
+  --mat-sys-tertiary: var(--tertiary);
+  --mat-sys-on-tertiary: #ffffff;
+  --mat-sys-tertiary-container: var(--tertiary-light);
+  --mat-sys-on-tertiary-container: var(--tertiary-hover);
+  --mat-sys-secondary: var(--secondary);
+  --mat-sys-secondary-container: var(--primary-light);
+  --mat-sys-on-secondary-container: var(--primary-active);
+}
+
+/* Base reset */
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg-page);
+  color: var(--secondary);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+h1, h2, h3, h4, h5, h6,
+.font-headline {
+  font-family: var(--font-headline);
+  color: var(--secondary);
+  letter-spacing: -0.02em;
+  margin-top: 0;
+}
+
+p, span, div, a, button, input, textarea, select,
+.font-body {
+  font-family: var(--font-body);
+}
+
+code, kbd, pre, .font-mono, .label-mono {
+  font-family: var(--font-mono);
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* Common Card Style */
+.episup-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04), 0 1px 2px rgba(15, 23, 42, 0.02);
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.episup-card-hover:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.08), 0 8px 10px -6px rgba(15, 23, 42, 0.04);
+  border-color: #cbd5e1;
+}
+
+/* Buttons from Design System */
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background-color: var(--primary);
+  color: #ffffff !important;
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 0.875rem;
+  padding: 9px 18px;
+  border-radius: 8px;
+  border: none;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background-color 0.15s ease, transform 0.1s ease;
+
+  &:hover {
+    background-color: var(--primary-hover);
+    color: #ffffff !important;
+  }
+  &:active {
+    background-color: var(--primary-active);
+  }
+  &:disabled {
+    background-color: #e2e8f0;
+    color: #94a3b8 !important;
+    cursor: not-allowed;
+  }
+}
+
+.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background-color: var(--neutral-100);
+  color: var(--secondary) !important;
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 0.875rem;
+  padding: 9px 18px;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  cursor: pointer;
+  text-decoration: none;
+  transition: all 0.15s ease;
+
+  &:hover {
+    background-color: #e2e8f0;
+    border-color: #cbd5e1;
+  }
+}
+
+.btn-inverted {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background-color: var(--secondary);
+  color: #ffffff !important;
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 0.875rem;
+  padding: 9px 18px;
+  border-radius: 8px;
+  border: none;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background-color 0.15s ease;
+
+  &:hover {
+    background-color: var(--secondary-hover);
+  }
+}
+
+.btn-outlined {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background-color: transparent;
+  color: var(--primary) !important;
+  border: 1px solid var(--primary);
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 0.875rem;
+  padding: 8px 17px;
+  border-radius: 8px;
+  cursor: pointer;
+  text-decoration: none;
+  transition: all 0.15s ease;
+
+  &:hover {
+    background-color: var(--primary-light);
+  }
+}
+
+.btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background-color: transparent;
+  color: var(--neutral-600) !important;
+  border: 1px solid transparent;
+  font-family: var(--font-body);
+  font-weight: 500;
+  font-size: 0.875rem;
+  padding: 8px 14px;
+  border-radius: 8px;
+  cursor: pointer;
+  text-decoration: none;
+  transition: all 0.15s ease;
+
+  &:hover {
+    background-color: var(--neutral-100);
+    color: var(--secondary) !important;
+  }
+}
+
+/* Badge Tags & Labels (using JetBrains Mono) */
+.badge-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-mono);
+  font-size: 0.725rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 3px 9px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  line-height: 1.4;
+
+  &.badge-crimson {
+    background: var(--primary-light);
+    color: var(--primary);
+    border-color: var(--primary-border);
+  }
+  &.badge-dark {
+    background: var(--secondary);
+    color: #ffffff;
+  }
+  &.badge-blue {
+    background: #eff6ff;
+    color: #1d4ed8;
+    border-color: #bfdbfe;
+  }
+  &.badge-green {
+    background: #ecfdf5;
+    color: #047857;
+    border-color: #a7f3d0;
+  }
+  &.badge-amber {
+    background: #fffbeb;
+    color: #b45309;
+    border-color: #fde68a;
+  }
+  &.badge-purple {
+    background: #faf5ff;
+    color: #7e22ce;
+    border-color: #e9d5ff;
+  }
+  &.badge-neutral {
+    background: #f1f5f9;
+    color: var(--neutral-600);
+    border-color: var(--neutral-200);
+  }
+}
+
+/* Category & General Pill */
+.category-pill {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  padding: 3px 8px;
+  border-radius: 4px;
+  text-transform: uppercase;
+  background: #f1f5f9;
+  color: var(--neutral-700);
+
+  &.academic { background: #e0f2fe; color: #0369a1; }
+  &.workshop { background: #fdf2f4; color: #9e1b32; }
+  &.career { background: #fef3c7; color: #92400e; }
+  &.cultural { background: #fae8ff; color: #86198f; }
+  &.sports { background: #e0e7ff; color: #3730a3; }
+  &.service { background: #dcfce7; color: #166534; }
+}
+
+/* Status Indicator Dot */
+.status-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+
+  &::before {
+    content: '';
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+  }
+
+  &.status-open {
+    color: #047857;
+    &::before { background-color: #10b981; }
+  }
+  &.status-few {
+    color: #b45309;
+    &::before { background-color: #f59e0b; }
+  }
+  &.status-waitlist {
+    color: #1d4ed8;
+    &::before { background-color: #3b82f6; }
+  }
+  &.status-closed {
+    color: #64748b;
+    &::before { background-color: #94a3b8; }
+  }
+}
+
+/* Progress bar styled with Primary Crimson */
+.episup-progress-track {
+  height: 6px;
+  background-color: #e2e8f0;
+  border-radius: 3px;
+  overflow: hidden;
+  position: relative;
+
+  .episup-progress-fill {
+    height: 100%;
+    background-color: var(--primary);
+    border-radius: 3px;
+    transition: width 0.4s ease;
+  }
+}
+
+/* Global inputs styling */
+.episup-input {
+  background: #ffffff;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  padding: 8px 14px;
+  font-family: var(--font-body);
+  font-size: 0.875rem;
+  color: var(--secondary);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  outline: none;
+
+  &:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(158, 27, 50, 0.15);
+  }
+  &::placeholder {
+    color: var(--neutral-400);
+  }
+}
+
+/* Footer layout */
+.app-footer {
+  background: #ffffff;
+  border-top: 1px solid var(--border-subtle);
+  padding: 18px 32px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.8125rem;
+  color: var(--neutral-500);
+  font-family: var(--font-body);
+
+  .footer-left {
+    font-weight: 600;
+    color: var(--neutral-700);
+  }
+  .footer-right {
+    font-size: 0.775rem;
+    color: var(--neutral-400);
+  }
+
+  @media (max-width: 768px) {
+    flex-direction: column;
+    gap: 8px;
+    text-align: center;
+    padding: 16px;
+  }
+}
+
+/* Layout container */
+.page-container {
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 24px 28px 48px;
+
+  @media (max-width: 768px) {
+    padding: 16px 16px 36px;
+  }
+}
+
+/* Angular Material Global Overlay, Menu & Dropdown Solid Surface (Zero Transparency) */
+.cdk-overlay-container {
+  z-index: 2000;
+}
+
+.mat-mdc-menu-panel,
+.mdc-menu-surface,
+.mat-mdc-menu-content,
+.mat-mdc-select-panel,
+.mat-mdc-autocomplete-panel,
+.mat-mdc-dialog-container .mdc-dialog__surface {
+  background-color: #ffffff !important;
+  background: #ffffff !important;
+  opacity: 1 !important;
+  box-shadow: 0 14px 40px rgba(15, 23, 42, 0.16), 0 0 0 1px #e2e8f0 !important;
+  border-radius: 12px !important;
+}
+
+.mat-mdc-menu-item {
+  color: var(--secondary) !important;
+  font-family: var(--font-body) !important;
+
+  &:hover {
+    background-color: #f1f5f9 !important;
+  }
+}

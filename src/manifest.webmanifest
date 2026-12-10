@@ -1,0 +1,47 @@
+{
+  "name": "CampusConnect • Episup University",
+  "short_name": "CampusConnect",
+  "description": "Centralized campus life platform for Episup University. Discover events, join clubs, receive announcements.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F8FAFC",
+  "theme_color": "#9E1B32",
+  "orientation": "portrait-primary",
+  "scope": "/",
+  "lang": "en",
+  "categories": ["education", "productivity", "social"],
+  "icons": [
+    {
+      "src": "assets/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "screenshots": [],
+  "shortcuts": [
+    {
+      "name": "Events",
+      "short_name": "Events",
+      "description": "Browse and register for campus events",
+      "url": "/events",
+      "icons": [{ "src": "assets/icons/icon.svg", "sizes": "96x96" }]
+    },
+    {
+      "name": "Clubs",
+      "short_name": "Clubs",
+      "description": "Discover and join student clubs",
+      "url": "/clubs",
+      "icons": [{ "src": "assets/icons/icon.svg", "sizes": "96x96" }]
+    },
+    {
+      "name": "Calendar",
+      "short_name": "Calendar",
+      "description": "View your personal event calendar",
+      "url": "/calendar",
+      "icons": [{ "src": "assets/icons/icon.svg", "sizes": "96x96" }]
+    }
+  ],
+  "prefer_related_applications": false,
+  "related_applications": []
+}

@@ -1,0 +1,374 @@
+import { Component, inject, signal } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { Router, RouterModule, ActivatedRoute } from '@angular/router';
+import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
+import { MatCardModule } from '@angular/material/card';
+import { MatButtonModule } from '@angular/material/button';
+import { MatIconModule } from '@angular/material/icon';
+import { MatInputModule } from '@angular/material/input';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatSelectModule } from '@angular/material/select';
+import { MatDatepickerModule } from '@angular/material/datepicker';
+import { MatNativeDateModule } from '@angular/material/core';
+import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatChipsModule } from '@angular/material/chips';
+import { EventService } from '../../../core/services/event.service';
+import { AuthService } from '../../../core/services/auth.service';
+import { EventCategory, EventStatus } from '../../../core/models';
+
+@Component({
+  selector: 'app-event-form',
+  standalone: true,
+  imports: [
+    CommonModule,
+    RouterModule,
+    ReactiveFormsModule,
+    MatCardModule,
+    MatButtonModule,
+    MatIconModule,
+    MatInputModule,
+    MatFormFieldModule,
+    MatSelectModule,
+    MatDatepickerModule,
+    MatNativeDateModule,
+    MatCheckboxModule,
+    MatProgressSpinnerModule,
+    MatChipsModule,
+  ],
+  template: `
+  <div class="event-form-page">
+    <header class="page-header">
+      <div>
+        <h1>{{ isEditing() ? 'Edit Event' : 'Create Event' }}</h1>
+        <p class="subtitle">{{ isEditing() ? 'Update event details' : 'Create a new event for the campus community' }}</p>
+      </div>
+    </header>
+
+    <form [formGroup]="eventForm" (ngSubmit)="onSubmit()" class="event-form">
+      <mat-card appearance="outlined" class="form-section">
+        <mat-card-header>
+          <mat-card-title>Basic Information</mat-card-title>
+        </mat-card-header>
+        <mat-card-content>
+          <mat-form-field appearance="outline" class="full-width">
+            <mat-label>Event Title</mat-label>
+            <input matInput formControlName="title" required maxlength="100">
+            <mat-icon matPrefix>title</mat-icon>
+            @if (eventForm.get('title')?.hasError('required')) {
+              <mat-error>Title is required</mat-error>
+            }
+            <mat-hint align="end">{{ eventForm.get('title')?.value?.length || 0 }}/100</mat-hint>
+          </mat-form-field>
+
+          <mat-form-field appearance="outline" class="full-width">
+            <mat-label>Short Description</mat-label>
+            <textarea matInput formControlName="shortDescription" rows="2" maxlength="200"></textarea>
+            <mat-hint align="end">{{ eventForm.get('shortDescription')?.value?.length || 0 }}/200</mat-hint>
+          </mat-form-field>
+
+          <mat-form-field appearance="outline" class="full-width">
+            <mat-label>Full Description</mat-label>
+            <textarea matInput formControlName="description" rows="5" required></textarea>
+            @if (eventForm.get('description')?.hasError('required')) {
+              <mat-error>Description is required</mat-error>
+            }
+          </mat-form-field>
+
+          <div class="form-row">
+            <mat-form-field appearance="outline" class="full-width">
+              <mat-label>Category</mat-label>
+              <mat-select formControlName="category" required>
+                @for (cat of categories; track cat) {
+                  <mat-option [value]="cat">{{ EventService.getCategoryLabel(cat) }}</mat-option>
+                }
+              </mat-select>
+              @if (eventForm.get('category')?.hasError('required')) {
+                <mat-error>Category is required</mat-error>
+              }
+            </mat-form-field>
+
+            <mat-form-field appearance="outline" class="full-width">
+              <mat-label>Status</mat-label>
+              <mat-select formControlName="status" required>
+                @for (stat of statuses; track stat) {
+                  <mat-option [value]="stat">{{ EventService.getStatusLabel(stat) }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+          </div>
+        </mat-card-content>
+      </mat-card>
+
+      <mat-card appearance="outlined" class="form-section">
+        <mat-card-header>
+          <mat-card-title>Date & Location</mat-card-title>
+        </mat-card-header>
+        <mat-card-content>
+          <div class="form-row">
+            <mat-form-field appearance="outline" class="full-width">
+              <mat-label>Start Date & Time</mat-label>
+              <input matInput [matDatepicker]="startPicker" formControlName="startDate" required>
+              <mat-datepicker-toggle matSuffix [for]="startPicker"></mat-datepicker-toggle>
+              <mat-datepicker #startPicker></mat-datepicker>
+              @if (eventForm.get('startDate')?.hasError('required')) {
+                <mat-error>Start date is required</mat-error>
+              }
+            </mat-form-field>
+
+            <mat-form-field appearance="outline" class="full-width">
+              <mat-label>End Date & Time</mat-label>
+              <input matInput [matDatepicker]="endPicker" formControlName="endDate" required>
+              <mat-datepicker-toggle matSuffix [for]="endPicker"></mat-datepicker-toggle>
+              <mat-datepicker #endPicker></mat-datepicker>
+              @if (eventForm.get('endDate')?.hasError('required')) {
+                <mat-error>End date is required</mat-error>
+              }
+            </mat-form-field>
+          </div>
+
+          <mat-form-field appearance="outline" class="full-width">
+            <mat-label>Location</mat-label>
+            <input matInput formControlName="location" required placeholder="e.g., Main Campus Hall A">
+            <mat-icon matPrefix>location_on</mat-icon>
+            @if (eventForm.get('location')?.hasError('required')) {
+              <mat-error>Location is required</mat-error>
+            }
+          </mat-form-field>
+
+          <div class="form-row">
+            <mat-form-field appearance="outline" class="full-width">
+              <mat-label>Max Capacity (optional)</mat-label>
+              <input matInput type="number" formControlName="maxCapacity" min="1">
+              <mat-icon matPrefix>people</mat-icon>
+              <mat-hint>Leave empty for unlimited</mat-hint>
+            </mat-form-field>
+
+            <mat-form-field appearance="outline" class="full-width">
+              <mat-label>Meeting URL (for online events)</mat-label>
+              <input matInput formControlName="meetingUrl" placeholder="https://zoom.us/...">
+              <mat-icon matPrefix>videocam</mat-icon>
+            </mat-form-field>
+          </div>
+
+          <div class="checkbox-row">
+            <mat-checkbox formControlName="isOnline">This is an online event</mat-checkbox>
+            <mat-checkbox formControlName="waitlistEnabled">Enable waitlist when full</mat-checkbox>
+          </div>
+        </mat-card-content>
+      </mat-card>
+
+      <mat-card appearance="outlined" class="form-section">
+        <mat-card-header>
+          <mat-card-title>Tags</mat-card-title>
+        </mat-card-header>
+        <mat-card-content>
+          <div class="tags-input">
+            <mat-form-field appearance="outline" class="tag-field">
+              <mat-label>Add tag</mat-label>
+              <input matInput #tagInput (keydown.enter)="addTag(tagInput)" placeholder="Press Enter to add">
+            </mat-form-field>
+            <div class="tags-list">
+              @for (tag of tags(); track tag) {
+                <mat-chip (removed)="removeTag(tag)">{{ tag }}</mat-chip>
+              }
+            </div>
+          </div>
+        </mat-card-content>
+      </mat-card>
+
+      <div class="form-actions">
+        <button mat-button type="button" routerLink="/events">Cancel</button>
+        <button mat-raised-button color="primary" type="submit" [disabled]="eventForm.invalid || loading()">
+          <mat-spinner diameter="20" *ngIf="loading()"></mat-spinner>
+          <span>{{ isEditing() ? 'Update Event' : 'Create Event' }}</span>
+        </button>
+      </div>
+    </form>
+  </div>
+  `,
+  styles: [`
+  .event-form-page {
+    max-width: 800px;
+    margin: 0 auto;
+  }
+
+  .page-header {
+    margin-bottom: 24px;
+  }
+
+  .page-header h1 {
+    margin: 0 0 4px;
+    font-size: 1.75rem;
+    font-weight: 700;
+  }
+
+  .subtitle {
+    margin: 0;
+    color: #6b7280;
+    font-size: 1rem;
+  }
+
+  .event-form {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .form-section {
+    overflow: visible;
+  }
+
+  .full-width {
+    width: 100%;
+  }
+
+  .form-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+
+  .checkbox-row {
+    display: flex;
+    gap: 24px;
+    flex-wrap: wrap;
+  }
+
+  .tags-input {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .tag-field {
+    width: 300px;
+  }
+
+  .tags-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .form-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    padding-top: 8px;
+  }
+
+  .form-actions button[mat-raised-button] {
+    min-width: 160px;
+  }
+
+  @media (max-width: 640px) {
+    .form-row {
+      grid-template-columns: 1fr;
+    }
+
+    .checkbox-row {
+      flex-direction: column;
+      gap: 8px;
+    }
+  }
+  `],
+})
+export class EventFormComponent {
+  private router = inject(Router);
+  private route = inject(ActivatedRoute);
+  private fb = inject(FormBuilder);
+  eventService = inject(EventService);
+  auth = inject(AuthService);
+
+  eventId = this.route.snapshot.paramMap.get('id');
+  isEditing = signal(false);
+  loading = signal(false);
+  tags = signal<string[]>([]);
+
+  categories: EventCategory[] = ['academic', 'social', 'sports', 'cultural', 'career', 'workshop', 'other'];
+  statuses: EventStatus[] = ['draft', 'published', 'cancelled', 'completed'];
+
+  eventForm: FormGroup;
+
+  constructor() {
+    this.eventForm = this.fb.group({
+      title: ['', Validators.required],
+      shortDescription: [''],
+      description: ['', Validators.required],
+      category: ['academic' as EventCategory, Validators.required],
+      status: ['draft' as EventStatus, Validators.required],
+      startDate: [null, Validators.required],
+      endDate: [null, Validators.required],
+      location: ['', Validators.required],
+      isOnline: [false],
+      meetingUrl: [''],
+      maxCapacity: [null],
+      waitlistEnabled: [true],
+    });
+
+    if (this.eventId) {
+      this.isEditing.set(true);
+      this.loadEvent();
+    }
+  }
+
+  async loadEvent(): Promise<void> {
+    if (!this.eventId) return;
+    const event = await this.eventService.getEvent(this.eventId);
+    if (event) {
+      this.eventForm.patchValue({
+        title: event.title,
+        shortDescription: event.shortDescription,
+        description: event.description,
+        category: event.category,
+        status: event.status,
+        startDate: new Date(event.startDate),
+        endDate: new Date(event.endDate),
+        location: event.location,
+        isOnline: event.isOnline,
+        meetingUrl: event.meetingUrl,
+        maxCapacity: event.maxCapacity,
+        waitlistEnabled: event.waitlistEnabled,
+      });
+      this.tags.set(event.tags);
+    }
+  }
+
+  addTag(input: HTMLInputElement): void {
+    const value = input.value.trim();
+    if (value && !this.tags().includes(value)) {
+      this.tags.update(t => [...t, value]);
+    }
+    input.value = '';
+  }
+
+  removeTag(tag: string): void {
+    this.tags.update(t => t.filter(t => t !== tag));
+  }
+
+  async onSubmit(): Promise<void> {
+    if (this.eventForm.invalid) return;
+    this.loading.set(true);
+    try {
+      const data = { ...this.eventForm.value, tags: this.tags() };
+      if (this.isEditing() && this.eventId) {
+        await this.eventService.updateEvent(this.eventId, data);
+      } else {
+        const user = this.auth.currentUser();
+        if (!user) throw new Error('Not authenticated');
+        await this.eventService.createEvent({
+          ...data,
+          organizerId: user.id,
+          organizerName: `${user.firstName} ${user.lastName}`,
+          currentRegistrations: 0,
+        });
+      }
+      this.router.navigate(['/events']);
+    } finally {
+      this.loading.set(false);
+    }
+  }
+
+  protected EventService = EventService;
+}
