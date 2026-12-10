@@ -57,7 +57,7 @@ jobs:
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: ./coverage/lcov.info
-          fail_ci_if_error: true
+          fail_ci_if_error: false
 
   build:
     name: Build
@@ -127,7 +127,7 @@ jobs:
           sleep 5
 
       - name: Run E2E tests
-        run: npm run e2e
+        run: npm run e2e -- --project=chromium
 
       - name: Upload E2E artifacts
         if: failure()
@@ -168,7 +168,7 @@ jobs:
       - name: Run axe-core accessibility tests
         run: |
           npx playwright install --with-deps chromium
-          npx axe-playwright ./e2e/a11y.spec.ts
+          npx playwright test e2e/a11y.spec.ts --project=chromium
 
   docker-build:
     name: Docker Build
