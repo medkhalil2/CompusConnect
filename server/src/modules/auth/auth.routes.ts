@@ -22,6 +22,18 @@ const loginLimiter = rateLimit({
   handler: (_req, _res, next) => next(new ApiError(429, 'RATE_LIMITED', 'Too many failed login attempts; try again later')),
 });
 
+/** Caps wrong-current-password guesses per authenticated user, so a stolen access token cannot brute-force it. */
+const passwordLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  store: loginLimiterStore,
+  skipSuccessfulRequests: true,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  keyGenerator: (req) => `password|${req.user!.id}`,
+  handler: (_req, _res, next) => next(new ApiError(429, 'RATE_LIMITED', 'Too many failed attempts; try again later')),
+});
+
 /** Express 5 forwards rejected promises from async handlers to the error handler. */
 export const authRouter = Router();
 
@@ -31,5 +43,5 @@ authRouter.post('/refresh', c.refresh);
 authRouter.post('/logout', c.logout);
 authRouter.get('/me', requireAuth, c.me);
 authRouter.patch('/profile', requireAuth, validate({ body: profileSchema }), c.updateProfile);
-authRouter.patch('/password', requireAuth, validate({ body: passwordSchema }), c.changePassword);
+authRouter.patch('/password', requireAuth, validate({ body: passwordSchema }), passwordLimiter, c.changePassword);
 authRouter.delete('/account', requireAuth, c.deleteAccount);

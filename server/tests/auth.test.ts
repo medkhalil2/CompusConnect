@@ -1,5 +1,10 @@
 import bcrypt from 'bcryptjs';
+import express from 'express';
+import request from 'supertest';
 import { Types } from 'mongoose';
+import { requireAuth } from '../src/middleware/auth';
+import { errorHandler } from '../src/middleware/error-handler';
+import { sha256, signAccessToken } from '../src/lib/tokens';
 import { Club, Event, Membership, Registration, RefreshToken, User } from '../src/models';
 import { BCRYPT_COST } from '../src/lib/password';
 import { loginLimiterStore } from '../src/modules/auth/auth.routes';
@@ -101,7 +106,7 @@ describe('auth', () => {
     const raw = cookieValue(refreshCookie(res));
     const rows = await RefreshToken.find().lean();
     expect(rows).toHaveLength(1);
-    expect(rows[0]!.tokenHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(rows[0]!.tokenHash).toBe(sha256(raw));
     expect(rows[0]!.tokenHash).not.toBe(raw);
   });
 
@@ -186,6 +191,7 @@ describe('auth', () => {
   it('revokes the whole family and returns 401 TOKEN_REUSED when a rotated refresh token is replayed', async () => {
     await makeUser();
     const { cookie } = await login('someone@episup.edu');
+    const { cookie: otherDevice } = await login('someone@episup.edu'); // family B
     const old = cookieValue(cookie);
     const rotated = await testApp().post('/api/auth/refresh').set('Cookie', `refreshToken=${old}`);
     expect(rotated.status).toBe(200);
@@ -196,12 +202,19 @@ describe('auth', () => {
     expect(replay.body.code).toBe('TOKEN_REUSED');
 
     // The thief's replay killed the legitimate successor too.
-    const rows = await RefreshToken.find().lean();
+    const sha = sha256(old);
+    const familyA = (await RefreshToken.findOne({ tokenHash: sha }).lean())!.family;
+    const rows = await RefreshToken.find({ family: familyA }).lean();
     expect(rows).toHaveLength(2);
     expect(rows.every((r) => r.revokedAt)).toBe(true);
     const victim = await testApp().post('/api/auth/refresh').set('Cookie', `refreshToken=${successor}`);
     expect(victim.status).toBe(401);
     expect(victim.body.code).toBe('TOKEN_REUSED');
+
+    // Reuse revokes only the compromised family: the user's other device keeps working.
+    expect(rows.filter((r) => !r.revokedAt)).toHaveLength(0);
+    const other = await testApp().post('/api/auth/refresh').set('Cookie', `refreshToken=${cookieValue(otherDevice)}`);
+    expect(other.status).toBe(200);
   });
 
   it('returns 401 TOKEN_REUSED when a refresh token is replayed after logout', async () => {
@@ -358,5 +371,38 @@ describe('auth', () => {
     // The deleted account can no longer sign in or use its old access token.
     const me = await testApp().get('/api/auth/me').set('Authorization', `Bearer ${res.body.accessToken}`);
     expect(me.status).toBe(401);
+    // requireAuth itself rejects the stale token, not just /me.
+    const patched = await testApp()
+      .patch('/api/auth/profile')
+      .set('Authorization', `Bearer ${res.body.accessToken}`)
+      .send({ firstName: 'Ghost' });
+    expect(patched.status).toBe(401);
+  });
+
+  it('requireAuth takes the role from the database, not the token claim', async () => {
+    const user = await makeUser({ role: 'admin' });
+    const token = signAccessToken(user); // claims role: admin
+    const app = express();
+    app.get('/whoami', requireAuth, (req, res) => void res.json(req.user));
+    app.use(errorHandler);
+    expect((await request(app).get('/whoami').set('Authorization', `Bearer ${token}`)).body.role).toBe('admin');
+    await User.updateOne({ _id: user._id }, { role: 'student' });
+    expect((await request(app).get('/whoami').set('Authorization', `Bearer ${token}`)).body).toEqual({
+      id: String(user._id),
+      role: 'student',
+    });
+  });
+
+  it('rate-limits wrong current-password guesses on PATCH /api/auth/password to 429', async () => {
+    await makeUser();
+    const { res } = await login('someone@episup.edu');
+    const auth = { Authorization: `Bearer ${res.body.accessToken}` };
+    for (let i = 0; i < 10; i++) {
+      const r = await testApp().patch('/api/auth/password').set(auth).send({ currentPassword: 'guess-guess-1', newPassword: 'Brand-new-pw-123' });
+      expect(r.status).toBe(400);
+    }
+    const limited = await testApp().patch('/api/auth/password').set(auth).send({ currentPassword: PASSWORD, newPassword: 'Brand-new-pw-123' });
+    expect(limited.status).toBe(429);
+    expect(limited.body.code).toBe('RATE_LIMITED');
   });
 });
