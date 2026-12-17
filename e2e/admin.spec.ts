@@ -1,64 +1,48 @@
 import { test, expect } from '@playwright/test';
+import { signInAs } from './fixtures/auth';
 
-test.describe('Admin Flow', () => {
-  test.beforeEach(async ({ page }) => {
-    await page.goto('/auth/login');
-    await page.fill('input[type="email"]', 'admin@episup.edu');
-    await page.fill('input[type="password"]', 'demo123');
-    await page.click('button[type="submit"]');
-    await expect(page).toHaveURL(/\/dashboard/);
+test.describe('Admin', () => {
+  test('a student is kept out of /admin', async ({ page }) => {
+    await signInAs(page, 'student');
+    await page.goto('/admin');
+    await expect(page).not.toHaveURL(/\/admin/);
   });
 
-  test('should navigate to admin dashboard', async ({ page }) => {
+  test('a faculty member is kept out of /admin', async ({ page }) => {
+    await signInAs(page, 'faculty');
     await page.goto('/admin');
-    await expect(page).toHaveURL(/\/admin/);
-    await expect(page.locator('h1')).toContainText('Admin Dashboard');
+    await expect(page).not.toHaveURL(/\/admin/);
   });
 
-  test('should display admin stats', async ({ page }) => {
-    await page.goto('/admin');
-    
-    // Check for stat cards
-    await expect(page.locator('text=Total Users, text=Total Events, text=Total Clubs, text=Pending Approvals')).toBeVisible({ timeout: 5000 });
+  test('a student cannot open the event creation form', async ({ page }) => {
+    await signInAs(page, 'student');
+    await page.goto('/events/new');
+    await expect(page).not.toHaveURL(/\/events\/new/);
   });
 
-  test('should view club approvals', async ({ page }) => {
+  test('an admin sees real counts from the database', async ({ page }) => {
+    await signInAs(page, 'admin');
     await page.goto('/admin');
-    
-    const approvalsTab = page.locator('text=Club Approvals, text=Approvals').first();
-    if (await approvalsTab.isVisible({ timeout: 3000 })) {
-      await approvalsTab.click();
-      await expect(page.locator('text=Pending, text=Approved, text=Rejected')).toBeVisible({ timeout: 5000 });
-    }
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Administration');
+    const totalUsers = page.locator('.kpi-metric-card').filter({ hasText: 'Registered Campus Users' }).locator('.kpi-huge');
+    await expect(totalUsers).toHaveText('4');
+    await expect(page.locator('.kpi-huge').first()).not.toHaveText('—');
   });
 
-  test('should view audit logs', async ({ page }) => {
-    await page.goto('/admin');
-    
-    const auditTab = page.locator('text=Audit Logs, text=Logs').first();
-    if (await auditTab.isVisible({ timeout: 3000 })) {
-      await auditTab.click();
-      await expect(page.locator('table, .audit-log, mat-table')).toBeVisible({ timeout: 5000 });
-    }
-  });
+  test('an admin approves a pending club and it appears in the public club list', async ({ page }) => {
+    // Before approval a student cannot see the club at all.
+    await signInAs(page, 'student');
+    await page.goto('/clubs');
+    await expect(page.getByRole('heading', { name: 'Episup AI & Machine Learning Society' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Vanguard Architecture Guild' })).toHaveCount(0);
+    await page.context().clearCookies();
 
-  test('should view events management', async ({ page }) => {
+    await signInAs(page, 'admin');
     await page.goto('/admin');
-    
-    const eventsTab = page.locator('text=Events, text=Event Management').first();
-    if (await eventsTab.isVisible({ timeout: 3000 })) {
-      await eventsTab.click();
-      await expect(page.locator('text=Create Event, button:has-text("New")')).toBeVisible({ timeout: 5000 });
-    }
-  });
-
-  test('should view announcements management', async ({ page }) => {
-    await page.goto('/admin');
-    
-    const announcementsTab = page.locator('text=Announcements').first();
-    if (await announcementsTab.isVisible({ timeout: 3000 })) {
-      await announcementsTab.click();
-      await expect(page.locator('text=Create Announcement, button:has-text("New")')).toBeVisible({ timeout: 5000 });
-    }
+    const row = page.locator('tr').filter({ hasText: 'Vanguard Architecture Guild' });
+    await row.getByRole('button', { name: 'Approve club' }).click();
+    await expect(row).toHaveCount(0);
+    await page.goto('/clubs');
+    await expect(page.getByRole('heading', { name: 'Vanguard Architecture Guild' })).toBeVisible();
   });
 });

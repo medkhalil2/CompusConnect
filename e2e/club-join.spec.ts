@@ -1,67 +1,36 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Locator, type Page } from '@playwright/test';
+import { signInAs, signInAsFreshStudent } from './fixtures/auth';
 
-test.describe('Club Join Flow', () => {
-  test.beforeEach(async ({ page }) => {
-    await page.goto('/auth/login');
-    await page.fill('input[type="email"]', 'student@episup.edu');
-    await page.fill('input[type="password"]', 'demo123');
-    await page.click('button[type="submit"]');
-    await expect(page).toHaveURL(/\/dashboard/);
-  });
+const AIML = 'Episup AI & Machine Learning Society'; // open
+const DEBATE = 'Collegiate Debating Union'; // requires approval
 
-  test('should navigate to clubs page', async ({ page }) => {
-    await page.click('text=Clubs');
-    await expect(page).toHaveURL(/\/clubs/);
-    await expect(page.locator('h1')).toContainText('Clubs');
-  });
+function clubCard(page: Page, name: string): Locator {
+  return page.locator('.club-card').filter({ has: page.getByRole('heading', { name }) });
+}
 
-  test('should display club cards', async ({ page }) => {
+test.describe('Clubs', () => {
+  test('joins an open club and is still a member after a reload', async ({ page }) => {
+    await signInAsFreshStudent(page);
     await page.goto('/clubs');
-    await expect(page.locator('.episup-card, .club-card, mat-card')).toHaveCount({ min: 1 }, { timeout: 5000 });
+    await clubCard(page, AIML).getByRole('button', { name: /Join/ }).click();
+    await expect(clubCard(page, AIML).getByText('Joined (Member)')).toBeVisible();
+    await page.reload();
+    await expect(clubCard(page, AIML).getByText('Joined (Member)')).toBeVisible();
   });
 
-  test('should view club details', async ({ page }) => {
+  test('requesting an approval-gated club shows it as pending, not joined', async ({ page }) => {
+    await signInAsFreshStudent(page);
     await page.goto('/clubs');
-    
-    const firstClub = page.locator('.episup-card, .club-card, mat-card').first();
-    await firstClub.click();
-    
-    await expect(page).toHaveURL(/\/clubs\//);
-    await expect(page.locator('h1, h2')).toBeVisible({ timeout: 5000 });
+    const card = clubCard(page, DEBATE);
+    await card.getByRole('button', { name: /Join|Request/ }).click();
+    await expect(card.getByTestId('pending-approval')).toBeVisible();
+    await expect(card.getByText('Joined (Member)')).toHaveCount(0);
   });
 
-  test('should join a public club', async ({ page }) => {
+  test('the seeded student is already a member of the AI club', async ({ page }) => {
+    await signInAs(page, 'student');
     await page.goto('/clubs');
-    
-    // Find first public club with join button
-    const joinButton = page.locator('button:has-text("Join"), button:has-text("Join Club")').first();
-    await expect(joinButton).toBeVisible({ timeout: 5000 });
-    
-    await joinButton.click();
-    
-    // Wait for success toast/notification
-    await expect(page.locator('text=Membership Requested, text=Joined, text=Success')).toBeVisible({ timeout: 5000 });
+    await expect(clubCard(page, AIML).getByText('Joined (Member)')).toBeVisible();
   });
 
-  test('should filter clubs by category', async ({ page }) => {
-    await page.goto('/clubs');
-    
-    // Try to find and click a category filter
-    const categoryFilter = page.locator('mat-select, select').first();
-    if (await categoryFilter.isVisible({ timeout: 3000 })) {
-      await categoryFilter.click();
-      await page.locator('mat-option, option').first().click();
-      await expect(page.locator('.episup-card, .club-card, mat-card')).toHaveCount({ min: 0 }, { timeout: 5000 });
-    }
-  });
-
-  test('should search clubs', async ({ page }) => {
-    await page.goto('/clubs');
-    
-    const searchInput = page.locator('input[placeholder*="Search"], input[type="search"]').first();
-    if (await searchInput.isVisible({ timeout: 3000 })) {
-      await searchInput.fill('AI');
-      await expect(page.locator('.episup-card, .club-card, mat-card')).toHaveCount({ min: 0 }, { timeout: 5000 });
-    }
-  });
 });

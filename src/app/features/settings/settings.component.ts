@@ -58,7 +58,7 @@ import { Notification } from '../../core/models';
                     <h4>All Notifications</h4>
                     <p>Master switch for event reminders, club announcements and waitlist promotions</p>
                   </div>
-                  <mat-slide-toggle formControlName="emailAll" color="primary"></mat-slide-toggle>
+                  <mat-slide-toggle formControlName="emailAll" color="primary" aria-label="All notifications"></mat-slide-toggle>
                 </div>
               </mat-card-content>
             </mat-card>
@@ -70,7 +70,7 @@ import { Notification } from '../../core/models';
                     <h4>Event Reminders</h4>
                     <p>Get reminded before events you registered for</p>
                   </div>
-                  <mat-slide-toggle formControlName="emailEventReminders" color="primary"></mat-slide-toggle>
+                  <mat-slide-toggle formControlName="emailEventReminders" color="primary" aria-label="Event reminders"></mat-slide-toggle>
                 </div>
               </mat-card-content>
             </mat-card>
@@ -82,7 +82,7 @@ import { Notification } from '../../core/models';
                     <h4>Club Announcements</h4>
                     <p>Notify me when clubs I joined post announcements</p>
                   </div>
-                  <mat-slide-toggle formControlName="emailClubAnnouncements" color="primary"></mat-slide-toggle>
+                  <mat-slide-toggle formControlName="emailClubAnnouncements" color="primary" aria-label="Club announcements"></mat-slide-toggle>
                 </div>
               </mat-card-content>
             </mat-card>
@@ -94,7 +94,7 @@ import { Notification } from '../../core/models';
                     <h4>Waitlist Promotions</h4>
                     <p>Notify me when I move off a waitlist</p>
                   </div>
-                  <mat-slide-toggle formControlName="emailWaitlist" color="primary"></mat-slide-toggle>
+                  <mat-slide-toggle formControlName="emailWaitlist" color="primary" aria-label="Waitlist promotions"></mat-slide-toggle>
                 </div>
               </mat-card-content>
             </mat-card>
@@ -138,7 +138,7 @@ import { Notification } from '../../core/models';
                     <h4>Compact Mode</h4>
                     <p>Reduce spacing for more content on screen</p>
                   </div>
-                  <mat-slide-toggle formControlName="compactMode" color="primary"></mat-slide-toggle>
+                  <mat-slide-toggle formControlName="compactMode" color="primary" aria-label="Compact mode"></mat-slide-toggle>
                 </div>
               </mat-card-content>
             </mat-card>

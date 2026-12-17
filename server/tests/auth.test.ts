@@ -7,7 +7,7 @@ import { errorHandler } from '../src/middleware/error-handler';
 import { sha256, signAccessToken } from '../src/lib/tokens';
 import { Club, Event, Membership, Registration, RefreshToken, User } from '../src/models';
 import { BCRYPT_COST } from '../src/lib/password';
-import { loginLimiterStore } from '../src/modules/auth/auth.routes';
+import { loginLimiterStore, passwordLimiterStore } from '../src/modules/auth/auth.routes';
 import { testApp } from './helpers/app';
 import { withDb } from './helpers/db';
 
@@ -24,6 +24,7 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   await loginLimiterStore.resetAll();
+  await passwordLimiterStore.resetAll();
 });
 
 function setCookies(res: { headers: Record<string, unknown> }): string[] {

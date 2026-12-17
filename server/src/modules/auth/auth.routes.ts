@@ -6,8 +6,12 @@ import { validate } from '../../middleware/validate';
 import * as c from './auth.controller';
 import { loginSchema, passwordSchema, profileSchema, registerSchema } from './auth.schema';
 
-/** Exported so tests can `resetAll()` instead of depending on execution order. */
+/**
+ * One store per limiter: express-rate-limit rejects a store shared across limiters (ERR_ERL_STORE_REUSE).
+ * Exported so tests can `resetAll()` instead of depending on execution order.
+ */
 export const loginLimiterStore = new MemoryStore();
+export const passwordLimiterStore = new MemoryStore();
 
 /** 10 failed logins per 15 minutes per IP + email; successful logins do not count. */
 const loginLimiter = rateLimit({
@@ -26,7 +30,7 @@ const loginLimiter = rateLimit({
 const passwordLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 10,
-  store: loginLimiterStore,
+  store: passwordLimiterStore,
   skipSuccessfulRequests: true,
   standardHeaders: 'draft-7',
   legacyHeaders: false,

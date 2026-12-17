@@ -1,63 +1,46 @@
 import { test, expect } from '@playwright/test';
+import { ACCOUNTS, PASSWORD, signInAs } from './fixtures/auth';
 
-test.describe('Login Flow', () => {
-  test.beforeEach(async ({ page }) => {
+test.describe('Authentication', () => {
+  test('signs in with a seeded account and its real password', async ({ page }) => {
+    await signInAs(page, 'student');
+    await expect(page.getByRole('heading', { name: /Welcome back, Priya/ })).toBeVisible();
+  });
+
+  test('rejects a wrong password, shows an error and stays on the login page', async ({ page }) => {
     await page.goto('/auth/login');
+    await page.locator('input[type="email"]').fill(ACCOUNTS.student);
+    await page.locator('input[type="password"]').fill('definitely-wrong');
+    await page.locator('button[type="submit"]').click();
+    await expect(page.locator('.mat-mdc-snack-bar-container')).toBeVisible();
+    await expect(page).toHaveURL(/\/auth\/login/);
   });
 
-  test('should display login form', async ({ page }) => {
-    await expect(page.locator('h1')).toContainText('Sign In');
-    await expect(page.locator('input[type="email"]')).toBeVisible();
-    await expect(page.locator('input[type="password"]')).toBeVisible();
-    await expect(page.locator('button[type="submit"]')).toBeVisible();
+  test('rejects an unknown email instead of signing in as someone else', async ({ page }) => {
+    await page.goto('/auth/login');
+    await page.locator('input[type="email"]').fill('nobody@episup.edu');
+    await page.locator('input[type="password"]').fill(PASSWORD);
+    await page.locator('button[type="submit"]').click();
+    await expect(page.locator('.mat-mdc-snack-bar-container')).toBeVisible();
+    await expect(page).toHaveURL(/\/auth\/login/);
   });
 
-  test('should login with valid credentials', async ({ page }) => {
-    await page.fill('input[type="email"]', 'student@episup.edu');
-    await page.fill('input[type="password"]', 'demo123');
-    await page.click('button[type="submit"]');
-    
+  test('redirects an unauthenticated visit to the dashboard to the login page', async ({ page }) => {
+    await page.goto('/dashboard');
+    await expect(page).toHaveURL(/\/auth\/login/);
+  });
+
+  test('keeps the session across a reload', async ({ page }) => {
+    await signInAs(page, 'student');
+    await page.reload();
     await expect(page).toHaveURL(/\/dashboard/);
-    await expect(page.locator('text=Welcome')).toBeVisible({ timeout: 5000 });
+    await expect(page.getByRole('heading', { name: /Welcome back, Priya/ })).toBeVisible();
   });
 
-  test('should show error with invalid credentials', async ({ page }) => {
-    await page.fill('input[type="email"]', 'invalid@episup.edu');
-    await page.fill('input[type="password"]', 'wrongpassword');
-    await page.click('button[type="submit"]');
-    
-    await expect(page.locator('text=Invalid email or password')).toBeVisible({ timeout: 5000 });
-  });
-
-  test('should navigate to register page', async ({ page }) => {
-    await page.click('text=Create an account');
-    await expect(page).toHaveURL(/\/auth\/register/);
-  });
-
-  test('should login as club admin', async ({ page }) => {
-    await page.fill('input[type="email"]', 'club_admin@episup.edu');
-    await page.fill('input[type="password"]', 'demo123');
-    await page.click('button[type="submit"]');
-    
-    await expect(page).toHaveURL(/\/dashboard/);
-    await expect(page.locator('text=Club Admin')).toBeVisible({ timeout: 5000 });
-  });
-
-  test('should login as faculty', async ({ page }) => {
-    await page.fill('input[type="email"]', 'faculty@episup.edu');
-    await page.fill('input[type="password"]', 'demo123');
-    await page.click('button[type="submit"]');
-    
-    await expect(page).toHaveURL(/\/dashboard/);
-    await expect(page.locator('text=Faculty')).toBeVisible({ timeout: 5000 });
-  });
-
-  test('should login as admin', async ({ page }) => {
-    await page.fill('input[type="email"]', 'admin@episup.edu');
-    await page.fill('input[type="password"]', 'demo123');
-    await page.click('button[type="submit"]');
-    
-    await expect(page).toHaveURL(/\/dashboard/);
-    await expect(page.locator('text=Administrator')).toBeVisible({ timeout: 5000 });
+  test('shows the not-found page for an unknown route', async ({ page }) => {
+    await signInAs(page, 'student');
+    await page.goto('/this/does/not/exist');
+    await expect(page).toHaveURL(/\/this\/does\/not\/exist/);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   });
 });

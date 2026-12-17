@@ -54,3 +54,8 @@ server/node_modules
 playwright-report/
 test-results/
 *.tsbuildinfo
+
+# Playwright
+playwright-report/
+test-results/
+*.tsbuildinfo

@@ -1,57 +1,52 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
+import { signInAs, signInAsFreshStudent } from './fixtures/auth';
 
-test.describe('Event Registration Flow', () => {
-  test.beforeEach(async ({ page }) => {
-    await page.goto('/auth/login');
-    await page.fill('input[type="email"]', 'student@episup.edu');
-    await page.fill('input[type="password"]', 'demo123');
-    await page.click('button[type="submit"]');
-    await expect(page).toHaveURL(/\/dashboard/);
+async function openEvent(page: Page, title: string): Promise<void> {
+  await page.goto('/events');
+  await page.getByRole('link', { name: title }).first().click();
+  await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
+}
+
+const IOT = 'Embedded Systems & IoT Prototyping Lab'; // capacity 2, one confirmed seed registration
+const MOSAIC = 'Episup Global Mosaic & Performing Arts Showcase'; // capacity 2, full, one waitlisted
+
+test.describe('Event registration', () => {
+  test('registers for an event, shows the server ticket code and keeps it after a reload', async ({ page }) => {
+    await signInAsFreshStudent(page);
+    await openEvent(page, IOT);
+    await page.getByTestId('rsvp-button').click();
+    await expect(page.getByTestId('rsvp-result')).toContainText(/Ticket #/);
+    await page.reload();
+    await expect(page.getByTestId('rsvp-result')).toContainText(/Ticket #/);
+    // Already registered: the button cannot be used to register a second time.
+    await expect(page.getByTestId('rsvp-button')).toBeDisabled();
   });
 
-  test('should navigate to events page', async ({ page }) => {
-    await page.click('text=Events');
-    await expect(page).toHaveURL(/\/events/);
-    await expect(page.locator('h1')).toContainText('Events');
+  test('the event is now full, so the next person is put on the waitlist with a position', async ({ page }) => {
+    // MOSAIC is full from the seed, so a new registrant must be waitlisted.
+    await signInAsFreshStudent(page);
+    await openEvent(page, MOSAIC);
+    await page.getByTestId('rsvp-button').click();
+    const result = page.getByTestId('rsvp-result');
+    await expect(result).toContainText('You are on the waitlist');
+    await expect(result).toContainText(/Position #\d+/);
   });
 
-  test('should display event cards', async ({ page }) => {
-    await page.goto('/events');
-    await expect(page.locator('.episup-card, .event-card, mat-card')).toHaveCount({ min: 1 }, { timeout: 5000 });
+  test('shows a seeded registration for the seeded student', async ({ page }) => {
+    await signInAs(page, 'student');
+    await openEvent(page, IOT);
+    await expect(page.getByTestId('rsvp-result')).toContainText('Ticket #REG-9230');
   });
 
-  test('should register for an event', async ({ page }) => {
-    await page.goto('/events');
-    
-    // Find first available event with register button
-    const registerButton = page.locator('button:has-text("Register"), button:has-text("Join")').first();
-    await expect(registerButton).toBeVisible({ timeout: 5000 });
-    
-    await registerButton.click();
-    
-    // Wait for success toast/notification
-    await expect(page.locator('text=Registration Confirmed, text=Registered, text=Success')).toBeVisible({ timeout: 5000 });
+  test('shows a not-found view for an event id that does not exist', async ({ page }) => {
+    await signInAs(page, 'student');
+    await page.goto('/events/000000000000000000000000');
+    await expect(page.getByRole('heading', { level: 1, name: 'Event not found' })).toBeVisible();
   });
 
-  test('should view event details', async ({ page }) => {
-    await page.goto('/events');
-    
-    const firstEvent = page.locator('.episup-card, .event-card, mat-card').first();
-    await firstEvent.click();
-    
-    await expect(page).toHaveURL(/\/events\//);
-    await expect(page.locator('h1, h2')).toBeVisible({ timeout: 5000 });
-  });
-
-  test('should cancel registration', async ({ page }) => {
-    await page.goto('/dashboard');
-    
-    // Find cancel button for a registered event
-    const cancelButton = page.locator('button:has-text("Cancel"), button:has-text("Withdraw")').first();
-    
-    if (await cancelButton.isVisible({ timeout: 3000 })) {
-      await cancelButton.click();
-      await expect(page.locator('text=Registration Cancelled, text=Cancelled')).toBeVisible({ timeout: 5000 });
-    }
+  test('does not show organizer tools to a student', async ({ page }) => {
+    await signInAs(page, 'student');
+    await openEvent(page, IOT);
+    await expect(page.getByText('Organizer Tools')).toHaveCount(0);
   });
 });
