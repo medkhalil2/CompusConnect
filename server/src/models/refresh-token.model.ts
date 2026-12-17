@@ -9,6 +9,8 @@ const refreshTokenSchema = new Schema(
     family: { type: String, required: true, index: true },
     expiresAt: { type: Date, required: true },
     revokedAt: Date,
+    /** Whether the cookie outlives the browser session; carried across rotations. */
+    rememberMe: { type: Boolean, default: false },
   },
   { timestamps: { createdAt: true, updatedAt: false } },
 );
