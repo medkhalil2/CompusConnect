@@ -223,7 +223,6 @@ describe('ClubService', () => {
         presidentName: 'ignored',
         isPublic: true,
         requiresApproval: false,
-        approvalStatus: 'pending',
       });
       const req = http.expectOne('/api/clubs');
       expect(req.request.method).toBe('POST');

@@ -36,6 +36,11 @@ const config: Config = {
       lines: 30,
       statements: 30,
     },
+    './src/app/core/': {
+      statements: 80,
+      lines: 80,
+      branches: 70,
+    },
   },
   testMatch: ['<rootDir>/src/**/*.spec.ts'],
   verbose: true,
