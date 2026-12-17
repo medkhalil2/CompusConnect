@@ -85,3 +85,25 @@ Every finding below is cited. The ledger is the acceptance list for the fix work
 | Accessibility, serious axe violations | **Open.** Colour contrast (login, register and most authenticated pages), `label-content-name-mismatch`, and `nested-interactive` on notification cards. WCAG 2.1 AA is a product requirement. The e2e gate fails on **critical** violations only, and the serious ones are reported as test annotations. The critical one (unnamed Settings toggles) is fixed. |
 | Container artefacts | `Dockerfile.api`, `Dockerfile`, `docker-compose.yml`, `nginx.conf` and `ci.yml` were written and statically checked (compose config, YAML parse), but images were **not built** and `nginx -t` was **not run**: the Docker daemon was unavailable. CI has never run. |
 | Server branch coverage | Measured 75%; gate set to 70% (client core gate is also 70%). Statements/lines/functions are 94-97%. |
+
+## Final whole-branch review (2026-12-18)
+
+An independent reviewer found problems the task reviews and every test run had missed, and returned **Mergeable: no**. Fixed and verified (client 359/359, server 196/196, e2e 36/36, lint, typechecks, production build):
+
+- **Service worker cached `/api/**` per URL**, so a second user on a shared browser saw the first user's `/api/auth/me`. Data groups removed; a spec pins it.
+- **Announcement form** could not create global/academic/emergency/event announcements (empty `clubId` rejected by the server).
+- **CI was red** (`typecheck:spec`) because of the unreviewed M24 edit; the Docker image never contained `tsx`; nginx did not send security headers on the HTML page (so the earlier "m12" closure was false until now).
+- **No UI to approve/reject members or leave a club**, and club approval state was invisible and lost on reload (the earlier "C3" closure was overstated).
+- Event form could not create a same-day event or one for a club; the events page stopped at 20; invented facts remained on the sign-in and event pages; two tabs refreshing at once signed the user out everywhere; audit log skipped deletions; two counter races; 4xx errors returned as 500; the e2e suite had been narrowed without saying so.
+
+**Deferred, not fixed** (UX/hygiene; no data exposure and no broken flow):
+
+| # | Item |
+|---|---|
+| 18 | Client permission checks disagree with the server: club officers see Organizer Tools the server restricts to presidents; any faculty can open any event's edit page; header "Create Event" is shown to students and the guard bounces them without a message. |
+| 19 | `CLIENT_ORIGIN` and `ENABLE_DEMO_LOGIN` are parsed but unused; the realtime feature flag is ignored; the `audit` middleware is unused; `BackgroundSyncService.queueOperation` is never called. |
+| 21 | Club sub-routes (`/clubs/:id/events`, `/announcements`) reveal that a pending club exists. |
+| 22 | Deleting an event notifies no registrants (cancelling one does). |
+| — | After leaving a club, the signed-in user's club roles stay stale until reload. |
+| — | The events list now shows only published, upcoming events; organizers' drafts and in-progress events are not listed, and the availability filter was removed (the server cannot filter on it). |
+| — | The fix wave itself had no scoped re-review. |
