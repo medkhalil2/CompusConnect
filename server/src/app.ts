@@ -9,6 +9,7 @@ import { authRouter } from './modules/auth/auth.routes';
 import { clubsRouter } from './modules/clubs/clubs.routes';
 import { eventsRouter } from './modules/events/events.routes';
 import { registrationsRouter } from './modules/registrations/registrations.routes';
+import { announcementsRouter } from './modules/announcements/announcements.routes';
 
 export function createApp(): express.Express {
   const app = express();
@@ -28,6 +29,7 @@ export function createApp(): express.Express {
   api.use(eventsRouter);
   api.use(clubsRouter);
   api.use(registrationsRouter);
+  api.use(announcementsRouter);
   app.use('/api', api);
 
   app.use((_req, _res, next) => next(ApiError.notFound('NOT_FOUND', 'Route not found')));
