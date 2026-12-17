@@ -50,12 +50,8 @@ Thumbs.db
 
 # Server / test artifacts
 server/node_modules
+server/coverage/
 .mongo-data/
-playwright-report/
-test-results/
-*.tsbuildinfo
-
-# Playwright
 playwright-report/
 test-results/
 *.tsbuildinfo
