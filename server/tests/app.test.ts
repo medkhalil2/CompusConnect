@@ -86,6 +86,46 @@ describe('app', () => {
     expect(res.body.code).toBe('CONFLICT');
   });
 
+  it('answers a JSON body over the size limit with 413 PAYLOAD_TOO_LARGE, not 500', async () => {
+    const res = await testApp()
+      .post('/api/auth/login')
+      .set('Content-Type', 'application/json')
+      .send(JSON.stringify({ email: 'big@episup.edu', password: 'x'.repeat(200_000) }));
+    expect(res.status).toBe(413);
+    expect(res.body).toEqual({ code: 'PAYLOAD_TOO_LARGE', message: 'Payload Too Large' });
+  });
+
+  it('passes a library 4xx status through with a generic message, but turns a library 5xx into a plain 500', async () => {
+    const res = await appWith((a) =>
+      a.get('/unprocessable', () => {
+        throw Object.assign(new Error('internal detail'), { status: 422 });
+      }),
+    ).get('/unprocessable');
+    expect(res.status).toBe(422);
+    expect(res.body).toEqual({ code: 'UNPROCESSABLE_ENTITY', message: 'Unprocessable Entity' });
+
+    const spy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const down = await appWith((a) =>
+      a.get('/down', () => {
+        throw Object.assign(new Error('db host 10.0.0.5 unreachable'), { statusCode: 503 });
+      }),
+    ).get('/down');
+    spy.mockRestore();
+    expect(down.status).toBe(500);
+    expect(down.body).toEqual({ code: 'INTERNAL_ERROR', message: 'Internal server error' });
+  });
+
+  it('maps a Mongoose ValidationError to 400 VALIDATION_ERROR naming the failing path', async () => {
+    const Strict = mongoose.model('StrictThing', new mongoose.Schema({ name: { type: String, required: true } }));
+    const res = await appWith((a) =>
+      a.post('/strict', async (_req, res) => {
+        res.status(201).json(await Strict.create({}));
+      }),
+    ).post('/strict');
+    expect(res.status).toBe(400);
+    expect(res.body).toMatchObject({ code: 'VALIDATION_ERROR', details: [expect.objectContaining({ path: 'name' })] });
+  });
+
   it('returns 400 VALIDATION_ERROR with a details array when a zod schema rejects the body', async () => {
     const res = await appWith((a) =>
       a.post('/v', validate({ body: z.object({ email: z.string().email() }) }), (_req, res) => {
