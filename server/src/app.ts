@@ -6,6 +6,7 @@ import mongoose from 'mongoose';
 import { ApiError } from './lib/api-error';
 import { errorHandler } from './middleware/error-handler';
 import { authRouter } from './modules/auth/auth.routes';
+import { clubsRouter } from './modules/clubs/clubs.routes';
 import { eventsRouter } from './modules/events/events.routes';
 import { registrationsRouter } from './modules/registrations/registrations.routes';
 
@@ -25,6 +26,7 @@ export function createApp(): express.Express {
   const api = express.Router();
   api.use('/auth', authRouter);
   api.use(eventsRouter);
+  api.use(clubsRouter);
   api.use(registrationsRouter);
   app.use('/api', api);
 
