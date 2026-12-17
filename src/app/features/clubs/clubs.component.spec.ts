@@ -117,6 +117,28 @@ describe('ClubsComponent', () => {
     await first;
   });
 
+  it('renders club and member counts derived from the service response, with no invented tiles', () => {
+    expect(el.querySelector('[data-testid="kpi-chapters"]')?.textContent?.trim()).toBe('2');
+    expect(el.querySelector('[data-testid="kpi-members"]')?.textContent?.trim()).toBe('20');
+    const text = el.textContent ?? '';
+    for (const invented of ['128', '4,812', '120+', 'Fall Semester', 'WEEKLY SESSIONS', 'CHARTERS PENDING']) expect(text).not.toContain(invented);
+  });
+
+  it('labels the member figure as partial when the server paged the list', async () => {
+    clubService.getClubs.mockResolvedValue({ data: [open, gated], total: 50, page: 1, limit: 2, totalPages: 25 });
+    await component.load();
+    fixture.detectChanges();
+
+    expect(el.querySelector('[data-testid="kpi-chapters"]')?.textContent?.trim()).toBe('50');
+    expect(el.textContent).toContain('MEMBERS (LISTED CLUBS)');
+  });
+
+  it('shows a placeholder, not a number, before the first load completes', () => {
+    component.totalClubs.set(null);
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="kpi-chapters"]')?.textContent?.trim()).toBe('—');
+  });
+
   it('shows a load error instead of an unhandled rejection when the list cannot be fetched', async () => {
     clubService.getClubs.mockRejectedValue(new HttpErrorResponse({ status: 500, error: { message: 'down' } }));
 

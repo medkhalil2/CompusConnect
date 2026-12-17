@@ -1,4 +1,4 @@
-import { Component, inject, signal, OnInit } from '@angular/core';
+import { Component, computed, inject, signal, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
@@ -28,7 +28,7 @@ import { Club } from '../../core/models';
           <span class="sub-breadcrumb">EPISUP STUDENT ENGAGEMENT DIVISION • REGISTERED STUDENT ORGANIZATIONS (RSO)</span>
           <h1 class="page-title">Student Organizations & Clubs</h1>
           <p class="page-subtitle">
-            Connect with over 120+ active student clubs across academic, cultural, athletic, and creative fields. Engage in peer leadership, hands-on labs, and collaborative campus initiatives.
+            Connect with active student clubs across academic, cultural, athletic, and creative fields. Engage in peer leadership, hands-on labs, and collaborative campus initiatives.
           </p>
         </div>
         <div class="header-btn-group">
@@ -53,7 +53,7 @@ import { Club } from '../../core/models';
         <div class="kpi-card">
           <div class="kpi-content">
             <span class="kpi-label">ACTIVE CHAPTERS</span>
-            <span class="kpi-number">128</span>
+            <span class="kpi-number" data-testid="kpi-chapters">{{ totalClubs() ?? '—' }}</span>
           </div>
           <div class="kpi-icon-pill blue">
             <mat-icon>groups</mat-icon>
@@ -62,33 +62,14 @@ import { Club } from '../../core/models';
 
         <div class="kpi-card">
           <div class="kpi-content">
-            <span class="kpi-label">TOTAL MEMBERS</span>
-            <span class="kpi-number">4,812</span>
+            <span class="kpi-label">{{ allListed() ? 'TOTAL MEMBERS' : 'MEMBERS (LISTED CLUBS)' }}</span>
+            <span class="kpi-number" data-testid="kpi-members">{{ totalClubs() === null ? '—' : (totalMembers() | number) }}</span>
           </div>
           <div class="kpi-icon-pill purple">
             <mat-icon>badge</mat-icon>
           </div>
         </div>
 
-        <div class="kpi-card">
-          <div class="kpi-content">
-            <span class="kpi-label">WEEKLY SESSIONS</span>
-            <span class="kpi-number">94</span>
-          </div>
-          <div class="kpi-icon-pill cyan">
-            <mat-icon>calendar_today</mat-icon>
-          </div>
-        </div>
-
-        <div class="kpi-card">
-          <div class="kpi-content">
-            <span class="kpi-label">CHARTERS PENDING</span>
-            <span class="kpi-number">7</span>
-          </div>
-          <div class="kpi-icon-pill coral">
-            <mat-icon>assignment</mat-icon>
-          </div>
-        </div>
       </section>
 
       <!-- Filters & Tabs Row -->
@@ -107,7 +88,7 @@ import { Club } from '../../core/models';
         <div class="filter-actions-right">
           <div class="select-wrapper">
             <select [(ngModel)]="selectedCategory" (change)="applyFilters()" aria-label="Select Category">
-              <option value="">All Categories (128)</option>
+              <option value="">All Categories</option>
               <option value="technology">Technology</option>
               <option value="academic">Academic</option>
               <option value="arts">Arts & Culture</option>
@@ -120,7 +101,7 @@ import { Club } from '../../core/models';
           <div class="tab-pills-group">
             <button class="tab-btn" [class.active]="activeTab === 'all'" (click)="setTab('all')">All Clubs</button>
             <button class="tab-btn" [class.active]="activeTab === 'public'" (click)="setTab('public')">Public</button>
-            <button class="tab-btn" [class.active]="activeTab === 'my'" (click)="setTab('my')">My Clubs (2)</button>
+            <button class="tab-btn" [class.active]="activeTab === 'my'" (click)="setTab('my')">My Clubs ({{ joinedCount() }})</button>
           </div>
         </div>
       </div>
@@ -128,7 +109,6 @@ import { Club } from '../../core/models';
       <!-- Sorting Info Line -->
       <div class="sort-info-bar">
         <span class="info-left">Showing {{ filteredClubs().length }} active organizations sorted by Activity Index</span>
-        <span class="info-right">• Fall Semester Term Registered</span>
       </div>
 
       <!-- 6 Club Cards Grid (3 columns x 2 rows) -->
@@ -222,22 +202,7 @@ import { Club } from '../../core/models';
       <!-- Pagination -->
       <div class="pagination-footer">
         <div class="pag-left">
-          <span>Display:</span>
-          <select aria-label="Items per page">
-            <option value="12">12 per page</option>
-            <option value="24">24 per page</option>
-          </select>
-          <span class="range-info">• 1-6 of 128 items</span>
-        </div>
-
-        <div class="pag-right">
-          <button class="pag-btn">&lt;</button>
-          <button class="pag-btn active">1</button>
-          <button class="pag-btn">2</button>
-          <button class="pag-btn">3</button>
-          <span class="pag-dots">...</span>
-          <button class="pag-btn">11</button>
-          <button class="pag-btn">&gt;</button>
+          <span class="range-info" data-testid="club-range">Showing {{ clubs().length }} of {{ totalClubs() ?? '—' }} clubs</span>
         </div>
       </div>
 
@@ -296,7 +261,7 @@ import { Club } from '../../core/models';
   /* 4 Top KPI Cards */
   .kpi-grid {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(2, 1fr);
     gap: 16px;
     margin-bottom: 24px;
 
@@ -714,15 +679,24 @@ export class ClubsComponent implements OnInit {
   activeTab: 'all' | 'public' | 'my' = 'all';
 
   loadError = signal<string | null>(null);
+  /** Server-reported club total; `null` until the first successful load. */
+  totalClubs = signal<number | null>(null);
+  joinedCount = computed(() => this.clubs().filter(c => c.isJoined).length);
+  totalMembers = computed(() => this.clubs().reduce((sum, c) => sum + c.memberCount, 0));
+  /** False when the server paged the list, so the member sum covers only the clubs fetched. */
+  allListed = computed(() => this.clubs().length === this.totalClubs());
 
   async ngOnInit() {
     await this.load();
   }
 
   async load(): Promise<void> {
+    // The stat tiles are the server's figures; show a placeholder, not a stale number, while (re)loading.
+    this.totalClubs.set(null);
     try {
       const res = await this.clubService.getClubs({ sortBy: 'members', sortOrder: 'desc' });
       this.clubs.set(res.data);
+      this.totalClubs.set(res.total);
       this.loadError.set(null);
     } catch (err) {
       this.loadError.set(apiErrorMessage(err, 'The server could not be reached.'));
