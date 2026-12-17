@@ -25,21 +25,37 @@ const alreadyRegistered = () => ApiError.conflict('ALREADY_REGISTERED', 'You are
 const notRegistered = () => ApiError.notFound('NOT_REGISTERED', 'You are not registered for this event');
 const newTicketCode = () => `REG-${randomBytes(4).toString('hex').toUpperCase()}`;
 
-export async function toDto(reg: RegistrationDoc): Promise<RegistrationDto> {
-  const waiting = reg.status === 'waitlisted' && reg.waitlistPosition != null;
-  const rank = waiting
-    ? 1 + (await Registration.countDocuments({ eventId: reg.eventId, status: 'waitlisted', waitlistPosition: { $lt: reg.waitlistPosition } }))
-    : undefined;
-  return {
+/** One query for every waiting row's rank, however many rows are being mapped. */
+async function toDtos(regs: RegistrationDoc[]): Promise<RegistrationDto[]> {
+  const eventIds = [...new Set(regs.filter((r) => r.status === 'waitlisted').map((r) => String(r.eventId)))];
+  const rank = new Map<string, number>();
+  if (eventIds.length > 0) {
+    const waiting = await Registration.find({ eventId: { $in: eventIds }, status: 'waitlisted' })
+      .select('waitlistPosition')
+      .sort({ eventId: 1, waitlistPosition: 1 })
+      .lean();
+    const seen = new Map<string, number>();
+    for (const w of waiting) {
+      const k = String(w.eventId);
+      const r = (seen.get(k) ?? 0) + 1;
+      seen.set(k, r);
+      rank.set(String(w._id), r);
+    }
+  }
+  return regs.map((reg) => ({
     id: reg.id,
     eventId: String(reg.eventId),
     userId: String(reg.userId),
     status: reg.status,
-    ...(rank !== undefined && { waitlistPosition: rank }),
+    ...(rank.has(reg.id) && { waitlistPosition: rank.get(reg.id)! }),
     ...(reg.status === 'confirmed' && { ticketCode: reg.ticketCode }),
     registeredAt: reg.registeredAt.toISOString(),
     ...(reg.checkedInAt && { checkedInAt: reg.checkedInAt.toISOString() }),
-  };
+  }));
+}
+
+export async function toDto(reg: RegistrationDoc): Promise<RegistrationDto> {
+  return (await toDtos([reg]))[0]!;
 }
 
 /** Releases a claimed seat or waitlist slot. The `$gt: 0` guard keeps a double release from going negative. */
@@ -163,7 +179,7 @@ export async function cancel(eventId: string, userId: string): Promise<Registrat
 
 export async function listMine(userId: string): Promise<RegistrationDto[]> {
   const rows = await Registration.find({ userId, status: { $ne: 'cancelled' } }).sort({ registeredAt: -1, _id: -1 });
-  return Promise.all(rows.map(toDto));
+  return toDtos(rows);
 }
 
 async function loadManaged(eventId: string, viewer: Viewer) {
@@ -175,7 +191,7 @@ async function loadManaged(eventId: string, viewer: Viewer) {
 export async function listForEvent(eventId: string, viewer: Viewer): Promise<RegistrationDto[]> {
   const event = await loadManaged(eventId, viewer);
   const rows = await Registration.find({ eventId: event._id, status: { $ne: 'cancelled' } }).sort({ registeredAt: 1, _id: 1 });
-  return Promise.all(rows.map(toDto));
+  return toDtos(rows);
 }
 
 export async function checkIn(eventId: string, attendeeId: string, viewer: Viewer): Promise<RegistrationDto> {

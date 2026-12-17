@@ -287,24 +287,24 @@ async function notifyWaitlistPromoted(userId: Types.ObjectId, event: Pick<EventR
 export async function promoteWaitlisted(event: Pick<EventRecord, '_id' | 'title'>, count: number): Promise<Types.ObjectId[]> {
   const promoted: Types.ObjectId[] = [];
   for (let i = 0; i < count; i++) {
+    // Claim-first, as `register` does: the seat is taken before any row says 'confirmed', so a row can never
+    // read confirmed without a seat behind it (a cancel in that window would release a seat never claimed).
+    const claimed = await Event.findOneAndUpdate(
+      { _id: event._id, $or: [{ maxCapacity: null }, { $expr: { $lt: ['$currentRegistrations', '$maxCapacity'] } }] },
+      { $inc: { currentRegistrations: 1 } },
+    );
+    if (!claimed) return promoted;
     const reg = await Registration.findOneAndUpdate(
       { eventId: event._id, status: 'waitlisted' },
       { $set: { status: 'confirmed' }, $unset: { waitlistPosition: 1 } },
       { sort: { waitlistPosition: 1 }, new: false },
     );
-    if (!reg) return promoted;
-    // Claim the seat; if capacity was taken meanwhile, put the registrant back in line.
-    const claimed = await Event.findOneAndUpdate(
-      { _id: event._id, $or: [{ maxCapacity: null }, { $expr: { $lt: ['$currentRegistrations', '$maxCapacity'] } }] },
-      { $inc: { currentRegistrations: 1, waitlistCount: -1 } },
-    );
-    if (!claimed) {
-      await Registration.updateOne(
-        { _id: reg._id },
-        { $set: { status: 'waitlisted', ...(reg.waitlistPosition != null && { waitlistPosition: reg.waitlistPosition }) } },
-      );
+    if (!reg) {
+      // Nobody left to promote: hand the seat back. At worst capacity is briefly under-reported.
+      await Event.updateOne({ _id: event._id, currentRegistrations: { $gt: 0 } }, { $inc: { currentRegistrations: -1 } });
       return promoted;
     }
+    await Event.updateOne({ _id: event._id, waitlistCount: { $gt: 0 } }, { $inc: { waitlistCount: -1 } });
     promoted.push(reg._id);
     await notifyWaitlistPromoted(reg.userId, event);
   }

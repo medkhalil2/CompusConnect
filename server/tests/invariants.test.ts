@@ -1,3 +1,4 @@
+import { cancel as cancelRegistration } from '../src/modules/registrations/registrations.service';
 import { signAccessToken } from '../src/lib/tokens';
 import { Event, Notification, Registration, User } from '../src/models';
 import { testApp } from './helpers/app';
@@ -142,5 +143,51 @@ describe('registration invariants', () => {
     const { confirmed, waitlisted, event } = await expectConsistent(ev);
     // No seat sits empty while someone waits.
     expect(confirmed < event.maxCapacity! ? waitlisted : 0).toBe(0);
+  });
+
+  it('releases the claimed seat when the registration insert fails', async () => {
+    const ev = await makeEvent({ maxCapacity: 3 });
+    const [a, b] = await makeUsers(2);
+    await register(ev, a!.auth);
+    const create = jest.spyOn(Registration, 'create').mockRejectedValueOnce(new Error('insert failed'));
+    const quiet = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const res = await register(ev, b!.auth);
+    create.mockRestore();
+    quiet.mockRestore();
+    expect(res.status).toBe(500);
+    expect((await expectConsistent(ev)).event.currentRegistrations).toBe(1);
+    expect((await register(ev, b!.auth)).status).toBe(201);
+  });
+
+  it('keeps counters equal to rows when the promoted waitlister cancels mid-promotion', async () => {
+    const ev = await makeEvent({ maxCapacity: 1 });
+    const [a, w] = await makeUsers(2);
+    await register(ev, a!.auth);
+    await register(ev, w!.auth);
+
+    // Right after the waitlister is popped to confirmed, they cancel: the old pop-first order let this
+    // release a seat that had never been claimed.
+    const real = Registration.findOneAndUpdate.bind(Registration);
+    const spy = jest.spyOn(Registration, 'findOneAndUpdate').mockImplementation(((...args: Parameters<typeof real>) => {
+      const filter = args[0] as { status?: unknown };
+      const result = real(...args);
+      if (filter.status !== 'waitlisted') return result;
+      return result.then(async (popped: unknown) => {
+        spy.mockRestore();
+        await cancelRegistration(ev, w!.id);
+        return popped;
+      });
+    }) as never);
+    await cancel(ev, a!.auth);
+    spy.mockRestore();
+
+    const { confirmed, waitlisted } = await expectConsistent(ev);
+    expect({ confirmed, waitlisted }).toEqual({ confirmed: 0, waitlisted: 0 });
+    expect((await Registration.findOne({ eventId: ev, userId: w!.id }).lean())?.status).toBe('cancelled');
+    // The seat is genuinely free again: the next registrant gets it and the one after waits.
+    const [n1, n2] = await makeUsers(2);
+    expect((await register(ev, n1!.auth)).body.status).toBe('confirmed');
+    expect((await register(ev, n2!.auth)).body.status).toBe('waitlisted');
+    await expectConsistent(ev);
   });
 });
