@@ -17,6 +17,16 @@ function appWith(setup: (app: express.Express) => void) {
   return request(app);
 }
 
+// Compiled at module load, before any connectDb() call, like real model files.
+const Doc = mongoose.model('JsonThing', new mongoose.Schema({ name: String }));
+const Secret = mongoose.model(
+  'SecretThing',
+  new mongoose.Schema(
+    { name: String, secret: String },
+    { toJSON: { transform: (_d, ret) => { delete ret['secret']; return ret; } } },
+  ),
+);
+
 describe('app', () => {
   withDb();
 
@@ -102,12 +112,18 @@ describe('app', () => {
     expect(res.body).toEqual({ n: 7, page: 1 });
   });
 
-  it('serializes documents with id and without _id/__v', async () => {
-    const Doc = mongoose.model('JsonThing', new mongoose.Schema({ name: String }));
+  it('serializes a model compiled before connectDb with id and without _id/__v', async () => {
     const json = (await Doc.create({ name: 'x' })).toJSON() as Record<string, unknown>;
     expect(typeof json['id']).toBe('string');
     expect(json).not.toHaveProperty('_id');
     expect(json).not.toHaveProperty('__v');
+  });
+
+  it('composes a schema-level toJSON transform instead of replacing it', () => {
+    const json = new Secret({ name: 'x', secret: 's' }).toJSON() as Record<string, unknown>;
+    expect(typeof json['id']).toBe('string');
+    expect(json).not.toHaveProperty('_id');
+    expect(json).not.toHaveProperty('secret');
   });
 
   describe('in production', () => {

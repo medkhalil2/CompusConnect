@@ -1,3 +1,4 @@
+import './db/plugins';
 import express from 'express';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';

@@ -1,3 +1,10 @@
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+
+// Load server/.env when present; real environment variables win over file values.
+const envFile = path.resolve(__dirname, '../../.env');
+if (existsSync(envFile)) process.loadEnvFile(envFile);
+
 export const PLACEHOLDER_ACCESS_SECRET = 'change-me-access-secret';
 export const PLACEHOLDER_REFRESH_SECRET = 'change-me-refresh-secret';
 
