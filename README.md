@@ -31,8 +31,14 @@ club memberships. Faculty and admin are granted by the seed or by an admin.
 ## Environment (server)
 
 `PORT`, `MONGODB_URI`, `MONGODB_DB`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `CLIENT_ORIGIN`, `SEED_DEMO_PASSWORD`,
-`ENABLE_DEMO_LOGIN`, `TRUST_PROXY` (set to `1` behind nginx so the login rate limit sees real client IPs).
+`ENABLE_DEMO_LOGIN`, `TRUST_PROXY` (set to `1` behind nginx so the login rate limit sees real client IPs), `COOKIE_SECURE`.
 With `NODE_ENV=production` the server refuses to start on the placeholder JWT secrets.
+
+`COOKIE_SECURE` (`true` or `false`; anything else refuses to start) marks the refresh cookie `Secure`. It defaults to
+`true` when `NODE_ENV=production` and `false` otherwise. Browsers refuse a `Secure` cookie set over plain HTTP (most
+exempt only `localhost`), which signs the user out on every reload, so set it to `false` only where the site is served
+over plain HTTP. `docker-compose.yml` ships no TLS terminator, so there it defaults to `false`; set
+`COOKIE_SECURE=true` in `.env` once TLS terminates in front of nginx.
 
 ## Tests
 
@@ -50,9 +56,15 @@ nested-interactive) are still open and are reported as test annotations.
 
 ```bash
 cp .env.example .env     # set real secrets
-docker compose up -d mongo api
+docker compose up -d mongo api             # API on 127.0.0.1:3000: curl http://127.0.0.1:3000/api/health
+npm --prefix server run seed -- --reset    # seeds the compose MongoDB (published on 127.0.0.1:27017)
+npm start                                  # client on :4200, proxied to the API container
 docker compose --profile prod up --build   # nginx + built client on :80, proxying /api and /socket.io
 ```
+
+nginx sends the security headers (CSP with `frame-ancestors 'none'`, `X-Frame-Options`, `nosniff`, `Referrer-Policy`,
+`Permissions-Policy`) from `nginx-security-headers.conf`, which is included in every location that sets its own
+`add_header`, because such a location inherits none from the server block.
 
 ## Deployment
 
