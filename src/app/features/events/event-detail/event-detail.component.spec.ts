@@ -182,6 +182,12 @@ describe('EventDetailComponent', () => {
     expect(el.querySelector('[data-testid="organizer-tools"]')).not.toBeNull();
   });
 
+  it("states the server's registration status instead of an invented admission price", async () => {
+    await setup('evt-1', { event: makeEvent({ statusLabel: 'Few Spots Left' }) });
+    expect(el.textContent).not.toContain('Free Admission');
+    expect(el.querySelector('[data-testid="registration-status"]')?.textContent?.trim()).toBe('Few Spots Left');
+  });
+
   it('renders the served agenda and speakers rather than a hardcoded copy', async () => {
     await setup('evt-1');
     const text = el.textContent ?? '';

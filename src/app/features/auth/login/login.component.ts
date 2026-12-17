@@ -24,8 +24,8 @@ import { environment } from '../../../../environments/environment';
       <!-- Left Panel: Crimson Brand Gradient & Features -->
       <div class="left-brand-panel">
         <div class="brand-top-row">
-          <span class="badge-pill">SSO GATE • CENTRAL AUTH</span>
-          <span class="badge-pill">AY 2025-2026</span>
+          <span class="badge-pill">CAMPUSCONNECT SIGN-IN</span>
+          <span class="badge-pill">AY {{ academicYear }}</span>
         </div>
 
         <div class="brand-crest-header">
@@ -72,7 +72,7 @@ import { environment } from '../../../../environments/environment';
           <div class="feat-box">
             <div class="feat-title">
               <mat-icon>groups</mat-icon>
-              <strong>120+ Clubs</strong>
+              <strong>Student Clubs</strong>
             </div>
             <p>Instant access to registered student bodies & governance.</p>
           </div>
@@ -82,7 +82,7 @@ import { environment } from '../../../../environments/environment';
               <mat-icon>confirmation_number</mat-icon>
               <strong>One-Click RSVP</strong>
             </div>
-            <p>Priority passes for symposiums, hacks, and guest lectures.</p>
+            <p>Register for symposiums, hackathons and guest lectures, and get a ticket code.</p>
           </div>
 
           <div class="feat-box">
@@ -97,10 +97,6 @@ import { environment } from '../../../../environments/environment';
         <!-- Left Footer -->
         <div class="brand-footer-row">
           <span>Episup Directory Auth v4.19</span>
-          <span class="tls-badge">
-            <mat-icon>lock</mat-icon>
-            256-Bit TLS Managed
-          </span>
         </div>
       </div>
 
@@ -111,7 +107,7 @@ import { environment } from '../../../../environments/environment';
         <div class="form-panel-top">
           <div class="form-tabs">
             <button class="form-tab-btn active">Sign In</button>
-            <button class="form-tab-btn">Create Account</button>
+            <a class="form-tab-btn" routerLink="/auth/register">Create Account</a>
           </div>
           <span class="protocol-badge">
             <mat-icon>verified</mat-icon>
@@ -134,7 +130,7 @@ import { environment } from '../../../../environments/environment';
               <mat-icon class="lightning-icon">bolt</mat-icon>
               <strong>ONE-CLICK DEMO PERSONAS</strong>
             </div>
-            <span class="pass-hint">Pass: demo123</span>
+            <span class="pass-hint">Password: the seed's SEED_DEMO_PASSWORD</span>
           </div>
 
           <div class="personas-grid">
@@ -207,7 +203,6 @@ import { environment } from '../../../../environments/environment';
           <div class="form-group">
             <div class="label-row">
               <label for="emailInput">Institutional Email</label>
-              <span class="field-hint">&#64;episup.edu domain required</span>
             </div>
             <div class="input-icon-wrap">
               <span class="at-symbol">&#64;</span>
@@ -226,7 +221,6 @@ import { environment } from '../../../../environments/environment';
           <div class="form-group">
             <div class="label-row">
               <label for="passwordInput">Password</label>
-              <a href="javascript:void(0)" class="forgot-link">Forgot password?</a>
             </div>
             <div class="input-icon-wrap">
               <mat-icon class="field-icon">key</mat-icon>
@@ -255,10 +249,6 @@ import { environment } from '../../../../environments/environment';
               <input type="checkbox" [(ngModel)]="rememberMe" name="rememberMe" />
               <span>Remember this workstation</span>
             </label>
-            <span class="two-fa-pill">
-              <mat-icon>shield</mat-icon>
-              2FA Enforced
-            </span>
           </div>
 
           <!-- Primary Submit Button -->
@@ -268,22 +258,11 @@ import { environment } from '../../../../environments/environment';
           </button>
         </form>
 
-        <!-- Divider -->
-        <div class="or-divider">
-          <span>INSTITUTIONAL FEDERATION</span>
-        </div>
-
-        <!-- SSO Button -->
-        <button class="sso-button" (click)="handleSso()">
-          <mat-icon class="shield-sso-icon">security</mat-icon>
-          <span>Sign in with Episup ID (SSO / Duo 2FA)</span>
-        </button>
-
         <!-- Right Panel Footer -->
         <div class="form-footer-info">
           <div class="security-meta">
             <mat-icon>lock_clock</mat-icon>
-            <span>Episup Identity Shield • 15m session idle timeout</span>
+            <span>Without "Remember this workstation", closing the browser signs you out.</span>
           </div>
           <div class="support-meta">
             <span>Need assistance? support&#64;episup.edu</span>
@@ -481,13 +460,6 @@ import { environment } from '../../../../environments/environment';
     color: rgba(255, 255, 255, 0.6);
     border-top: 1px solid rgba(255, 255, 255, 0.15);
     padding-top: 14px;
-
-    .tls-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      mat-icon { font-size: 12px; width: 12px; height: 12px; }
-    }
   }
 
   /* Right Form Panel */
@@ -516,6 +488,7 @@ import { environment } from '../../../../environments/environment';
       .form-tab-btn {
         border: none;
         background: transparent;
+        text-decoration: none;
         padding: 6px 14px;
         border-radius: 5px;
         font-size: 0.8125rem;
@@ -696,20 +669,6 @@ import { environment } from '../../../../environments/environment';
       font-size: 0.775rem;
       font-weight: 600;
       color: var(--secondary);
-
-      .field-hint {
-        font-family: var(--font-mono);
-        font-size: 0.6875rem;
-        color: var(--neutral-400);
-        font-weight: normal;
-      }
-
-      .forgot-link {
-        font-size: 0.725rem;
-        color: var(--primary);
-        text-decoration: none;
-        &:hover { text-decoration: underline; }
-      }
     }
 
     .input-icon-wrap {
@@ -773,18 +732,6 @@ import { environment } from '../../../../environments/environment';
       color: var(--neutral-600);
       cursor: pointer;
     }
-
-    .two-fa-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      font-family: var(--font-mono);
-      font-size: 0.65rem;
-      font-weight: 600;
-      color: #059669;
-
-      mat-icon { font-size: 14px; width: 14px; height: 14px; }
-    }
   }
 
   .submit-cta {
@@ -794,60 +741,10 @@ import { environment } from '../../../../environments/environment';
     margin-top: 6px;
   }
 
-  /* Divider */
-  .or-divider {
-    position: relative;
-    text-align: center;
-    margin: 14px 0;
-
-    &::before {
-      content: '';
-      position: absolute;
-      top: 50%;
-      left: 0;
-      right: 0;
-      height: 1px;
-      background: #e2e8f0;
-    }
-
-    span {
-      position: relative;
-      background: #ffffff;
-      padding: 0 10px;
-      font-family: var(--font-mono);
-      font-size: 0.65rem;
-      font-weight: 700;
-      color: var(--neutral-400);
-      letter-spacing: 0.05em;
-    }
-  }
-
-  /* SSO Button */
-  .sso-button {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    background: #f0f7ff;
-    border: 1px solid #bfdbfe;
-    border-radius: 8px;
-    padding: 10px;
-    font-family: var(--font-body);
-    font-weight: 600;
-    font-size: 0.8125rem;
-    color: #1e40af;
-    cursor: pointer;
-    margin-bottom: 20px;
-    transition: background 0.15s ease;
-
-    mat-icon { font-size: 18px; width: 18px; height: 18px; color: #2563eb; }
-
-    &:hover { background: #e0f2fe; }
-  }
-
   /* Footer */
   .form-footer-info {
     border-top: 1px solid #f1f5f9;
+    margin-top: 20px;
     padding-top: 14px;
     display: flex;
     flex-direction: column;
@@ -876,6 +773,13 @@ export class LoginComponent {
   /** The demo accounts hint is a development aid; the environment decides whether it ships. */
   readonly demoLogin = environment.features.demoLogin;
 
+  /** The academic year in progress, assuming it starts in August (`2026-2027` from August 2026 to July 2027). */
+  readonly academicYear = (() => {
+    const now = new Date();
+    const start = now.getMonth() >= 7 ? now.getFullYear() : now.getFullYear() - 1;
+    return `${start}-${start + 1}`;
+  })();
+
   email = '';
   password = '';
   rememberMe = true;
@@ -883,20 +787,21 @@ export class LoginComponent {
   selectedRole: UserRole = 'student';
 
   rolesMeta: Record<UserRole, { profile: string; email: string }> = {
-    student: { profile: 'Priya Sharma (Undergrad)', email: 'student@episup.edu' },
-    club_admin: { profile: 'Elena Rostova (President, AI Society)', email: 'president@episup.edu' },
-    faculty: { profile: 'Dr. Marcus Vance (Associate Prof)', email: 'faculty@episup.edu' },
-    admin: { profile: 'Dr. R. Martinez (Dean of Operations)', email: 'admin@episup.edu' },
+    student: { profile: 'Priya Sharma (Student)', email: 'student@episup.edu' },
+    club_admin: { profile: 'Elena Rostova (Student, club president)', email: 'president@episup.edu' },
+    faculty: { profile: 'Dr. Marcus Vance (Faculty)', email: 'faculty@episup.edu' },
+    admin: { profile: 'Dr. R. Martinez (Administrator)', email: 'admin@episup.edu' },
   };
 
   get currentProfileText(): string {
     return this.rolesMeta[this.selectedRole].profile;
   }
 
+  /** Fills the account's email. Its password is whatever SEED_DEMO_PASSWORD was when the server was seeded. */
   selectRole(role: UserRole): void {
     this.selectedRole = role;
     this.email = this.rolesMeta[role].email;
-    this.password = 'demo123';
+    this.password = '';
   }
 
   async handleLogin(): Promise<void> {
@@ -909,9 +814,5 @@ export class LoginComponent {
     // Return the user to whatever the auth guard interrupted, if anything.
     const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
     this.router.navigateByUrl(returnUrl || '/dashboard');
-  }
-
-  handleSso(): void {
-    this.snackBar.open('Single sign-on is not available.', 'OK', { duration: 5000 });
   }
 }

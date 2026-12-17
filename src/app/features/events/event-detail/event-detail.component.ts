@@ -186,7 +186,7 @@ import { Event } from '../../../core/models';
               <span class="rsvp-sublabel">REGISTRATION STATUS</span>
             </div>
 
-            <h3 class="admission-title">Free Admission</h3>
+            <h3 class="admission-title" *ngIf="ev.statusLabel" data-testid="registration-status">{{ ev.statusLabel }}</h3>
 
             <div class="capacity-stat-box">
               <div class="cap-header">
