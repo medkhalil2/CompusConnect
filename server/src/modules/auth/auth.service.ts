@@ -117,7 +117,8 @@ export async function deleteAccount(userId: string): Promise<void> {
     const names = (await Club.find({ _id: { $in: sole } }).select('name').lean()).map((c) => c.name);
     throw ApiError.conflict(
       'SOLE_PRESIDENT',
-      `You are the only president of: ${names.join(', ')}. Transfer the presidency or delete the club first.`,
+      // No route can hand a presidency over, so deleting the club is the only way forward to offer.
+      `You are the only president of: ${names.join(', ')}. Delete ${names.length === 1 ? 'that club' : 'those clubs'} before deleting your account.`,
     );
   }
 
