@@ -181,7 +181,7 @@ The admin screen keeps only what real data supports *(owner's answer: "make real
 - Club approval queue — `GET /api/admin/clubs/pending`, approve and reject.
 - Campus-wide announcement — creates a `global` or `emergency` announcement and fans out in-app notifications. The button's label drops "SMS, Push & Email"; delivery is in-app only.
 - CSV export of users and of events — a server endpoint streaming `text/csv`.
-- Platform audit log — backed by the `auditlogs` collection, written by a middleware on every privileged mutation (club approval/rejection, role grant, user deletion, campus-wide announcement, event/club deletion by an admin).
+- Platform audit log — backed by the `auditlogs` collection, written on every privileged mutation (club approval/rejection, role grant, role revocation, user deletion, campus-wide announcement, event/club deletion by an admin). *(Amended during execution: the entries are written by the service through `recordAudit`, not by a response-`finish` middleware. A middleware cannot see the id of a document the handler just created, which is exactly what a governance entry must name. The actor lookup is a single shared helper.)*
 
 **Deleted from the UI:** the 2FA verification action and the charter/PDF review action. Both promise subsystems this project does not build, and the ledger's rule is that a handler may not report a success that did not happen.
 
