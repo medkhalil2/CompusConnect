@@ -8,6 +8,8 @@ export function withDb(): void {
 
   beforeAll(async () => {
     await connectDb(env.MONGODB_URI, dbName);
+    // Indexes build in the background; a unique-index race test is meaningless (and flaky) until they exist.
+    await Promise.all(Object.values(mongoose.models).map((m) => m.init()));
   });
 
   afterEach(async () => {

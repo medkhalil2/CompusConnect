@@ -52,6 +52,11 @@ async function expectConsistent(ev: string) {
 }
 
 describe('registration invariants', () => {
+  it('has the unique {eventId, userId} index built before any race runs', async () => {
+    const indexes = await Registration.collection.indexes();
+    expect(indexes.some((i) => i.unique && JSON.stringify(i.key) === JSON.stringify({ eventId: 1, userId: 1 }))).toBe(true);
+  });
+
   it('never exceeds maxCapacity when 20 users register concurrently for 5 seats', async () => {
     const ev = await makeEvent({ waitlistEnabled: false });
     const users = await makeUsers(20);
