@@ -54,70 +54,12 @@
         "maxAge": "1h",
         "timeout": "5s"
       }
-    },
-    {
-      "name": "api-events",
-      "urls": [
-        "/api/events/**"
-      ],
-      "cacheConfig": {
-        "strategy": "freshness",
-        "maxSize": 100,
-        "maxAge": "5m",
-        "timeout": "10s"
-      }
-    },
-    {
-      "name": "api-clubs",
-      "urls": [
-        "/api/clubs/**"
-      ],
-      "cacheConfig": {
-        "strategy": "freshness",
-        "maxSize": 50,
-        "maxAge": "10m",
-        "timeout": "10s"
-      }
-    },
-    {
-      "name": "api-announcements",
-      "urls": [
-        "/api/announcements/**"
-      ],
-      "cacheConfig": {
-        "strategy": "freshness",
-        "maxSize": 50,
-        "maxAge": "5m",
-        "timeout": "10s"
-      }
-    },
-    {
-      "name": "api-notifications",
-      "urls": [
-        "/api/notifications/**"
-      ],
-      "cacheConfig": {
-        "strategy": "freshness",
-        "maxSize": 50,
-        "maxAge": "2m",
-        "timeout": "10s"
-      }
-    },
-    {
-      "name": "api-auth",
-      "urls": [
-        "/api/auth/**"
-      ],
-      "cacheConfig": {
-        "strategy": "performance",
-        "maxSize": 10,
-        "maxAge": "1h",
-        "timeout": "10s"
-      }
     }
   ],
   "navigationUrls": [
     "/**",
+    "!/api/**",
+    "!/socket.io/**",
     "!/**/*.css",
     "!/**/*.js",
     "!/**/*.json",
