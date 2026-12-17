@@ -13,7 +13,8 @@ function idTransformPlugin(schema: Schema): void {
   schema.set('toJSON', {
     ...existing,
     transform: (doc: unknown, ret: Record<string, unknown>, options: unknown) => {
-      ret['id'] = String(ret['_id']);
+      // Sub-schemas declared with `_id: false` (agenda items, speakers, ...) have no id to emit.
+      if (ret['_id'] !== undefined) ret['id'] = String(ret['_id']);
       delete ret['_id'];
       delete ret['__v'];
       // Chain a schema-defined transform (e.g. stripping passwordHash) after ours.
