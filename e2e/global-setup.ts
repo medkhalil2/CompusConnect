@@ -1,7 +1,12 @@
 import { execFileSync } from 'node:child_process';
 import * as path from 'node:path';
 
-/** Drops and reseeds the dedicated e2e database before the API starts serving it. */
+/**
+ * Empties and reseeds the dedicated e2e database. Playwright (1.65) starts the webServers *before* global
+ * setup, so the API is already connected when this runs. That is safe because the reset deletes documents
+ * rather than dropping the database, so the indexes the API built at startup stay in place, and the API caches
+ * no documents: the first spec already reads the fresh seed.
+ */
 export default function globalSetup(): void {
   const serverDir = path.resolve(__dirname, '..', 'server');
   execFileSync(process.execPath, ['--import', 'tsx', 'src/seed/seed.ts', '--reset'], {

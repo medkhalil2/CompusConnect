@@ -30,6 +30,20 @@ test.describe('Authentication', () => {
     await expect(page).toHaveURL(/\/auth\/login/);
   });
 
+  test('signing out ends the session: /dashboard sends the visitor back to the login page', async ({ page }) => {
+    await signInAs(page, 'student');
+    await page.getByRole('button', { name: 'User account' }).click();
+    await page.getByRole('menuitem', { name: /Sign Out/ }).click();
+    await expect(page).toHaveURL(/\/auth\/login/);
+
+    await page.goto('/dashboard');
+    await expect(page).toHaveURL(/\/auth\/login/);
+    // The server revoked the refresh cookie too: a fresh load cannot restore the session from it.
+    await page.reload();
+    await expect(page).toHaveURL(/\/auth\/login/);
+    await expect(page.getByRole('heading', { name: /Welcome back, Priya/ })).toHaveCount(0);
+  });
+
   test('keeps the session across a reload', async ({ page }) => {
     await signInAs(page, 'student');
     await page.reload();
