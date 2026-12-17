@@ -6,7 +6,7 @@ import {
   HttpEvent,
   HttpErrorResponse,
 } from '@angular/common/http';
-import { Observable, ReplaySubject, Subject, throwError, from } from 'rxjs';
+import { Observable, ReplaySubject, throwError, from } from 'rxjs';
 import { catchError, switchMap, take } from 'rxjs/operators';
 import { AuthService } from '../services/auth.service';
 
@@ -23,7 +23,7 @@ export class AuthInterceptor implements HttpInterceptor {
   private auth = inject(AuthService);
 
   /** Non-null while a refresh is in flight; a fresh subject per refresh so a later expiry never replays an old token. */
-  private refresh$: Subject<string | null> | null = null;
+  private refresh$: ReplaySubject<string | null> | null = null;
 
   intercept(req: HttpRequest<unknown>, next: HttpHandler): Observable<HttpEvent<unknown>> {
     const sentWith = this.auth.getAccessToken();
@@ -58,8 +58,8 @@ export class AuthInterceptor implements HttpInterceptor {
     );
   }
 
-  private startRefresh(): Subject<string | null> {
-    const subject: Subject<string | null> = new ReplaySubject<string | null>(1);
+  private startRefresh(): ReplaySubject<string | null> {
+    const subject = new ReplaySubject<string | null>(1);
     this.refresh$ = subject;
 
     from(this.auth.refreshToken()).subscribe({
@@ -69,7 +69,7 @@ export class AuthInterceptor implements HttpInterceptor {
     return subject;
   }
 
-  private settle(subject: Subject<string | null>, token: string | null): void {
+  private settle(subject: ReplaySubject<string | null>, token: string | null): void {
     subject.next(token);
     subject.complete();
     this.refresh$ = null;

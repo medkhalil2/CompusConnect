@@ -25,6 +25,7 @@ export const routes: Routes = [
       },
       {
         path: 'events/new',
+        canActivate: [contentCreatorGuard],
         loadComponent: () => import('./features/events/event-form/event-form.component').then(m => m.EventFormComponent),
       },
       {
@@ -33,6 +34,7 @@ export const routes: Routes = [
       },
       {
         path: 'events/:id/edit',
+        canActivate: [contentCreatorGuard],
         loadComponent: () => import('./features/events/event-form/event-form.component').then(m => m.EventFormComponent),
       },
       {
@@ -44,12 +46,27 @@ export const routes: Routes = [
         loadComponent: () => import('./features/clubs/club-form/club-form.component').then(m => m.ClubFormComponent),
       },
       {
+        path: 'clubs/:id/edit',
+        loadComponent: () => import('./features/clubs/club-form/club-form.component').then(m => m.ClubFormComponent),
+        canActivate: [clubManagerGuard],
+      },
+      {
         path: 'clubs/:id',
         loadComponent: () => import('./features/clubs/club-detail/club-detail.component').then(m => m.ClubDetailComponent),
       },
       {
         path: 'announcements',
         loadComponent: () => import('./features/announcements/announcements.component').then(m => m.AnnouncementsComponent),
+      },
+      {
+        path: 'announcements/new',
+        loadComponent: () => import('./features/announcements/announcement-form/announcement-form.component').then(m => m.AnnouncementFormComponent),
+        canActivate: [contentCreatorGuard],
+      },
+      {
+        path: 'announcements/:id/edit',
+        loadComponent: () => import('./features/announcements/announcement-form/announcement-form.component').then(m => m.AnnouncementFormComponent),
+        canActivate: [contentCreatorGuard],
       },
       {
         path: 'announcements/:id',
@@ -80,10 +97,12 @@ export const routes: Routes = [
   },
   {
     path: 'auth/login',
+    canActivate: [guestGuard],
     loadComponent: () => import('./features/auth/login/login.component').then(m => m.LoginComponent),
   },
   {
     path: 'auth/register',
+    canActivate: [guestGuard],
     loadComponent: () => import('./features/auth/register/register.component').then(m => m.RegisterComponent),
   },
   {
@@ -92,6 +111,6 @@ export const routes: Routes = [
   },
   {
     path: '**',
-    redirectTo: 'dashboard',
+    loadComponent: () => import('./features/not-found/not-found.component').then(m => m.NotFoundComponent),
   },
 ];

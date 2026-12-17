@@ -4,6 +4,7 @@ import { HTTP_INTERCEPTORS, HttpClient, provideHttpClient, withInterceptorsFromD
 import { Router } from '@angular/router';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { httpInterceptorProviders, AuthInterceptor, RetryTimeoutInterceptor, LoadingInterceptor, ErrorInterceptor } from './index';
+import { appConfig } from '../../app.config';
 import { AuthService } from '../services/auth.service';
 import { LoggerService } from '../logging/logger.service';
 
@@ -46,7 +47,11 @@ describe('HTTP interceptor chain (ledger C10)', () => {
   afterEach(() => controller.verify());
 
   it('registers Auth, Retry, Loading, Error in that order', () => {
-    const registered = httpInterceptorProviders.filter(p => p.provide === HTTP_INTERCEPTORS).map(p => p.useClass);
+    // Read what the application actually registers, not just the exported array.
+    const providers = (appConfig.providers as unknown[]).filter(
+      (p): p is { provide: unknown; useClass: unknown } => typeof p === 'object' && p !== null && (p as { provide?: unknown }).provide === HTTP_INTERCEPTORS,
+    );
+    const registered = providers.map(p => p.useClass);
     expect(registered).toEqual([AuthInterceptor, RetryTimeoutInterceptor, LoadingInterceptor, ErrorInterceptor]);
   });
 
