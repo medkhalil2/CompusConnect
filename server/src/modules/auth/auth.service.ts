@@ -6,7 +6,8 @@ import { ApiError } from '../../lib/api-error';
 import { BCRYPT_COST } from '../../lib/password';
 import { issueTokenPair, revokeAllForUser } from '../../lib/tokens';
 import { getClubRoles } from '../../middleware/require-club-role';
-import { Club, Event, Membership, Notification, RefreshToken, Registration, User } from '../../models';
+import { Club, Membership, Notification, RefreshToken, Registration, User } from '../../models';
+import { cancelActive } from '../registrations/registrations.service';
 import type { LoginInput, PasswordInput, ProfileInput, RegisterInput } from './auth.schema';
 
 type UserDoc = HydratedDocument<{
@@ -91,8 +92,9 @@ export async function changePassword(userId: string, input: PasswordInput): Prom
 
 /**
  * No transactions, so the writes are ordered to fail safe: the sole-president check precedes every
- * write; seats are released after the registration flips to cancelled (a crash over-reports
- * occupancy, never over-subscribes); the user row goes last so a retry can finish the job.
+ * write; registrations go through the same `cancelActive` as a user-initiated cancel, so seats are
+ * released and waitlisters promoted by one implementation; the user row goes last so a retry can
+ * finish the job.
  */
 export async function deleteAccount(userId: string): Promise<void> {
   const presidentships = await Membership.find({ userId, role: 'president', status: 'active' }).select('clubId').lean();
@@ -116,17 +118,8 @@ export async function deleteAccount(userId: string): Promise<void> {
     );
   }
 
-  const regs = await Registration.find({ userId, status: { $in: ['confirmed', 'waitlisted'] } }).select('eventId status').lean();
-  for (const reg of regs) {
-    const flipped = await Registration.updateOne(
-      { _id: reg._id, status: reg.status },
-      { $set: { status: 'cancelled' }, $unset: { waitlistPosition: '' } },
-    );
-    if (flipped.modifiedCount === 1) {
-      const counter = reg.status === 'confirmed' ? 'currentRegistrations' : 'waitlistCount';
-      await Event.updateOne({ _id: reg.eventId, [counter]: { $gt: 0 } }, { $inc: { [counter]: -1 } });
-    }
-  }
+  const regs = await Registration.find({ userId, status: { $in: ['confirmed', 'waitlisted'] } }).select('eventId').lean();
+  for (const reg of regs) await cancelActive(reg.eventId, userId);
 
   for (const [clubId, successorId] of successors) {
     const heir = await User.findById(successorId).select('firstName lastName').lean();

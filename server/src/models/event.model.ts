@@ -30,6 +30,8 @@ const eventSchema = new Schema(
     maxCapacity: { type: Number, default: null, min: 1 },
     currentRegistrations: { type: Number, default: 0, min: 0 },
     waitlistCount: { type: Number, default: 0, min: 0 },
+    /** Monotonic source of `waitlistPosition`; never decremented, so a position is never reused. */
+    waitlistSeq: { type: Number, default: 0, min: 0 },
     waitlistEnabled: { type: Boolean, default: false },
     tags: { type: [String], default: [] },
     organizerId: { type: Schema.Types.ObjectId, ref: 'User', required: true },

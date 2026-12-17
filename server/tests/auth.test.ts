@@ -337,6 +337,40 @@ describe('auth', () => {
     expect(await User.countDocuments({ _id: user._id })).toBe(1);
   });
 
+  it('DELETE /api/auth/account promotes the first waitlister into the seat the deleted user held on a full event', async () => {
+    const user = await makeUser();
+    const organizer = await makeUser({ email: 'org@episup.edu' });
+    const waiter = await makeUser({ email: 'waiter@episup.edu' });
+    const second = await makeUser({ email: 'second@episup.edu' });
+    const event = await Event.create({
+      title: 'Full',
+      description: 'd',
+      category: 'social',
+      startDate: new Date(Date.now() + 86400000),
+      endDate: new Date(Date.now() + 90000000),
+      location: 'Hall',
+      maxCapacity: 1,
+      currentRegistrations: 1,
+      waitlistCount: 2,
+      waitlistSeq: 2,
+      waitlistEnabled: true,
+      organizerId: organizer._id,
+      organizerName: 'Org',
+    });
+    await Registration.create({ eventId: event._id, userId: user._id, status: 'confirmed', ticketCode: 'T-1' });
+    await Registration.create({ eventId: event._id, userId: second._id, status: 'waitlisted', waitlistPosition: 2, ticketCode: 'T-3' });
+    await Registration.create({ eventId: event._id, userId: waiter._id, status: 'waitlisted', waitlistPosition: 1, ticketCode: 'T-2' });
+
+    const { agent, res } = await login('someone@episup.edu');
+    const del = await agent.delete('/api/auth/account').set('Authorization', `Bearer ${res.body.accessToken}`);
+    expect(del.status).toBe(204);
+
+    expect((await Registration.findOne({ eventId: event._id, userId: waiter._id }).lean())?.status).toBe('confirmed');
+    expect((await Registration.findOne({ eventId: event._id, userId: second._id }).lean())?.status).toBe('waitlisted');
+    const after = await Event.findById(event._id).lean();
+    expect({ current: after!.currentRegistrations, waitlist: after!.waitlistCount }).toEqual({ current: 1, waitlist: 1 });
+  });
+
   it('DELETE /api/auth/account cancels the user registrations, frees the seats, and deletes the user', async () => {
     const user = await makeUser();
     const organizer = await makeUser({ email: 'org@episup.edu' });
