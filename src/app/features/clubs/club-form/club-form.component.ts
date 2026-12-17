@@ -11,8 +11,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatChipsModule } from '@angular/material/chips';
-import { ClubService } from '../../../core/services/club.service';
-import { AuthService } from '../../../core/services/auth.service';
+import { ClubInput, ClubService } from '../../../core/services/club.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { httpUrl } from '../../../core/forms/validators';
 import { apiErrorMessage } from '../../../core/api/error-message';
@@ -252,7 +251,6 @@ export class ClubFormComponent {
   private fb = inject(FormBuilder);
   private toast = inject(ToastService);
   clubService = inject(ClubService);
-  auth = inject(AuthService);
 
   clubId = this.route.snapshot.paramMap.get('id');
   isEditing = signal(false);
@@ -323,28 +321,30 @@ export class ClubFormComponent {
     if (this.clubForm.invalid || this.loading()) return;
     this.loading.set(true);
     try {
-      const user = this.auth.currentUser();
-      if (!user) throw new Error('Not authenticated');
-
-      const data = {
-        ...this.clubForm.value,
+      const v = this.clubForm.value;
+      // Only what the server accepts: it sets the president, the member count and the approval state itself.
+      const data: ClubInput = {
+        name: v.name,
+        shortDescription: v.shortDescription ?? '',
+        description: v.description,
+        category: v.category,
+        isPublic: v.isPublic,
+        requiresApproval: v.requiresApproval,
         tags: this.tags(),
-        presidentId: user.id,
-        presidentName: `${user.firstName} ${user.lastName}`,
         socialLinks: {
-          website: this.clubForm.value.website || undefined,
-          instagram: this.clubForm.value.instagram || undefined,
-          linkedin: this.clubForm.value.linkedin || undefined,
-          discord: this.clubForm.value.discord || undefined,
+          website: v.website || undefined,
+          instagram: v.instagram || undefined,
+          linkedin: v.linkedin || undefined,
+          discord: v.discord || undefined,
         },
       };
 
-      if (this.isEditing() && this.clubId) {
-        await this.clubService.updateClub(this.clubId, data);
-      } else {
-        await this.clubService.createClub(data);
-      }
-      this.router.navigate(['/clubs']);
+      // Editing a rejected club resubmits it; the server answers with the club back in review.
+      const saved = this.isEditing() && this.clubId
+        ? await this.clubService.updateClub(this.clubId, data)
+        : await this.clubService.createClub(data);
+      // Its page says where it stands: live, or awaiting an administrator's review.
+      this.router.navigate(['/clubs', saved.id]);
     } catch (err) {
       this.toast.error('Could not save club', apiErrorMessage(err));
     } finally {

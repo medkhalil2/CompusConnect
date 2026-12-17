@@ -106,6 +106,8 @@ export interface ClubDto {
   requiresApproval: boolean;
   approvalStatus: ClubApprovalStatus;
   rejectionReason?: string;
+  /** The user who submitted the club. Until it is approved, they may edit it (a rejected club is resubmitted that way). */
+  createdBy: string;
   code?: string;
   badge?: string;
   foundedYear?: number;
@@ -117,9 +119,11 @@ export interface ClubDto {
   executiveBoard?: { name: string; role: string; yearMajor: string; avatarUrl: string }[];
   photos?: string[];
   socialLinks?: { website?: string; instagram?: string; linkedin?: string; discord?: string };
-  /** Viewer-specific, computed per request. */
+  /** Viewer-specific, computed per request. `isJoined` and `myRole` describe an active membership only. */
   isJoined?: boolean;
   myRole?: MemberRole;
+  /** The viewer's membership in any status (a pending request, a declined one); absent when they have none. */
+  myMembershipStatus?: MembershipStatus;
   createdAt: IsoDate;
   updatedAt: IsoDate;
 }
@@ -131,6 +135,11 @@ export interface MembershipDto {
   role: MemberRole;
   status: MembershipStatus;
   joinedAt: IsoDate;
+}
+
+/** A row of a club's member or pending-request list, which officers need to tell applicants apart. */
+export interface ClubMemberDto extends MembershipDto {
+  userName: string;
 }
 
 export interface RegistrationDto {

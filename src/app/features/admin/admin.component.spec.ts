@@ -22,6 +22,8 @@ function club(id: string, name: string): Club {
     memberCount: 0,
     isPublic: true,
     requiresApproval: false,
+    approvalStatus: 'pending',
+    createdBy: 'p1',
     createdAt: new Date(2025, 9, 1),
     updatedAt: new Date(2025, 9, 1),
   };

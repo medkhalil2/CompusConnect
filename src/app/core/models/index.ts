@@ -95,6 +95,12 @@ export interface EventRegistration {
   checkedInAt?: Date;
 }
 
+/** A club's review state. Pending and rejected clubs are visible only to their creator and to admins. */
+export type ClubApprovalStatus = 'pending' | 'approved' | 'rejected';
+
+/** A membership's state: a request awaiting an officer, a member, or a declined request. */
+export type MembershipStatus = 'pending' | 'active' | 'rejected';
+
 /** Club interface */
 export interface Club {
   id: string;
@@ -110,6 +116,11 @@ export interface Club {
   memberCount: number;
   isPublic: boolean;
   requiresApproval: boolean;
+  approvalStatus: ClubApprovalStatus;
+  /** Why an admin rejected the club; cleared when the creator edits and resubmits it. */
+  rejectionReason?: string;
+  /** The user who submitted the club; they may edit it until it is approved. */
+  createdBy: string;
   code?: string;
   badge?: string;
   foundedYear?: number;
@@ -119,6 +130,8 @@ export interface Club {
   isJoined?: boolean;
   /** Viewer's membership role, when they are a member. */
   myRole?: 'member' | 'officer' | 'president';
+  /** The viewer's membership in any status, as the server reports it; absent when they have none. */
+  myMembershipStatus?: MembershipStatus;
   researchFocusAreas?: { title: string; desc: string; icon: string }[];
   publications?: { title: string; badges: string[]; desc: string; linkText: string; icon: string }[];
   executiveBoard?: { name: string; role: string; yearMajor: string; avatarUrl: string }[];
@@ -139,8 +152,13 @@ export interface ClubMembership {
   clubId: string;
   userId: string;
   role: 'member' | 'officer' | 'president';
-  status: 'pending' | 'active' | 'rejected';
+  status: MembershipStatus;
   joinedAt: Date;
+}
+
+/** A row of a club's member list or pending-request queue. */
+export interface ClubMember extends ClubMembership {
+  userName: string;
 }
 
 /** Announcement type */

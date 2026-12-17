@@ -4,7 +4,8 @@ import { signal } from '@angular/core';
 import { authGuard, roleGuard, clubManagerGuard, contentCreatorGuard } from './auth.guard';
 import { guestGuard } from './guest.guard';
 import { AuthService } from '../services/auth.service';
-import { UserRole } from '../models';
+import { ClubService } from '../services/club.service';
+import { Club, UserRole } from '../models';
 
 describe('auth guards', () => {
   let navigate: jest.Mock;
@@ -13,6 +14,7 @@ describe('auth guards', () => {
   let clubRoles: Record<string, string>;
   let expired: boolean;
   let refreshToken: jest.Mock;
+  let getClub: jest.Mock;
 
   const route = {} as ActivatedRouteSnapshot;
   const stateFor = (url: string) => ({ url }) as RouterStateSnapshot;
@@ -24,6 +26,7 @@ describe('auth guards', () => {
     clubRoles = {};
     expired = false;
     refreshToken = jest.fn().mockResolvedValue('fresh');
+    getClub = jest.fn();
 
     const hasRole = (roles: UserRole | UserRole[]) => {
       const current = role();
@@ -31,22 +34,25 @@ describe('auth guards', () => {
       return (Array.isArray(roles) ? roles : [roles]).includes(current);
     };
 
+    const auth = {
+      isAuthenticated,
+      userRole: role,
+      hasRole,
+      isTokenExpired: () => expired,
+      refreshToken,
+      isClubAdmin: () => Object.values(clubRoles).some(r => r !== 'member'),
+      isAdmin: () => role() === 'admin',
+      clubRoles: () => clubRoles,
+      currentUser: () => ({ id: 'u1' }),
+      // The real rule, so these cases pin the server's assertCanManage rather than a copy of it.
+      canEditClub: (club: Club) => AuthService.prototype.canEditClub.call(auth as unknown as AuthService, club),
+    };
+
     TestBed.configureTestingModule({
       providers: [
         { provide: Router, useValue: { navigate } },
-        {
-          provide: AuthService,
-          useValue: {
-            isAuthenticated,
-            userRole: role,
-            hasRole,
-            isTokenExpired: () => expired,
-            refreshToken,
-            isClubAdmin: () => Object.values(clubRoles).some(r => r !== 'member'),
-            isAdmin: () => role() === 'admin',
-            clubRoles: () => clubRoles,
-          },
-        },
+        { provide: AuthService, useValue: auth },
+        { provide: ClubService, useValue: { getClub } },
       ],
     });
   });
@@ -172,11 +178,15 @@ describe('auth guards', () => {
       expect(run('c1')).toBe(true);
     });
 
-    it('turns away an officer, who may manage members but not edit the club', () => {
+    const club = (over: Partial<Club>) => ({ id: 'c1', approvalStatus: 'approved', createdBy: 'someone-else', ...over }) as Club;
+
+    it('turns away an officer, who may manage members but not edit the club', async () => {
       isAuthenticated.set(true);
       role.set('student');
       clubRoles = { c1: 'officer' };
-      expect(run('c1')).toBe(false);
+      getClub.mockResolvedValue(club({}));
+      await expect(run('c1')).resolves.toBe(false);
+      expect(navigate).toHaveBeenCalledWith(['/dashboard']);
     });
 
     it('allows an admin', () => {
@@ -185,11 +195,40 @@ describe('auth guards', () => {
       expect(run('c1')).toBe(true);
     });
 
-    it('turns away a president of a different club', () => {
+    it('turns away a president of a different club', async () => {
       isAuthenticated.set(true);
       role.set('student');
       clubRoles = { c2: 'president' };
-      expect(run('c1')).toBe(false);
+      getClub.mockResolvedValue(club({}));
+      await expect(run('c1')).resolves.toBe(false);
+    });
+
+    it('lets the creator of a club under review or rejected open its edit page, as the server does', async () => {
+      isAuthenticated.set(true);
+      role.set('student');
+      for (const approvalStatus of ['pending', 'rejected'] as const) {
+        getClub.mockResolvedValue(club({ approvalStatus, createdBy: 'u1' }));
+        await expect(run('c1')).resolves.toBe(true);
+      }
+      expect(getClub).toHaveBeenCalledWith('c1');
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('turns away the creator once the club is approved, when they do not preside over it', async () => {
+      isAuthenticated.set(true);
+      role.set('student');
+      getClub.mockResolvedValue(club({ createdBy: 'u1' }));
+      await expect(run('c1')).resolves.toBe(false);
+      expect(navigate).toHaveBeenCalledWith(['/dashboard']);
+    });
+
+    it('turns away anyone when the club cannot be found or read', async () => {
+      isAuthenticated.set(true);
+      role.set('student');
+      getClub.mockResolvedValue(null);
+      await expect(run('c1')).resolves.toBe(false);
+      getClub.mockRejectedValue(new Error('offline'));
+      await expect(run('c1')).resolves.toBe(false);
     });
   });
 });

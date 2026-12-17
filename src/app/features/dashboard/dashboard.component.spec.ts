@@ -47,6 +47,8 @@ function makeClub(id: string, over: Partial<Club> = {}): Club {
     memberCount: 12,
     isPublic: true,
     requiresApproval: false,
+    approvalStatus: 'approved',
+    createdBy: 'p',
     createdAt: new Date(),
     updatedAt: new Date(),
     ...over,
@@ -97,7 +99,6 @@ describe('DashboardComponent', () => {
       clubs: allClubs,
       getClubs: jest.fn().mockResolvedValue({ data: [], total: 0, page: 1, limit: 12, totalPages: 1 }),
       getMyClubs: jest.fn().mockResolvedValue([]),
-      isPending: jest.fn().mockReturnValue(false),
       joinClub: jest.fn().mockResolvedValue(membership('open', 'active')),
     };
     toast = { success: jest.fn(), error: jest.fn(), info: jest.fn() };
@@ -151,6 +152,20 @@ describe('DashboardComponent', () => {
     const recommended = el.querySelector('.recommended-clubs-list')?.textContent ?? '';
     expect(recommended).toContain('Quant Society');
     expect(recommended).not.toContain('Club mine');
+  });
+
+  it('does not recommend a club the user already asked to join, or one still awaiting approval', () => {
+    allClubs.set([
+      makeClub('open', { name: 'Quant Society' }),
+      makeClub('asked', { name: 'Debate Union', myMembershipStatus: 'pending' }),
+      makeClub('declined', { name: 'Rowing Club', myMembershipStatus: 'rejected' }),
+      makeClub('review', { name: 'My New Club', approvalStatus: 'pending', createdBy: 'u1' }),
+    ]);
+    fixture.detectChanges();
+
+    const recommended = el.querySelector('.recommended-clubs-list')?.textContent ?? '';
+    expect(recommended).toContain('Quant Society');
+    for (const hidden of ['Debate Union', 'Rowing Club', 'My New Club']) expect(recommended).not.toContain(hidden);
   });
 
   it('cancelRegistration calls the service and only then reports success', async () => {

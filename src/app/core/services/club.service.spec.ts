@@ -5,7 +5,7 @@ import { Router } from '@angular/router';
 import { ClubService } from './club.service';
 import { AuthService } from './auth.service';
 import { toUser } from '../api/mappers';
-import type { ClubDto, MembershipDto, PaginatedDto, UserDto } from '../api/dto';
+import type { ClubDto, ClubMemberDto, MembershipDto, PaginatedDto, UserDto } from '../api/dto';
 
 const tick = () => new Promise<void>(resolve => setTimeout(resolve, 0));
 
@@ -31,6 +31,7 @@ const clubDto = (over: Partial<ClubDto> = {}): ClubDto => ({
   isPublic: true,
   requiresApproval: false,
   approvalStatus: 'approved',
+  createdBy: 'u9',
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
   ...over,
@@ -95,6 +96,15 @@ describe('ClubService', () => {
   });
 
   describe('getClub', () => {
+    it("knows a pending request from the server's answer, so it survives a reload", async () => {
+      const first = service.getClub('c1');
+      http.expectOne('/api/clubs/c1').flush(clubDto({ requiresApproval: true, isJoined: false, myMembershipStatus: 'pending' }));
+      expect((await first)?.myMembershipStatus).toBe('pending');
+      // No join happened in this session: the state comes only from the server.
+      expect(service.isPending('c1')).toBe(true);
+      expect(service.isMember('c1')).toBe(false);
+    });
+
     it('returns null for a 404 instead of a different club', async () => {
       const first = service.getClub('c1');
       http.expectOne('/api/clubs/c1').flush(clubDto());
@@ -114,13 +124,27 @@ describe('ClubService', () => {
       expect(req.request.body).toEqual({});
       req.flush(memDto({ status: 'pending' }));
       await tick();
-      http.expectOne('/api/clubs/c1').flush(clubDto({ memberCount: 10 }));
+      http.expectOne('/api/clubs/c1').flush(clubDto({ memberCount: 10, myMembershipStatus: 'pending' }));
 
       expect((await result).status).toBe('pending');
       expect(service.isPending('c1')).toBe(true);
       expect(service.isMember('c1')).toBe(false);
-      expect(service.myPendingMemberships().map(c => c.id)).toEqual(['c1']);
       expect(service.myMemberships()).toEqual([]);
+    });
+
+    it('keeps the status the join returned when the follow-up read fails', async () => {
+      const load = service.getClub('c1');
+      http.expectOne('/api/clubs/c1').flush(clubDto({ requiresApproval: true }));
+      await load;
+
+      const result = service.joinClub('c1');
+      http.expectOne('/api/clubs/c1/join').flush(memDto({ status: 'pending' }));
+      await tick();
+      http.expectOne('/api/clubs/c1').flush({ message: 'down' }, { status: 503, statusText: 'Unavailable' });
+      await result;
+
+      expect(service.isPending('c1')).toBe(true);
+      expect(service.clubs()[0]).toMatchObject({ isJoined: false, myMembershipStatus: 'pending' });
     });
 
     it('treats an active membership as joined and refreshes the member count', async () => {
@@ -182,14 +206,17 @@ describe('ClubService', () => {
   });
 
   describe('members', () => {
-    it('getClubMembers and getPendingMembers read the plain-array endpoints', async () => {
+    it('getClubMembers and getPendingMembers read the plain-array endpoints, names included', async () => {
+      const row = (over: Partial<ClubMemberDto> = {}): ClubMemberDto => ({ ...memDto(), userName: 'Ada Lovelace', ...over });
       const members = service.getClubMembers('c1');
-      http.expectOne('/api/clubs/c1/members').flush([memDto()]);
-      expect((await members)[0].joinedAt).toBeInstanceOf(Date);
+      http.expectOne('/api/clubs/c1/members').flush([row()]);
+      const [member] = await members;
+      expect(member.joinedAt).toBeInstanceOf(Date);
+      expect(member.userName).toBe('Ada Lovelace');
 
       const pending = service.getPendingMembers('c1');
-      http.expectOne('/api/clubs/c1/members/pending').flush([memDto({ status: 'pending' })]);
-      expect((await pending)[0].status).toBe('pending');
+      http.expectOne('/api/clubs/c1/members/pending').flush([row({ status: 'pending', userName: 'Alan Turing' })]);
+      expect(await pending).toMatchObject([{ status: 'pending', userName: 'Alan Turing' }]);
     });
 
     it('approveMember and rejectMember patch the membership status, then refresh the club', async () => {
@@ -219,14 +246,13 @@ describe('ClubService', () => {
         description: 'd',
         category: 'tech',
         tags: [],
-        presidentId: 'ignored',
-        presidentName: 'ignored',
         isPublic: true,
         requiresApproval: false,
       });
       const req = http.expectOne('/api/clubs');
       expect(req.request.method).toBe('POST');
-      req.flush(clubDto({ id: 'new', name: 'New' }));
+      expect(req.request.body).toEqual({ name: 'New', description: 'd', category: 'tech', tags: [], isPublic: true, requiresApproval: false });
+      req.flush(clubDto({ id: 'new', name: 'New', approvalStatus: 'pending', createdBy: 'u1' }));
       expect((await created).id).toBe('new');
 
       const updated = service.updateClub('new', { name: 'Newer' });

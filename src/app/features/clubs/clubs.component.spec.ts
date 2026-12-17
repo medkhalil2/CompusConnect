@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { signal, type WritableSignal } from '@angular/core';
 import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -20,6 +20,8 @@ function makeClub(id: string, over: Partial<Club> = {}): Club {
     memberCount: 10,
     isPublic: true,
     requiresApproval: false,
+    approvalStatus: 'approved',
+    createdBy: 'p',
     isJoined: false,
     createdAt: new Date(),
     updatedAt: new Date(),
@@ -35,7 +37,7 @@ describe('ClubsComponent', () => {
   let fixture: ComponentFixture<ClubsComponent>;
   let component: ClubsComponent;
   let el: HTMLElement;
-  let cache: ReturnType<typeof signal<Club[]>>;
+  let cache: WritableSignal<Club[]>;
   let clubService: { getClubs: jest.Mock; joinClub: jest.Mock; clubs: () => Club[] };
   let toast: { success: jest.Mock; error: jest.Mock; info: jest.Mock };
   let open: Club;
@@ -68,17 +70,66 @@ describe('ClubsComponent', () => {
     fixture.detectChanges();
   });
 
+  const card = (name: string) =>
+    Array.from(el.querySelectorAll<HTMLElement>('.club-card')).find(c => c.querySelector('.club-title')?.textContent?.trim() === name)!;
+
+  async function reloadWith(clubs: Club[]): Promise<void> {
+    clubService.getClubs.mockResolvedValue({ data: clubs, total: clubs.length, page: 1, limit: 20, totalPages: 1 });
+    await component.load();
+    fixture.detectChanges();
+  }
+
   it('joinClub calls ClubService.joinClub and renders "Pending approval" for an approval-gated club', async () => {
-    clubService.joinClub.mockResolvedValue(membership('gated', 'pending'));
+    clubService.joinClub.mockImplementation(async () => {
+      cache.set([open, { ...gated, myMembershipStatus: 'pending' }]);
+      return membership('gated', 'pending');
+    });
 
     await component.joinClub(gated);
     fixture.detectChanges();
 
     expect(clubService.joinClub).toHaveBeenCalledWith('gated');
-    expect(el.querySelector('[data-testid="pending-approval"]')?.textContent).toContain('Pending approval');
+    expect(card('Club gated').querySelector('[data-testid="pending-approval"]')?.textContent).toContain('Pending approval');
     // The model object is never mutated; the server decides membership.
     expect(gated.isJoined).toBe(false);
     expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it('shows a pending request the server reports after a reload, with no join button', async () => {
+    await reloadWith([open, makeClub('gated', { requiresApproval: true, myMembershipStatus: 'pending' })]);
+
+    const gatedCard = card('Club gated');
+    expect(gatedCard.querySelector('[data-testid="pending-approval"]')).not.toBeNull();
+    expect(gatedCard.querySelector('[data-testid="join-button"]')).toBeNull();
+    expect(card('Club open').querySelector('[data-testid="join-button"]')).not.toBeNull();
+  });
+
+  it("shows a creator's club under review or rejected for what it is, with no join button", async () => {
+    await reloadWith([
+      makeClub('mine', { approvalStatus: 'pending', createdBy: 'me' }),
+      makeClub('turned', { approvalStatus: 'rejected', createdBy: 'me', rejectionReason: 'Too vague' }),
+    ]);
+
+    expect(card('Club mine').querySelector('[data-testid="club-review-status"]')?.textContent).toContain('Awaiting approval');
+    expect(card('Club turned').querySelector('[data-testid="club-review-status"]')?.textContent).toContain('Not approved');
+    expect(el.querySelector('[data-testid="join-button"]')).toBeNull();
+  });
+
+  it('shows a declined request as declined rather than offering a join the server would refuse', async () => {
+    await reloadWith([makeClub('gated', { requiresApproval: true, myMembershipStatus: 'rejected' })]);
+
+    expect(card('Club gated').textContent).toContain('Request declined');
+    expect(el.querySelector('[data-testid="join-button"]')).toBeNull();
+  });
+
+  it('invents no meeting time, location or ranking when the club has none', async () => {
+    await reloadWith([makeClub('bare'), makeClub('full', { meetingTime: 'Fridays 4:00 PM', location: 'Physics Annex 210' })]);
+
+    expect(card('Club bare').textContent).not.toContain('Wednesdays');
+    expect(card('Club bare').textContent).not.toContain('to be announced');
+    expect(card('Club full').textContent).toContain('Fridays 4:00 PM');
+    expect(card('Club full').textContent).toContain('Physics Annex 210');
+    expect(el.textContent).not.toContain('Activity Index');
   });
 
   it('joining an open club takes the server-refreshed copy rather than flipping the flag locally', async () => {

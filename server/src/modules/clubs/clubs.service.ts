@@ -1,8 +1,9 @@
 import type { FilterQuery, Types } from 'mongoose';
-import type { ClubDto, MemberRole, MembershipDto, PaginatedDto } from '@contract';
+import type { ClubDto, ClubMemberDto, MemberRole, MembershipDto, MembershipStatus, PaginatedDto } from '@contract';
 import { ApiError } from '../../lib/api-error';
 import { getClubRoles } from '../../middleware';
 import { Club, Membership, User } from '../../models';
+import { recordAuditAs } from '../audit/audit.service';
 import { notify } from '../notifications/notifications.service';
 import type { CreateClubInput, ListClubsQuery, UpdateClubInput } from './clubs.schema';
 
@@ -66,8 +67,15 @@ function parseId(id: string): string {
   return id;
 }
 
+/** The viewer's own membership row for a club, in whatever status it is. */
+interface ViewerMembership {
+  role: MemberRole;
+  status: MembershipStatus;
+}
+
 /** Picks fields one by one: spreading a lean document would leak `_id`, `__v` and the seed-only `slug`. */
-function mapClub(c: ClubRecord, myRole: MemberRole | undefined): ClubDto {
+function mapClub(c: ClubRecord, mine: ViewerMembership | undefined): ClubDto {
+  const active = mine?.status === 'active';
   const links = c.socialLinks;
   return {
     id: String(c._id),
@@ -85,6 +93,7 @@ function mapClub(c: ClubRecord, myRole: MemberRole | undefined): ClubDto {
     requiresApproval: c.requiresApproval ?? false,
     approvalStatus: c.approvalStatus,
     ...(c.rejectionReason != null && { rejectionReason: c.rejectionReason }),
+    createdBy: String(c.createdBy),
     ...(c.code != null && { code: c.code }),
     ...(c.badge != null && { badge: c.badge }),
     ...(c.foundedYear != null && { foundedYear: c.foundedYear }),
@@ -114,18 +123,25 @@ function mapClub(c: ClubRecord, myRole: MemberRole | undefined): ClubDto {
         ...(links.discord != null && { discord: links.discord }),
       },
     }),
-    isJoined: myRole !== undefined,
-    ...(myRole !== undefined && { myRole }),
+    isJoined: active,
+    ...(active && { myRole: mine.role }),
+    ...(mine && { myMembershipStatus: mine.status }),
     createdAt: c.createdAt.toISOString(),
     updatedAt: c.updatedAt.toISOString(),
   };
 }
 
-/** One query for the whole page: the viewer's active memberships, so `isJoined` and `myRole` are per requester. */
+/**
+ * One query for the whole page: the viewer's memberships in these clubs, in any status, so `isJoined`,
+ * `myRole` and `myMembershipStatus` are per requester and a pending request is known after a reload.
+ */
 export async function toClubDtos(clubs: ClubRecord[], viewer: Viewer): Promise<ClubDto[]> {
   if (clubs.length === 0) return [];
-  const roles = await getClubRoles(viewer.id);
-  return clubs.map((c) => mapClub(c, roles[String(c._id)]));
+  const rows = await Membership.find({ userId: viewer.id, clubId: { $in: clubs.map((c) => c._id) } })
+    .select('clubId role status')
+    .lean<{ clubId: Types.ObjectId; role: MemberRole; status: MembershipStatus }[]>();
+  const mine = new Map(rows.map((m) => [String(m.clubId), { role: m.role, status: m.status }]));
+  return clubs.map((c) => mapClub(c, mine.get(String(c._id))));
 }
 
 export async function toClubDto(club: ClubRecord, viewer: Viewer): Promise<ClubDto> {
@@ -237,8 +253,12 @@ export async function updateClub(id: string, input: UpdateClubInput, viewer: Vie
 export async function deleteClub(id: string, viewer: Viewer): Promise<void> {
   const club = await loadVisibleClub(id, viewer);
   await assertCanManage(club, viewer);
-  await Club.deleteOne({ _id: club._id });
+  const { deletedCount } = await Club.deleteOne({ _id: club._id });
   await Membership.deleteMany({ clubId: club._id });
+  // An admin removing someone else's club is a governance action; only the request that deleted the row records it.
+  if (viewer.role === 'admin' && deletedCount === 1) {
+    await recordAuditAs(viewer.id, 'club.delete', { type: 'club', id: String(club._id) }, `Deleted club "${club.name}"`, 'governance');
+  }
 }
 
 /**
@@ -293,7 +313,7 @@ export async function leave(id: string, viewer: Viewer): Promise<void> {
         } catch (err) {
           if (!(typeof err === 'object' && err !== null && 'code' in err && err.code === DUPLICATE_KEY)) throw err;
         }
-        throw ApiError.conflict('SOLE_PRESIDENT', 'A club must keep a president; make another member president before leaving');
+        throw ApiError.conflict('SOLE_PRESIDENT', 'You are the only president of this club, and a club cannot be left without a president');
       }
     }
     if (removed.status === 'active') await adjustCount(club._id, -1);
@@ -302,10 +322,16 @@ export async function leave(id: string, viewer: Viewer): Promise<void> {
   throw ApiError.conflict('MEMBERSHIP_CHANGED', 'Your membership changed while leaving; try again');
 }
 
-export async function listMembers(id: string, status: 'active' | 'pending'): Promise<MembershipDto[]> {
+/** Officers decide on people, not ids: each row carries the member's display name and no other user field. */
+export async function listMembers(id: string, status: 'active' | 'pending'): Promise<ClubMemberDto[]> {
   const club = await loadClub(id);
   const rows = await Membership.find({ clubId: club._id, status }).sort({ joinedAt: 1, _id: 1 }).lean<MembershipRecord[]>();
-  return rows.map(toMembershipDto);
+  const users = await User.find({ _id: { $in: rows.map((m) => m.userId) } })
+    .select('firstName lastName')
+    .lean<{ _id: Types.ObjectId; firstName: string; lastName: string }[]>();
+  const names = new Map(users.map((u) => [String(u._id), `${u.firstName} ${u.lastName}`]));
+  // A row can outlive its user for a moment while an account deletion sweeps memberships.
+  return rows.map((m) => ({ ...toMembershipDto(m), userName: names.get(String(m.userId)) ?? 'Deleted account' }));
 }
 
 export async function decideMember(id: string, membershipId: string, status: 'active' | 'rejected'): Promise<MembershipDto> {

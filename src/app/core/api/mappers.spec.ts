@@ -1,6 +1,6 @@
 import type { AnnouncementDto, ClubDto, EventDto, MembershipDto, NotificationDto, PaginatedDto, RegistrationDto, UserDto } from '@contract';
 import {
-  toAnnouncement, toClub, toEvent, toMembership, toNotification, toPaginated, toRegistration, toUser,
+  toAnnouncement, toClub, toClubMember, toEvent, toMembership, toNotification, toPaginated, toRegistration, toUser,
 } from './mappers';
 
 const ISO = '2026-12-17T10:30:00.000Z';
@@ -26,7 +26,7 @@ describe('mappers', () => {
     expect(toUser(user).updatedAt).toEqual(new Date(ISO2));
 
     const club = { id: 'c', name: 'n', description: 'd', category: 'x', tags: [], presidentId: 'p', presidentName: 'P',
-      memberCount: 1, isPublic: true, requiresApproval: false, approvalStatus: 'approved', createdAt: ISO, updatedAt: ISO2 } as ClubDto;
+      memberCount: 1, isPublic: true, requiresApproval: false, approvalStatus: 'approved', createdBy: 'p', createdAt: ISO, updatedAt: ISO2 } as ClubDto;
     expect(toClub(club).createdAt).toEqual(new Date(ISO));
     expect(toClub(club).updatedAt).toEqual(new Date(ISO2));
 
@@ -63,9 +63,17 @@ describe('mappers', () => {
     const e = toEvent(eventDto({ ticketCode: 'TK', statusLabel: 'Waitlist', waitlistCount: 3 }));
     expect([e.ticketCode, e.statusLabel, e.waitlistCount]).toEqual(['TK', 'Waitlist', 3]);
     const c = toClub({ id: 'c', name: 'n', description: 'd', category: 'x', tags: [], presidentId: 'p', presidentName: 'P',
-      memberCount: 1, isPublic: true, requiresApproval: false, approvalStatus: 'approved', isJoined: true, myRole: 'officer',
+      memberCount: 1, isPublic: true, requiresApproval: false, approvalStatus: 'approved', createdBy: 'p', isJoined: true, myRole: 'officer',
+      myMembershipStatus: 'active', createdAt: ISO, updatedAt: ISO });
+    expect([c.isJoined, c.myRole, c.myMembershipStatus]).toEqual([true, 'officer', 'active']);
+
+    const rejected = toClub({ id: 'c', name: 'n', description: 'd', category: 'x', tags: [], presidentId: 'p', presidentName: 'P',
+      memberCount: 0, isPublic: true, requiresApproval: false, approvalStatus: 'rejected', rejectionReason: 'Too vague', createdBy: 'u',
       createdAt: ISO, updatedAt: ISO });
-    expect([c.isJoined, c.myRole]).toEqual([true, 'officer']);
+    expect([rejected.approvalStatus, rejected.rejectionReason, rejected.createdBy]).toEqual(['rejected', 'Too vague', 'u']);
+
+    const row = toClubMember({ id: 'm', clubId: 'c', userId: 'u', role: 'member', status: 'pending', joinedAt: ISO, userName: 'Ada Lovelace' });
+    expect([row.userName, row.joinedAt]).toEqual(['Ada Lovelace', new Date(ISO)]);
   });
 
   it('maps a paginated DTO preserving total, page, limit and totalPages', () => {

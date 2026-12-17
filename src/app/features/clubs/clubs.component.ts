@@ -108,7 +108,7 @@ import { Club } from '../../core/models';
 
       <!-- Sorting Info Line -->
       <div class="sort-info-bar">
-        <span class="info-left">Showing {{ filteredClubs().length }} active organizations sorted by Activity Index</span>
+        <span class="info-left">Showing {{ filteredClubs().length }} {{ filteredClubs().length === 1 ? 'club' : 'clubs' }}, most members first</span>
       </div>
 
       <!-- 6 Club Cards Grid (3 columns x 2 rows) -->
@@ -161,38 +161,46 @@ import { Club } from '../../core/models';
                 <mat-icon>group</mat-icon>
                 <span>{{ club.memberCount }} members</span>
               </div>
-              <div class="info-cell">
+              <div class="info-cell" *ngIf="club.meetingTime">
                 <mat-icon>schedule</mat-icon>
-                <span>{{ club.meetingTime || 'Wednesdays 6:00 PM' }}</span>
+                <span>{{ club.meetingTime }}</span>
               </div>
             </div>
 
-            <div class="location-row">
+            <div class="location-row" *ngIf="club.location">
               <mat-icon>place</mat-icon>
-              <span>{{ club.location || 'Location to be announced' }}</span>
+              <span>{{ club.location }}</span>
             </div>
 
-            <!-- Action Button -->
+            <!-- Action Button: every state below is the server's, so it survives a reload -->
             <div class="card-btn-footer">
-              <button *ngIf="club.isJoined" class="btn-joined w-full" [routerLink]="['/clubs', club.id]">
-                <mat-icon>check_circle</mat-icon>
-                <span>Joined (Member)</span>
-              </button>
+              <!-- Listed only to its creator and admins until approved; nobody can join it yet. -->
+              <a *ngIf="club.approvalStatus !== 'approved'" class="btn-ghost w-full" [routerLink]="['/clubs', club.id]" data-testid="club-review-status">
+                <mat-icon>{{ club.approvalStatus === 'pending' ? 'hourglass_top' : 'block' }}</mat-icon>
+                <span>{{ club.approvalStatus === 'pending' ? 'Awaiting approval' : 'Not approved' }}</span>
+              </a>
 
-              <button *ngIf="!club.isJoined && isPending(club)" class="btn-ghost w-full" disabled data-testid="pending-approval">
-                <mat-icon>hourglass_top</mat-icon>
-                <span>Pending approval</span>
-              </button>
+              <ng-container *ngIf="club.approvalStatus === 'approved'">
+                <button *ngIf="club.isJoined" class="btn-joined w-full" [routerLink]="['/clubs', club.id]">
+                  <mat-icon>check_circle</mat-icon>
+                  <span>Joined (Member)</span>
+                </button>
 
-              <button *ngIf="!club.isJoined && !isPending(club) && club.requiresApproval" class="btn-primary w-full" [disabled]="isJoining(club)" (click)="joinClub(club)">
-                <mat-icon>send</mat-icon>
-                <span>{{ club.category === 'technology' ? 'Apply for Team' : 'Apply to Join' }}</span>
-              </button>
+                <button *ngIf="!club.isJoined && club.myMembershipStatus === 'pending'" class="btn-ghost w-full" disabled data-testid="pending-approval">
+                  <mat-icon>hourglass_top</mat-icon>
+                  <span>Pending approval</span>
+                </button>
 
-              <button *ngIf="!club.isJoined && !isPending(club) && !club.requiresApproval" class="btn-primary w-full" [disabled]="isJoining(club)" (click)="joinClub(club)">
-                <mat-icon>add</mat-icon>
-                <span>+ Join Club</span>
-              </button>
+                <a *ngIf="!club.isJoined && club.myMembershipStatus === 'rejected'" class="btn-ghost w-full" [routerLink]="['/clubs', club.id]">
+                  <mat-icon>block</mat-icon>
+                  <span>Request declined</span>
+                </a>
+
+                <button *ngIf="!club.isJoined && !club.myMembershipStatus" class="btn-primary w-full" [disabled]="isJoining(club)" (click)="joinClub(club)" data-testid="join-button">
+                  <mat-icon>{{ club.requiresApproval ? 'send' : 'add' }}</mat-icon>
+                  <span>{{ club.requiresApproval ? (club.category === 'technology' ? 'Apply for Team' : 'Apply to Join') : '+ Join Club' }}</span>
+                </button>
+              </ng-container>
             </div>
           </div>
 
@@ -754,15 +762,9 @@ export class ClubsComponent implements OnInit {
 
   /** Clubs with a request in flight, so a second click cannot send a second join. */
   private joining = signal<ReadonlySet<string>>(new Set());
-  /** Clubs this user asked to join that need approval; the membership is `pending` until an officer decides. */
-  private pending = signal<ReadonlySet<string>>(new Set());
 
   isJoining(club: Club): boolean {
     return this.joining().has(club.id);
-  }
-
-  isPending(club: Club): boolean {
-    return this.pending().has(club.id);
   }
 
   async joinClub(club: Club): Promise<void> {
@@ -770,14 +772,13 @@ export class ClubsComponent implements OnInit {
     this.joining.update(s => new Set(s).add(club.id));
     try {
       const membership = await this.clubService.joinClub(club.id);
+      // `isJoined`, `myMembershipStatus` and `memberCount` are the server's; take the copy the service refreshed.
+      const fresh = this.clubService.clubs().find(c => c.id === club.id);
+      if (fresh) this.clubs.update(list => list.map(c => (c.id === fresh.id ? fresh : c)));
+      this.applyFilters();
       if (membership.status === 'pending') {
-        this.pending.update(s => new Set(s).add(club.id));
         this.toast.info('Request sent', `Your request to join ${club.name} is pending approval.`);
       } else {
-        // `isJoined` and `memberCount` are the server's; take the refreshed copy the service cached.
-        const fresh = this.clubService.clubs().find(c => c.id === club.id);
-        if (fresh) this.clubs.update(list => list.map(c => (c.id === fresh.id ? fresh : c)));
-        this.applyFilters();
         this.toast.success('Membership Enrolled', `You have joined ${club.name}.`);
       }
     } catch (err) {

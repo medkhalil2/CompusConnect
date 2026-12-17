@@ -1,6 +1,7 @@
 import { inject } from '@angular/core';
-import { ActivatedRouteSnapshot, CanActivateFn, Router, RouterStateSnapshot } from '@angular/router';
+import { ActivatedRouteSnapshot, CanActivateFn, Router } from '@angular/router';
 import { AuthService } from '../services/auth.service';
+import { ClubService } from '../services/club.service';
 import { UserRole } from '../models';
 
 /**
@@ -26,15 +27,20 @@ export const authGuard: CanActivateFn = (_route, state) => {
  * rather than a dead end. These mirror the server's authorization matrix for
  * navigation only, the server enforces.
  */
-function permissionGuard(allowed: (auth: AuthService, route: ActivatedRouteSnapshot) => boolean): CanActivateFn {
+function permissionGuard(
+  allowed: (auth: AuthService, route: ActivatedRouteSnapshot) => boolean | Promise<boolean>,
+): CanActivateFn {
   return (route, state) => {
     const auth = inject(AuthService);
     const router = inject(Router);
 
-    const decide = (): boolean => {
-      if (allowed(auth, route)) return true;
-      router.navigate(['/dashboard']);
-      return false;
+    const verdict = (ok: boolean): boolean => {
+      if (!ok) router.navigate(['/dashboard']);
+      return ok;
+    };
+    const decide = (): boolean | Promise<boolean> => {
+      const answer = allowed(auth, route);
+      return typeof answer === 'boolean' ? verdict(answer) : answer.then(verdict, () => verdict(false));
     };
 
     const session = authGuard(route, state);
@@ -54,8 +60,16 @@ export const contentCreatorGuard: CanActivateFn = permissionGuard(
   auth => auth.hasRole(['faculty', 'admin']) || auth.isClubAdmin(),
 );
 
-/** Edit a club (`:id`): its president or an admin. Officers manage members, not the club itself. */
-export const clubManagerGuard: CanActivateFn = permissionGuard((auth, route) => {
-  const id = route.paramMap.get('id');
-  return !!id && (auth.isAdmin() || auth.clubRoles()[id] === 'president');
-});
+/**
+ * Edit a club (`:id`), as `AuthService.canEditClub` decides: an admin, its president, or its creator until it
+ * is approved. Officers manage members, not the club itself. Only the creator case needs the club's record.
+ */
+export const clubManagerGuard: CanActivateFn = (route, state) => {
+  const clubs = inject(ClubService);
+  return permissionGuard((auth, { paramMap }) => {
+    const id = paramMap.get('id');
+    if (!id) return false;
+    if (auth.isAdmin() || auth.clubRoles()[id] === 'president') return true;
+    return clubs.getClub(id).then(club => !!club && auth.canEditClub(club));
+  })(route, state);
+};

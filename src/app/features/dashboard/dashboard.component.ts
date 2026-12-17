@@ -1262,11 +1262,12 @@ export class DashboardComponent implements OnInit {
 
   readonly myClubs = computed(() => this.clubService.myMemberships().slice(0, 5));
 
+  /** Approved public clubs the user has no membership of in any state (not joined, not asked, not declined). */
   readonly recommended = computed(() => {
     const mine = new Set(this.clubService.myMemberships().map(c => c.id));
     return this.clubService
       .clubs()
-      .filter(c => c.isPublic && !c.isJoined && !mine.has(c.id) && !this.clubService.isPending(c.id))
+      .filter(c => c.isPublic && c.approvalStatus === 'approved' && !c.isJoined && !c.myMembershipStatus && !mine.has(c.id))
       .sort((a, b) => b.memberCount - a.memberCount)
       .slice(0, 3);
   });

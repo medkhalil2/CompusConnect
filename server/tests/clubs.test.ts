@@ -1,5 +1,5 @@
 import { signAccessToken } from '../src/lib/tokens';
-import { Club, Membership, User } from '../src/models';
+import { AuditLog, Club, Membership, User } from '../src/models';
 import { testApp } from './helpers/app';
 import { withDb } from './helpers/db';
 import '../src/db/plugins';
@@ -301,5 +301,92 @@ describe('clubs', () => {
     expect(results.filter((r) => r.status === 409 && r.body.code === 'ALREADY_MEMBER')).toHaveLength(10);
     expect(await activeCount(club)).toBe(10);
     expect(await count(club)).toBe(10);
+  });
+
+  it("carries the viewer's membership status in every status, so a pending request survives a reload", async () => {
+    const pres = await makeUser();
+    const applicant = await makeUser();
+    const declined = await makeUser();
+    const member = await makeUser();
+    const outsider = await makeUser();
+    const club = await makeClub(pres, { requiresApproval: true });
+    await addMember(club, pres.id, 'president');
+    await addMember(club, member.id, 'member');
+    await addMember(club, applicant.id, 'member', 'pending');
+    await Membership.create({ clubId: club, userId: declined.id, role: 'member', status: 'rejected' });
+
+    const view = async (p: Person) => (await testApp().get(`/api/clubs/${club}`).set('Authorization', p.auth)).body;
+    expect(await view(applicant)).toMatchObject({ isJoined: false, myMembershipStatus: 'pending' });
+    expect((await view(applicant)).myRole).toBeUndefined();
+    expect(await view(declined)).toMatchObject({ isJoined: false, myMembershipStatus: 'rejected' });
+    expect(await view(member)).toMatchObject({ isJoined: true, myRole: 'member', myMembershipStatus: 'active' });
+    expect(await view(outsider)).toMatchObject({ isJoined: false });
+    expect((await view(outsider)).myMembershipStatus).toBeUndefined();
+
+    const listed = await testApp().get('/api/clubs').set('Authorization', applicant.auth);
+    expect(listed.body.data.find((c: { id: string }) => c.id === club)).toMatchObject({ myMembershipStatus: 'pending' });
+  });
+
+  it('names the creator, so the client can apply the creator edit rule', async () => {
+    const creator = await makeUser();
+    const res = await testApp().post('/api/clubs').set('Authorization', creator.auth).send(body);
+    expect(res.body.createdBy).toBe(creator.id);
+    const read = await testApp().get(`/api/clubs/${res.body.id}`).set('Authorization', creator.auth);
+    expect(read.body).toMatchObject({ createdBy: creator.id, approvalStatus: 'pending' });
+  });
+
+  it("lists pending and active members with the member's name and no other user field", async () => {
+    const pres = await makeUser();
+    const applicant = await makeUser();
+    const club = await makeClub(pres, { requiresApproval: true });
+    await addMember(club, pres.id, 'president');
+    const m = (await join(club, applicant.auth)).body.id as string;
+    const row = (await User.findById(applicant.id).lean())!;
+    const applicantName = `${row.firstName} ${row.lastName}`;
+
+    const pending = await testApp().get(`/api/clubs/${club}/members/pending`).set('Authorization', pres.auth);
+    expect(pending.status).toBe(200);
+    expect(pending.body).toEqual([
+      { id: m, clubId: club, userId: applicant.id, role: 'member', status: 'pending', joinedAt: expect.any(String), userName: applicantName },
+    ]);
+
+    const active = await testApp().get(`/api/clubs/${club}/members`).set('Authorization', pres.auth);
+    expect(active.body).toHaveLength(1);
+    expect(active.body[0]).toMatchObject({ userId: pres.id, role: 'president', userName: expect.stringMatching(/^Club \d+$/) });
+    expect(Object.keys(active.body[0]).sort()).toEqual(['clubId', 'id', 'joinedAt', 'role', 'status', 'userId', 'userName']);
+  });
+
+  it('explains SOLE_PRESIDENT without sending the user to a presidency transfer that does not exist', async () => {
+    const pres = await makeUser();
+    const club = await makeClub(pres);
+    await addMember(club, pres.id, 'president');
+    const res = await leave(club, pres.auth);
+    expect(res.status).toBe(409);
+    expect(res.body.code).toBe('SOLE_PRESIDENT');
+    expect(res.body.message).not.toMatch(/transfer|make another member|presidency/i);
+    expect(res.body.message).toMatch(/only president/i);
+  });
+
+  it('records an admin deleting a club in the audit log, and a president deleting their own club not at all', async () => {
+    const admin = await makeUser('admin');
+    const pres = await makeUser();
+    const byAdmin = await makeClub(pres, { name: 'Audited Club' });
+    const byPresident = await makeClub(pres);
+    await addMember(byPresident, pres.id, 'president');
+
+    expect((await testApp().delete(`/api/clubs/${byAdmin}`).set('Authorization', admin.auth)).status).toBe(204);
+    expect((await testApp().delete(`/api/clubs/${byPresident}`).set('Authorization', pres.auth)).status).toBe(204);
+
+    const rows = await AuditLog.find().lean();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      actorId: expect.anything(),
+      action: 'club.delete',
+      targetType: 'club',
+      targetId: byAdmin,
+      category: 'governance',
+    });
+    expect(String(rows[0]!.actorId)).toBe(admin.id);
+    expect(rows[0]!.summary).toContain('Audited Club');
   });
 });

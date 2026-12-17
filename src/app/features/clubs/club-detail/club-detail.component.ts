@@ -1,4 +1,4 @@
-import { Component, inject, signal, OnInit } from '@angular/core';
+import { Component, computed, inject, signal, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule, ActivatedRoute } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
@@ -7,7 +7,7 @@ import { EventService } from '../../../core/services/event.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { apiErrorMessage } from '../../../core/api/error-message';
-import { Club, Event } from '../../../core/models';
+import { Club, ClubMember, Event, MembershipStatus } from '../../../core/models';
 
 /** The social link fields the club form collects, with the icon each is shown under. */
 const SOCIAL_ICONS: Record<string, string> = {
@@ -94,18 +94,47 @@ export interface SocialLink {
           </div>
 
           <div class="header-action-col">
-            <button class="btn-joined" *ngIf="c.isJoined" disabled>
-              <mat-icon>check_circle</mat-icon>
-              <span>Joined (Member)</span>
-            </button>
-            <button class="btn-ghost" *ngIf="!c.isJoined && isPending(c)" disabled data-testid="pending-approval">
-              <mat-icon>hourglass_top</mat-icon>
-              <span>Pending approval</span>
-            </button>
-            <button class="btn-primary" *ngIf="!c.isJoined && !isPending(c)" [disabled]="joining()" (click)="joinClub()" data-testid="join-button">
-              <mat-icon>{{ c.requiresApproval ? 'send' : 'add' }}</mat-icon>
-              <span>{{ c.requiresApproval ? 'Apply to Join' : '+ Join Club' }}</span>
-            </button>
+            <!-- Nobody joins a club an admin has not approved; its creator sees the review banner instead. -->
+            <ng-container *ngIf="c.approvalStatus === 'approved'" [ngSwitch]="membership()">
+              <ng-container *ngSwitchCase="'active'">
+                <button class="btn-joined" disabled>
+                  <mat-icon>check_circle</mat-icon>
+                  <span>Joined ({{ roleName(c.myRole) }})</span>
+                </button>
+                <button class="btn-ghost" [disabled]="busy()" (click)="leave()" data-testid="leave-button">
+                  <mat-icon>logout</mat-icon>
+                  <span>Leave club</span>
+                </button>
+              </ng-container>
+              <ng-container *ngSwitchCase="'pending'">
+                <button class="btn-ghost" disabled data-testid="pending-approval">
+                  <mat-icon>hourglass_top</mat-icon>
+                  <span>Pending approval</span>
+                </button>
+                <button class="btn-ghost" [disabled]="busy()" (click)="leave()" data-testid="withdraw-button">
+                  <mat-icon>undo</mat-icon>
+                  <span>Withdraw request</span>
+                </button>
+              </ng-container>
+              <ng-container *ngSwitchCase="'rejected'">
+                <span class="badge-tag badge-neutral" data-testid="request-declined">Your request was declined</span>
+                <button class="btn-ghost" [disabled]="busy()" (click)="leave()" data-testid="clear-request-button">
+                  <mat-icon>delete_outline</mat-icon>
+                  <span>Clear request</span>
+                </button>
+              </ng-container>
+              <ng-container *ngSwitchDefault>
+                <button class="btn-primary" [disabled]="busy()" (click)="joinClub()" data-testid="join-button">
+                  <mat-icon>{{ c.requiresApproval ? 'send' : 'add' }}</mat-icon>
+                  <span>{{ c.requiresApproval ? 'Apply to Join' : '+ Join Club' }}</span>
+                </button>
+              </ng-container>
+            </ng-container>
+            <a class="btn-ghost" *ngIf="canEdit()" [routerLink]="['/clubs', c.id, 'edit']" data-testid="edit-club">
+              <mat-icon>edit</mat-icon>
+              <span>Edit club</span>
+            </a>
+            <p class="membership-error" *ngIf="membershipError()" role="alert" data-testid="membership-error">{{ membershipError() }}</p>
           </div>
         </div>
 
@@ -142,6 +171,23 @@ export interface SocialLink {
               <strong>{{ c.presidentName }}</strong>
             </div>
           </div>
+        </div>
+      </div>
+
+      <div class="episup-card detail-block review-banner" *ngIf="c.approvalStatus === 'pending'" role="status" data-testid="club-pending-review">
+        <mat-icon class="text-blue">hourglass_top</mat-icon>
+        <div>
+          <strong>Awaiting approval</strong>
+          <p>An administrator has not reviewed this club yet. Until it is approved, only its creator and administrators can see it, and nobody can join.</p>
+        </div>
+      </div>
+
+      <div class="episup-card detail-block review-banner" *ngIf="c.approvalStatus === 'rejected'" role="alert" data-testid="club-rejected">
+        <mat-icon class="text-crimson">block</mat-icon>
+        <div>
+          <strong>Not approved</strong>
+          <p *ngIf="c.rejectionReason">Reason given: {{ c.rejectionReason }}</p>
+          <p>{{ canEdit() ? 'Edit the club to resubmit it for review.' : 'Its creator can edit the club to resubmit it for review.' }}</p>
         </div>
       </div>
 
@@ -257,6 +303,39 @@ export interface SocialLink {
 
         <!-- Right Column: Board, Logistics, Connect (35%) -->
         <div class="club-right-col">
+
+          <!-- Membership requests: officers, presidents and admins decide them -->
+          <div class="episup-card sidebar-card" *ngIf="canReview()" data-testid="pending-requests">
+            <h3 class="sidebar-title">Membership Requests</h3>
+            <p class="panel-note" *ngIf="pendingError()" role="alert">{{ pendingError() }}</p>
+            <p class="panel-note" *ngIf="!pendingError() && pending().length === 0">No requests are waiting.</p>
+            <ul class="people-list">
+              <li class="person-row" *ngFor="let m of pending()">
+                <div class="person-info">
+                  <strong>{{ m.userName }}</strong>
+                  <span>Requested {{ m.joinedAt | date:'mediumDate' }}</span>
+                </div>
+                <div class="person-actions">
+                  <button class="btn-primary btn-sm" [disabled]="deciding().has(m.id)" (click)="decide(m, true)" [attr.aria-label]="'Approve ' + m.userName">Approve</button>
+                  <button class="btn-ghost btn-sm" [disabled]="deciding().has(m.id)" (click)="decide(m, false)" [attr.aria-label]="'Decline ' + m.userName">Decline</button>
+                </div>
+              </li>
+            </ul>
+          </div>
+
+          <!-- Member list: the server shows it to members and admins -->
+          <div class="episup-card sidebar-card" *ngIf="canSeeMembers()" data-testid="member-list">
+            <h3 class="sidebar-title">Members</h3>
+            <p class="panel-note" *ngIf="membersError()" role="alert">{{ membersError() }}</p>
+            <ul class="people-list">
+              <li class="person-row" *ngFor="let m of members()">
+                <div class="person-info">
+                  <strong>{{ m.userName }}</strong>
+                  <span>{{ roleName(m.role) }}</span>
+                </div>
+              </li>
+            </ul>
+          </div>
           
           <!-- Executive Board -->
           <div class="episup-card sidebar-card" *ngIf="c.executiveBoard?.length">
@@ -899,6 +978,53 @@ export interface SocialLink {
     align-items: flex-start;
     gap: 12px;
   }
+
+  .membership-error {
+    max-width: 260px;
+    margin: 0;
+    font-size: 0.775rem;
+    color: var(--primary);
+  }
+
+  .review-banner {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+
+    strong { display: block; font-size: 0.9375rem; color: var(--secondary); margin-bottom: 4px; }
+    p { font-size: 0.8125rem; color: var(--neutral-700); margin: 0 0 4px 0; line-height: 1.5; }
+  }
+
+  .panel-note {
+    font-size: 0.8125rem;
+    color: var(--neutral-600);
+    margin: 0 0 8px 0;
+  }
+
+  .people-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .person-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+
+    .person-info {
+      display: flex;
+      flex-direction: column;
+      strong { font-size: 0.8125rem; color: var(--secondary); }
+      span { font-size: 0.7rem; color: var(--neutral-500); }
+    }
+
+    .person-actions { display: flex; gap: 6px; flex-shrink: 0; }
+  }
   `]
 })
 export class ClubDetailComponent implements OnInit {
@@ -914,10 +1040,36 @@ export class ClubDetailComponent implements OnInit {
   loadError = signal('');
   events = signal<Event[]>([]);
   eventsError = signal('');
-  joining = signal(false);
-  /** Set when the server answered a join with a `pending` membership. */
-  private requested = signal(false);
+  /** True while a join, leave or withdrawal is in flight, so a second click cannot send a second request. */
+  busy = signal(false);
+  /** Why the last join, leave or withdrawal failed, shown beside the buttons (e.g. a sole president leaving). */
+  membershipError = signal('');
   socialLinks = signal<SocialLink[]>([]);
+
+  /** Requests awaiting a decision, for officers, presidents and admins. */
+  pending = signal<ClubMember[]>([]);
+  pendingError = signal('');
+  /** Active members, which the server shows to members and admins. */
+  members = signal<ClubMember[]>([]);
+  membersError = signal('');
+  /** Requests with a decision in flight. */
+  deciding = signal<ReadonlySet<string>>(new Set());
+
+  /** The viewer's membership as the server reports it, so a pending request is still shown after a reload. */
+  membership = computed((): MembershipStatus | null => {
+    const c = this.club();
+    if (!c) return null;
+    return c.isJoined ? 'active' : (c.myMembershipStatus ?? null);
+  });
+  canEdit = computed(() => {
+    const c = this.club();
+    return !!c && this.auth.canEditClub(c);
+  });
+  canReview = computed(() => {
+    const c = this.club();
+    return !!c && c.approvalStatus === 'approved' && this.auth.canManageClub(c.id);
+  });
+  canSeeMembers = computed(() => !!this.club() && (this.membership() === 'active' || this.auth.isAdmin()));
 
   private clubId: string | null = null;
 
@@ -951,6 +1103,7 @@ export class ClubDetailComponent implements OnInit {
       this.view.set('error');
       return;
     }
+    await this.loadMembership();
     try {
       const upcoming = (await this.eventService.getClubEvents(this.clubId)).filter(e => e.status === 'published' && e.endDate.getTime() >= Date.now());
       this.events.set(upcoming.sort((a, b) => a.startDate.getTime() - b.startDate.getTime()));
@@ -960,29 +1113,115 @@ export class ClubDetailComponent implements OnInit {
     }
   }
 
-  isPending(c: Club): boolean {
-    return this.requested() || this.clubService.isPending(c.id);
+  /** The approval queue and the member list, each for those the server shows it to. */
+  async loadMembership(): Promise<void> {
+    const c = this.club();
+    if (!c) return;
+    await Promise.all([
+      this.canReview() ? this.loadPending(c.id) : this.pending.set([]),
+      this.canSeeMembers() ? this.loadMembers(c.id) : this.members.set([]),
+    ]);
+  }
+
+  private async loadPending(clubId: string): Promise<void> {
+    try {
+      this.pending.set(await this.clubService.getPendingMembers(clubId));
+      this.pendingError.set('');
+    } catch (err) {
+      this.pendingError.set(apiErrorMessage(err, 'Could not load membership requests.'));
+    }
+  }
+
+  private async loadMembers(clubId: string): Promise<void> {
+    try {
+      this.members.set(await this.clubService.getClubMembers(clubId));
+      this.membersError.set('');
+    } catch (err) {
+      this.membersError.set(apiErrorMessage(err, 'Could not load the member list.'));
+    }
+  }
+
+  /** Membership actions re-read the club in the service; show that server copy (`isJoined`, counts, status). */
+  private adoptServerCopy(clubId: string): void {
+    const fresh = this.clubService.clubs().find(x => x.id === clubId);
+    if (fresh) this.club.set(fresh);
+  }
+
+  roleName(role: ClubMember['role'] | undefined): string {
+    return role === 'president' ? 'President' : role === 'officer' ? 'Officer' : 'Member';
   }
 
   async joinClub(): Promise<void> {
     const c = this.club();
-    if (!c || this.joining()) return;
-    this.joining.set(true);
+    if (!c || this.busy()) return;
+    this.busy.set(true);
+    this.membershipError.set('');
     try {
       const membership = await this.clubService.joinClub(c.id);
+      this.adoptServerCopy(c.id);
       if (membership.status === 'pending') {
-        this.requested.set(true);
         this.toast.info('Request sent', `Your request to join ${c.name} is pending approval.`);
       } else {
-        // `isJoined` and `memberCount` are the server's; take the copy the service just refreshed.
-        const fresh = this.clubService.clubs().find(x => x.id === c.id);
-        if (fresh) this.club.set(fresh);
         this.toast.success('Membership Enrolled', `You have joined ${c.name}.`);
       }
+      await this.loadMembership();
     } catch (err) {
       this.toast.error('Could not join club', apiErrorMessage(err, 'Joining failed. Please try again.'));
     } finally {
-      this.joining.set(false);
+      this.busy.set(false);
+    }
+  }
+
+  /** Leave as a member, withdraw a pending request, or clear a declined one: the server removes the row in each case. */
+  async leave(): Promise<void> {
+    const c = this.club();
+    const status = this.membership();
+    if (!c || !status || this.busy()) return;
+    this.busy.set(true);
+    this.membershipError.set('');
+    try {
+      await this.clubService.leaveClub(c.id);
+      this.adoptServerCopy(c.id);
+      if (status === 'active') this.toast.success('Left club', `You are no longer a member of ${c.name}.`);
+      else if (status === 'pending') this.toast.success('Request withdrawn', `Your request to join ${c.name} was withdrawn.`);
+      else this.toast.success('Request cleared', `You can apply to join ${c.name} again.`);
+      await this.loadMembership();
+    } catch (err) {
+      // A sole president is refused (409 SOLE_PRESIDENT); the server's explanation stays on the page, not only in a toast.
+      const message = apiErrorMessage(err, 'Please try again.');
+      this.membershipError.set(message);
+      this.toast.error(status === 'active' ? 'Could not leave club' : 'Could not withdraw request', message);
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  /** Approve or decline one request. The count shown afterwards is the server's, from the service's re-read. */
+  async decide(request: ClubMember, approve: boolean): Promise<void> {
+    const c = this.club();
+    if (!c || this.deciding().has(request.id)) return;
+    this.deciding.update(s => new Set(s).add(request.id));
+    try {
+      if (approve) await this.clubService.approveMember(c.id, request.id);
+      else await this.clubService.rejectMember(c.id, request.id);
+      this.pending.update(list => list.filter(m => m.id !== request.id));
+      this.adoptServerCopy(c.id);
+      if (approve) {
+        this.toast.success('Member approved', `${request.userName} is now a member of ${c.name}.`);
+        if (this.canSeeMembers()) await this.loadMembers(c.id);
+      } else {
+        this.toast.success('Request declined', `${request.userName}'s request to join ${c.name} was declined.`);
+      }
+    } catch (err) {
+      this.toast.error(approve ? 'Could not approve' : 'Could not decline', apiErrorMessage(err, 'Please try again.'));
+      // Another officer may have decided it already; show the queue as it now stands.
+      await this.loadPending(c.id);
+    } finally {
+      this.deciding.update(s => {
+        const next = new Set(s);
+        next.delete(request.id);
+        return next;
+      });
     }
   }
 
