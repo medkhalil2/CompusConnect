@@ -1,0 +1,78 @@
+# CampusConnect Codebase Review — 2026-12-17
+
+Baseline measured before any change: `tsc -p tsconfig.app.json --noEmit` clean, `ng lint` clean, `jest` 160/160 across 12 suites, `ng build --configuration production` succeeds at 176.98 KB gzipped initial.
+
+Every finding below is cited. The ledger is the acceptance list for the fix work: each item is resolved by the implementation plan or explicitly waived here.
+
+## Waivers
+
+| # | Scope | Waived by | Reason |
+|---|---|---|---|
+| M19 (deploy jobs only) | `deploy-staging` and `deploy-production` echoing instead of deploying | owner, 2026-12-17 | No target host, container registry, or secrets exist for this project. The jobs are relabelled as explicit placeholders. **The rest of M19 is in scope**: the bundle gate, the undeclared `http-server`, the missing `tsc --noEmit` step, and the unreachable `rollback` trigger are all fixed. |
+
+## CRITICAL — wrong behavior a user hits today
+
+| # | Finding | Evidence |
+|---|---|---|
+| C1 | **RSVP does nothing.** `confirmRsvp()` fires a toast with a hardcoded ticket code; `EventService.registerForEvent` is never called. | `features/events/event-detail/event-detail.component.ts:1131` |
+| C2 | **Calendar and dashboard RSVP/cancel/join are toasts only.** | `features/calendar/calendar.component.ts:941`, `features/dashboard/dashboard.component.ts:1406,1410` |
+| C3 | **Join club mutates the model object.** `joinClub(club) { club.isJoined = true }` bypasses `requiresApproval` and is lost on reload; `ClubService.joinClub` is unused. | `features/clubs/clubs.component.ts:757`, `core/services/club.service.ts:88` |
+| C4 | **Login ignores credentials.** Unknown email signs you in as `MOCK_USERS[0]`; the password field is never read; the submit button has no disabled state, so it can double-fire. | `features/auth/login/login.component.ts:909,876`, template `:255` |
+| C5 | **Unauthenticated visitors are auto-signed-in** as the demo user when `localStorage` is empty or corrupt, so `authGuard` never blocks. | `core/services/auth.service.ts:56-66`, `core/guards/auth.guard.ts:12-14` |
+| C6 | **Detail pages fabricate an id** when the route param is missing or unknown (`|| 'evt-hackforge'`, `|| 'club-aiml'`) and have no not-found branch; the template dereferences `event()!`. | `event-detail.component.ts:1124`, `clubs/club-detail/club-detail.component.ts:977` |
+| C7 | **Silent wrong-record fallback in the services.** `getEvent`/`getClub` return `_events()[0]` / first club for an unknown id. | `core/services/event.service.ts:82`, `core/services/club.service.ts:68` |
+| C8 | **Role check disabled with `|| true`** — Organizer Tools, including the attendee CSV export, render for every student. | `event-detail.component.ts:388` |
+| C9 | **Seed registrations reference event ids that do not exist** (`evt-1`, `evt-4` vs `evt-hackforge`…), so `myRegistrations` is permanently empty while the dashboard claims `pendingRegistrations: 1`. | `core/services/event.service.ts:12-13`, `core/services/mock-data.ts:76,620`, `core/services/notification.service.ts:100` |
+| C10 | **Interceptor order makes token refresh dead code.** The error interceptor's 401 handler logs out and navigates before the auth interceptor's refresh queue runs, so `refreshToken()` reads cleared tokens and returns null. Every access-token expiry is a forced logout. `refreshTokenSubject` is a plain `Subject`, so a request that 401s after the refresh emitted hangs forever on `take(1)`. | `app.config.ts:28-32`, `core/interceptors/error.interceptor.ts:44-47`, `core/interceptors/auth.interceptor.ts:33,52-80` |
+| C11 | **Health check can never fail.** `catchError(() => of(null))` then an unconditional `return true`. | `core/services/health-check.service.ts:55-67` |
+| C12 | **Production build has no `fileReplacements`.** Only `staging` has them, so the production bundle ships `production: false` and `apiBaseUrl: 'http://localhost:3000/api'`, and the logger's production branch is unreachable. | `angular.json:65-82` vs `:97-102`, `core/logging/logger.service.ts:17` |
+| C13 | **Four e2e specs throw at runtime.** `toHaveCount({min: 1})` takes a number. | `e2e/club-join.spec.ts:20,50,61`, `e2e/event-registration.spec.ts:21` |
+| C14 | **An e2e spec asserts a wrong-credentials path as success** — it logs in as `club_admin@episup.edu`, which is not a seeded account (`president@episup.edu` is), and expects `/dashboard`. | `e2e/login.spec.ts:38`, `core/services/mock-data.ts:60` |
+| C15 | **The nginx-proxy compose service cannot start.** It bind-mounts `./nginx.ssl.conf` over `default.conf`, and `nginx.ssl.conf` is an empty *directory* on disk. | `docker-compose.yml:36` |
+
+## MAJOR — breaks against a real backend or real data
+
+| # | Finding | Evidence |
+|---|---|---|
+| M1 | **Unguarded privileged routes.** `events/new`, `events/:id/edit`, `clubs/new` carry only `authGuard`; any student can open them. `/admin` is the only `roleGuard`. | `app.routes.ts:25,33,41,57` |
+| M2 | **Dead links to routes that do not exist.** `/announcements/new` and `/announcements/:id/edit` are linked from the UI but absent from the router, so the `**` wildcard swallows the click; `AnnouncementFormComponent` is unreachable. `clubs/:id/edit` is likewise missing although `ClubFormComponent` supports edit mode. | `features/announcements/announcements.component.ts:56`, `announcement-detail.component.ts:101`, `clubs/club-form/club-form.component.ts:262` |
+| M3 | **Sidenav shows `/admin` to faculty and club admins**, whom `roleGuard('admin')` then bounces to the dashboard with no message. | `layout/sidenav/sidenav.component.ts:118-120` |
+| M4 | **Unhandled promise rejections** on service calls that throw — no try/catch, some un-awaited. | `features/profile/profile.component.ts:789-791`, `features/notifications/notifications.component.ts:437,445,449,462` |
+| M5 | **Notification pagination is fake.** The component awaits `getNotifications(page, size)` but discards `response.data`, rendering a `recentNotifications()` computed that is `.slice(0, 20)` — page 2 is always empty. | `notifications.component.ts:413,428`, `core/services/notification.service.ts:20-24` |
+| M6 | **Subscription leak** on `route.queryParams` with no `takeUntilDestroyed`. | `features/events/events.component.ts:794` |
+| M7 | **Root-singleton timer in a service `effect()`** with no reactive dependency; mints random notifications every 30 s and survives logout. | `core/services/notification.service.ts:27-31,89,96,103` |
+| M8 | **Admin screen is wired to mock arrays** and mutates them; all seven actions report with `alert()`. | `features/admin/admin.component.ts:1023-1026,1041-1057` |
+| M9 | **Cancellation deletes the registration row** instead of setting `status: 'cancelled'`, making every `status !== 'cancelled'` check unreachable. Waitlist promotion never decrements `waitlistCount` and never emits the `waitlist_promoted` notification whose type already exists. | `core/services/event.service.ts:152-174`, `core/services/notification.service.ts:117` |
+| M10 | **Capacity math is wrong.** `if (event.maxCapacity && …)` reads `maxCapacity: 0` as unlimited; the waitlist branch never increments `waitlistCount`; `updateEvent` can lower `maxCapacity` below `currentRegistrations` with no re-check. | `core/services/event.service.ts:104,107-117` |
+| M11 | **Notifications ignore `userId`** — no owner filter, so after a persona switch a club admin sees another user's unread badge. | `core/services/notification.service.ts:13-27` |
+| M12 | **`MOCK_CURRENT_USER` hardcoded inside computed signals** that should follow `AuthService.currentUser()`. | `core/services/event.service.ts:29`, `core/services/club.service.ts:18,25` |
+| M13 | **Retry interceptor retries non-idempotent methods** (`PUT`, `DELETE`), ignores `Retry-After`, and two divergent provider lists disagree on whether it is even registered. | `core/interceptors/retry-timeout.interceptor.ts:21`, `core/interceptors/http-interceptor-providers.ts:6-10` vs `app.config.ts:32` |
+| M14 | **Token lifecycle unimplemented.** `expiresIn` is never read, `isAuthenticated` is `!!currentUser()` so an expired token still passes guards, `logout()` makes no server call, there is no `GET /api/auth/me` bootstrap, tokens sit in plain `localStorage`. | `core/services/auth.service.ts:18-22,31,181-186,245-247` |
+| M15 | **Background sync never joins the API base URL** to its relative endpoints, does not treat 401/403 as terminal, and silently deletes a mutation after three failures with only a `console.error`. Its `init()` rejection is discarded in `APP_INITIALIZER`. | `core/services/background-sync.service.ts:122,88-91,140-144`, `app.config.ts:40-41` |
+| M16 | **No DTO layer.** Models declare `Date` and `id: string`; JSON will deliver ISO strings and Mongo `_id`. Nothing converts. | `core/models/index.ts:61-62,81-82`, services throughout |
+| M17 | **CSP blocks the API.** `nginx.conf:23` and `src/index.html:26` pin `connect-src 'self' https://api.campusconnect.episup.edu`, while the configured dev origin is `http://localhost:3000`. `upgrade-insecure-requests` compounds it. The `/api` and WS proxy blocks in `nginx.conf` are entirely commented out, so `/api/*` returns `index.html` with a 200. | `nginx.conf:23,30,67-88`, `src/index.html:26,33` |
+| M18 | **E2E assertions that cannot match or cannot fail.** `page.locator('text=A, text=B')` is not a selector list; most assertions sit inside `if (await x.isVisible())`. The a11y spec scans ten authenticated routes unauthenticated, so the guard redirects it and it audits the login page ten times. `reuseExistingServer: true` is unconditional, so a stale server on :4200 is silently trusted. | `e2e/admin.spec.ts:21,26-63`, `e2e/a11y.spec.ts:5-17`, `playwright.config.ts:40-45` |
+| M19 | **CI jobs that cannot fail or cannot run.** The bundle gate gzips all chunks into one stream against a 500 KB limit that contradicts `angular.json`'s budgets; `npx http-server` is not a dependency and its exit code is unchecked; there is no `tsc --noEmit` step, which is why C13 passes CI; the `rollback` job is gated on `workflow_dispatch`, which is not in the `on:` triggers; both deploy jobs only `echo`. | `.github/workflows/ci.yml:84-90,110-114,220-237` |
+| M20 | **`ng test` cannot run.** `angular.json`'s `test` target is still the karma builder pointed at a `tsconfig.spec.json` that declares jest types; karma/jasmine remain as dead dependencies. `jest-preset-angular` is used by `jest.config.ts` but is not a declared dependency — only transitive through `@angular-builders/jest`. | `angular.json:144-156`, `tsconfig.spec.json:8-11`, `jest.config.ts:4`, `setup-jest.ts:1`, `package.json:60-66` |
+| M21 | **`e2e/` is type-checked by nothing** — excluded from jest and from both tsconfigs, which is what hides C13. | `jest.config.ts:7`, `tsconfig.app.json:12-16`, `tsconfig.spec.json:12-15` |
+| M22 | **Form validation disagrees with the model.** No cross-field `endDate > startDate`; `maxCapacity` relies on bare HTML `min="1"` with no `Validators.min`; `meetingUrl` is never required when `isOnline` is true; social links accept any string. | `features/events/event-form/event-form.component.ts:303-309,143`, `features/clubs/club-form/club-form.component.ts:252-258` |
+| M23 | **Calendar is static.** `prevMonth()`/`nextMonth()` only toast a month name; `calendarDays` is a literal array; the iCal URL is hardcoded. | `features/calendar/calendar.component.ts:920,924,935` |
+| M24 | **`club_admin` is self-assignable at registration**, granting club-admin UI with no approval step. | `features/auth/register/register.component.ts:120-134` |
+| M25 | **37 of 49 source files have no spec**, and the 30% coverage thresholds are enforced only under `test:ci`. `angular.json` sets `skipTests: true` for every schematic, so new files ship without specs by design. | `jest.config.ts:36-43`, `angular.json:17-41` |
+
+## MINOR
+
+| # | Finding | Evidence |
+|---|---|---|
+| m1 | `app.component.html` (19.8 KB) is dead — the component uses an inline template. | `app.component.ts:8` |
+| m2 | `SidenavComponent` is never instantiated; only its spec references it. | `layout/layout.component.ts:18-32` |
+| m3 | `exportData()` always writes empty arrays. | `features/settings/settings.component.ts:556-559` |
+| m4 | Password change is validated then dropped. | `features/settings/settings.component.ts:500` |
+| m5 | Notification click has three empty branches commented `// Router navigation`. | `notifications.component.ts:460-470` |
+| m6 | Demo credentials are shipped in markup; hardcoded agenda/speakers shadow `Event.agenda`/`Event.speakers`. | `login.component.ts:136`, `event-detail.component.ts:1108-1120`, `club-detail.component.ts:315` |
+| m7 | `MAX_RETRIES = 3` yields only 2 retries. | `retry-timeout.interceptor.ts:84-95` |
+| m8 | `EventFilters.status` is declared and never applied; the list is hardcoded to `published`, so organizers cannot list their own drafts. | `core/services/event.service.ts:49`, `core/models/index.ts:213` |
+| m9 | `paginate` does not clamp `page`; `page=99` echoes `page: 99` with an empty array, indistinguishable from "no results". | `core/services/mock-data.ts:743-752` |
+| m10 | Global error handler downgrades any error whose message contains the word "Navigation". | `core/error-handler/global-error-handler.ts:65` |
+| m11 | Obsolete `version: '3.8'` in compose; `Dockerfile` healthcheck hits `/` while compose hits `/health`; `.gitignore` lacks `playwright-report/`, `test-results/`, `*.tsbuildinfo`. | `docker-compose.yml:1,27`, `Dockerfile:28` |
+| m12 | `index.html` sets `X-Frame-Options`, `X-XSS-Protection` and `frame-ancestors` via `<meta http-equiv>`, which browsers ignore. | `src/index.html:35-37` |
