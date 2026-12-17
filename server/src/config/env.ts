@@ -18,6 +18,8 @@ export interface Env {
   NODE_ENV: string;
   SEED_DEMO_PASSWORD: string;
   ENABLE_DEMO_LOGIN: boolean;
+  /** Number of reverse proxies in front of the API (nginx = 1). 0 trusts none, so `req.ip` is the socket peer. */
+  TRUST_PROXY: number;
 }
 
 export function parseEnv(source: NodeJS.ProcessEnv): Env {
@@ -31,7 +33,11 @@ export function parseEnv(source: NodeJS.ProcessEnv): Env {
     NODE_ENV: source['NODE_ENV'] ?? 'development',
     SEED_DEMO_PASSWORD: source['SEED_DEMO_PASSWORD'] ?? 'change-me-demo-password',
     ENABLE_DEMO_LOGIN: source['ENABLE_DEMO_LOGIN'] === 'true',
+    TRUST_PROXY: Number(source['TRUST_PROXY'] ?? 0),
   };
+  if (!Number.isInteger(env.TRUST_PROXY) || env.TRUST_PROXY < 0) {
+    throw new Error(`Invalid TRUST_PROXY: ${source['TRUST_PROXY']}`);
+  }
   if (!Number.isInteger(env.PORT) || env.PORT <= 0) {
     throw new Error(`Invalid PORT: ${source['PORT']}`);
   }

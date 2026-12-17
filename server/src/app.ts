@@ -3,6 +3,7 @@ import express from 'express';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import mongoose from 'mongoose';
+import { env } from './config/env';
 import { ApiError } from './lib/api-error';
 import { errorHandler } from './middleware/error-handler';
 import { authRouter } from './modules/auth/auth.routes';
@@ -16,6 +17,9 @@ import { adminRouter } from './modules/admin/admin.routes';
 export function createApp(): express.Express {
   const app = express();
   app.disable('x-powered-by');
+  // Behind nginx every client shares the proxy's address unless this is set, which would put all users in one
+  // login rate-limit bucket.
+  app.set('trust proxy', env.TRUST_PROXY);
   app.use(helmet());
   app.use(cookieParser());
   app.use(express.json());
