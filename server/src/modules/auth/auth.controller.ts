@@ -13,7 +13,7 @@ const baseCookie = (): CookieOptions => ({
   httpOnly: true,
   sameSite: 'lax',
   path: '/api/auth',
-  secure: env.NODE_ENV === 'production',
+  secure: env.COOKIE_SECURE,
 });
 
 function setRefreshCookie(res: Response, token: string, rememberMe: boolean): void {

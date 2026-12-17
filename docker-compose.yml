@@ -1,5 +1,8 @@
-# Dev: `docker compose up mongo api` plus `npm start` / `npm --prefix server run dev` on the host.
-# Prod-like: `docker compose --profile prod up --build` (set the secrets in .env first).
+# MongoDB is published on 127.0.0.1:27017 and the API on 127.0.0.1:3000, the port `ng serve` proxies /api to.
+# Dev, either:
+#   docker compose up -d mongo        then `npm --prefix server run dev` and `npm start` on the host, or
+#   docker compose up -d mongo api    then `npm start` on the host (set the secrets in .env first).
+# Prod-like: `docker compose --profile prod up --build`, served on http://localhost (set the secrets in .env first).
 services:
   mongo:
     image: mongo:7
@@ -17,6 +20,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.api
+    ports:
+      - "127.0.0.1:3000:3000"
     environment:
       PORT: "3000"
       MONGODB_URI: mongodb://mongo:27017
@@ -25,6 +30,9 @@ services:
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?set JWT_REFRESH_SECRET in .env}
       CLIENT_ORIGIN: ${CLIENT_ORIGIN:-http://localhost}
       NODE_ENV: production
+      # Everything here is plain HTTP, where browsers refuse a Secure cookie (most exempt only localhost), so the
+      # refresh cookie is not Secure unless asked. Set COOKIE_SECURE=true in .env once TLS terminates in front of nginx.
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
       TRUST_PROXY: "1"
     depends_on:
       mongo:
@@ -47,20 +55,6 @@ services:
       timeout: 10s
       retries: 3
       start_period: 10s
-
-  frontend-dev:
-    profiles: ["dev"]
-    build:
-      context: .
-      dockerfile: Dockerfile.dev
-    ports:
-      - "4200:4200"
-    volumes:
-      - .:/app
-      - /app/node_modules
-    environment:
-      CHOKIDAR_USEPOLLING: "true"
-    command: npm run start -- --host 0.0.0.0 --poll 2000
 
 volumes:
   mongo-data:
