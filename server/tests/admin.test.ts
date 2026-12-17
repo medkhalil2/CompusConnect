@@ -1,4 +1,6 @@
+import { Writable } from 'node:stream';
 import { signAccessToken } from '../src/lib/tokens';
+import { exportUsersCsv } from '../src/modules/admin/admin.service';
 import { Announcement, AuditLog, Club, Event, Membership, Notification, Registration, User } from '../src/models';
 import { testApp } from './helpers/app';
 import { withDb } from './helpers/db';
@@ -260,6 +262,41 @@ describe('admin', () => {
     const other = await makeUser('admin');
     expect((await setRole(admin.auth, other.id, 'faculty')).status).toBe(200);
     expect((await setRole(admin.auth, admin.id, 'student')).status).toBe(409);
+  });
+
+  it('refuses a sole admin without ever writing the row', async () => {
+    const admin = await makeUser('admin');
+    const spy = jest.spyOn(User, 'findOneAndUpdate');
+    try {
+      const res = await setRole(admin.auth, admin.id, 'student');
+      expect(res.body.code).toBe('LAST_ADMIN');
+      expect(spy).not.toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
+    expect((await User.findById(admin.id).lean())!.role).toBe('admin');
+  });
+
+  it('still answers 2xx when the audit write fails, and the change stands', async () => {
+    const admin = await makeUser('admin');
+    const target = await makeUser();
+    const create = jest.spyOn(AuditLog, 'create').mockRejectedValue(new Error('db down'));
+    const log = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const res = await setRole(admin.auth, target.id, 'faculty');
+      expect(res.status).toBe(200);
+    } finally {
+      create.mockRestore();
+      log.mockRestore();
+    }
+    expect((await User.findById(target.id).lean())!.role).toBe('faculty');
+  });
+
+  it('finishes an export whose client disconnects instead of waiting for a drain that never comes', async () => {
+    await makeUser();
+    // The first write destroys the stream and never acknowledges, as a dropped connection does.
+    const out = new Writable({ highWaterMark: 1, write() { this.destroy(); } });
+    await expect(exportUsersCsv(out)).resolves.toBeUndefined();
   });
 
   it('never leaves zero admins when two admins revoke each other concurrently', async () => {

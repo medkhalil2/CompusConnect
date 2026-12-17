@@ -5,7 +5,7 @@ import type { AdminStatsDto, AnnouncementDto, AuditLogDto, ClubDto, PaginatedDto
 import { ApiError } from '../../lib/api-error';
 import { Announcement, AuditLog, Club, Event, Membership, Registration, User } from '../../models';
 import { createAnnouncement } from '../announcements/announcements.service';
-import { recordAudit, type AuditCategory } from '../audit/audit.service';
+import { recordAuditAs, type AuditCategory } from '../audit/audit.service';
 import { toClubDtos, type ClubRecord } from '../clubs/clubs.service';
 import { notify } from '../notifications/notifications.service';
 import type { ApprovalInput, AuditQuery, BroadcastInput, PageQuery, UsersQuery } from './admin.schema';
@@ -83,10 +83,10 @@ interface AuditRecord {
   createdAt: Date;
 }
 
-async function audit(actorId: string, action: string, target: { type: string; id: string }, summary: string, category: AuditCategory): Promise<void> {
-  const u = await User.findById(actorId).select('firstName lastName').lean();
-  await recordAudit({ id: actorId, name: u ? `${u.firstName} ${u.lastName}` : actorId }, action, target, summary, category);
-}
+// Audit rows are written after the change commits, and a failed write is logged, never thrown (see `recordAuditAs`):
+// the admin gets the 2xx for a change that took effect. Writing the row first would instead record changes that
+// then fail, and a retry of a committed change cannot re-record it (it is a no-op / NOT_PENDING).
+const audit = recordAuditAs;
 
 export async function listAudit(q: AuditQuery): Promise<PaginatedDto<AuditLogDto>> {
   const filter = q.category ? { category: q.category } : {};
@@ -218,6 +218,9 @@ export async function setUserRole(id: string, role: StoredRole, admin: Admin): P
   const user = await User.findById(id).lean<UserRecord>();
   if (!user) throw notFound();
   if (user.role === role) return mapUser(user);
+  const lastAdmin = () => ApiError.conflict('LAST_ADMIN', 'The platform must keep at least one admin');
+  // Write-free refusal for the ordinary case: a sole admin's row is never touched.
+  if (user.role === 'admin' && (await User.countDocuments({ role: 'admin' })) <= 1) throw lastAdmin();
 
   // The filter on the role we read makes the write a compare-and-set: a concurrent change makes it match nothing.
   const swap = (from: StoredRole, to: StoredRole) => User.findOneAndUpdate({ _id: id, role: from }, { $set: { role: to } }, { new: true }).lean<UserRecord>();
@@ -225,12 +228,12 @@ export async function setUserRole(id: string, role: StoredRole, admin: Admin): P
   if (!updated) throw ApiError.conflict('ROLE_CHANGED', "The user's role changed while you were updating it; try again");
 
   if (user.role === 'admin') {
-    // Demote first, then count: of two admins stepping down at once, whichever counts zero puts its admin back
-    // (same claim-then-verify shape as a sole president leaving a club). There is no transaction on a standalone
-    // MongoDB, so the platform can be admin-less for the instant between the two writes; it can never stay so.
+    // Backstop for concurrent revocations the pre-check above could not see: demote, then count; whichever
+    // request counts zero puts its admin back. There is no transaction on a standalone MongoDB, so in that
+    // race alone there is a brief admin-less window.
     if ((await User.countDocuments({ role: 'admin' })) === 0) {
-      await swap(role, 'admin');
-      throw ApiError.conflict('LAST_ADMIN', 'The platform must keep at least one admin');
+      if (!(await swap(role, 'admin'))) console.error('LAST_ADMIN restore missed: the role changed concurrently; the platform may have no admin', { userId: id });
+      throw lastAdmin();
     }
   }
 
@@ -264,22 +267,33 @@ export function csvCell(value: unknown): string {
   return /[",\r\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
 }
 
-async function streamCsv(out: Writable, header: string[], rows: AsyncIterable<unknown[]>): Promise<void> {
-  const write = async (cells: unknown[]) => {
-    if (!out.write(cells.map(csvCell).join(',') + '\r\n')) await once(out, 'drain');
-  };
-  await write(header);
-  for await (const row of rows) await write(row);
-  out.end();
+interface RowCursor<T> extends AsyncIterable<T> {
+  close(): Promise<unknown>;
 }
 
-async function* mapRows<T>(cursor: AsyncIterable<T>, toRow: (r: T) => unknown[]): AsyncGenerator<unknown[]> {
-  for await (const r of cursor) yield toRow(r);
+/** A client that disconnects destroys `out`, which never emits `drain`; `close` aborts the wait so the cursor is released. */
+async function streamCsv<T>(out: Writable, header: string[], cursor: RowCursor<T>, toRow: (r: T) => unknown[]): Promise<void> {
+  const ac = new AbortController();
+  const onClose = () => ac.abort();
+  out.once('close', onClose);
+  const write = async (cells: unknown[]) => {
+    if (!out.write(cells.map(csvCell).join(',') + '\r\n')) await once(out, 'drain', { signal: ac.signal });
+  };
+  try {
+    await write(header);
+    for await (const row of cursor) await write(toRow(row));
+    out.end();
+  } catch (err) {
+    if (!ac.signal.aborted) throw err; // an aborted download is not an error
+  } finally {
+    out.off('close', onClose);
+    await cursor.close();
+  }
 }
 
 export function exportUsersCsv(out: Writable): Promise<void> {
   const cursor = User.find({}).select('email firstName lastName role createdAt').sort({ createdAt: 1, _id: 1 }).lean<UserRecord[]>().cursor();
-  return streamCsv(out, ['id', 'email', 'firstName', 'lastName', 'role', 'createdAt'], mapRows(cursor, (u) => [u._id, u.email, u.firstName, u.lastName, u.role, u.createdAt]));
+  return streamCsv(out, ['id', 'email', 'firstName', 'lastName', 'role', 'createdAt'], cursor, (u) => [u._id, u.email, u.firstName, u.lastName, u.role, u.createdAt]);
 }
 
 interface EventCsvRecord {
@@ -305,6 +319,7 @@ export function exportEventsCsv(out: Writable): Promise<void> {
   return streamCsv(
     out,
     ['id', 'title', 'category', 'status', 'startDate', 'endDate', 'location', 'organizerName', 'clubName', 'currentRegistrations', 'maxCapacity'],
-    mapRows(cursor, (e) => [e._id, e.title, e.category, e.status, e.startDate, e.endDate, e.location, e.organizerName, e.clubName, e.currentRegistrations, e.maxCapacity]),
+    cursor,
+    (e) => [e._id, e.title, e.category, e.status, e.startDate, e.endDate, e.location, e.organizerName, e.clubName, e.currentRegistrations, e.maxCapacity],
   );
 }

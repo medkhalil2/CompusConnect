@@ -1,6 +1,5 @@
 import type { Request, RequestHandler, Response } from 'express';
-import { User } from '../models';
-import { recordAudit, type AuditCategory } from '../modules/audit/audit.service';
+import { recordAuditAs, type AuditCategory } from '../modules/audit/audit.service';
 
 export interface AuditEntry {
   action: string;
@@ -22,14 +21,7 @@ export const audit =
       const actorId = req.user.id;
       void (async () => {
         const entry = describe(req, res);
-        const u = await User.findById(actorId).select('firstName lastName').lean();
-        await recordAudit(
-          { id: actorId, name: u ? `${u.firstName} ${u.lastName}` : actorId },
-          entry.action,
-          { type: entry.targetType, id: entry.targetId },
-          entry.summary,
-          entry.category,
-        );
+        await recordAuditAs(actorId, entry.action, { type: entry.targetType, id: entry.targetId }, entry.summary, entry.category);
       })().catch((err: unknown) => console.error('audit failed', err));
     });
     next();

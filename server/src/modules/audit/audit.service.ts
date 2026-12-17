@@ -1,7 +1,25 @@
-import { AuditLog } from '../../models';
+import { AuditLog, User } from '../../models';
 import type { AUDIT_CATEGORIES } from '../../models/audit-log.model';
 
 export type AuditCategory = (typeof AUDIT_CATEGORIES)[number];
+
+/** Resolves the actor's display name from the user row, then records. Never throws: a lookup failure falls back to the id. */
+export async function recordAuditAs(
+  actorId: string,
+  action: string,
+  target: { type: string; id: string },
+  summary: string,
+  category: AuditCategory,
+): Promise<void> {
+  let name = actorId;
+  try {
+    const u = await User.findById(actorId).select('firstName lastName').lean();
+    if (u) name = `${u.firstName} ${u.lastName}`;
+  } catch (err) {
+    console.error('audit actor lookup failed', err);
+  }
+  await recordAudit({ id: actorId, name }, action, target, summary, category);
+}
 
 /**
  * Appends an audit row. A failed write is logged and swallowed: the privileged mutation has already
