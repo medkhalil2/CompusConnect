@@ -1,0 +1,40 @@
+export const PLACEHOLDER_ACCESS_SECRET = 'change-me-access-secret';
+export const PLACEHOLDER_REFRESH_SECRET = 'change-me-refresh-secret';
+
+export interface Env {
+  PORT: number;
+  MONGODB_URI: string;
+  MONGODB_DB: string;
+  JWT_ACCESS_SECRET: string;
+  JWT_REFRESH_SECRET: string;
+  CLIENT_ORIGIN: string;
+  NODE_ENV: string;
+  SEED_DEMO_PASSWORD: string;
+  ENABLE_DEMO_LOGIN: boolean;
+}
+
+export function parseEnv(source: NodeJS.ProcessEnv): Env {
+  const env: Env = {
+    PORT: Number(source['PORT'] ?? 3000),
+    MONGODB_URI: source['MONGODB_URI'] ?? 'mongodb://127.0.0.1:27017',
+    MONGODB_DB: source['MONGODB_DB'] ?? 'campusconnect',
+    JWT_ACCESS_SECRET: source['JWT_ACCESS_SECRET'] ?? PLACEHOLDER_ACCESS_SECRET,
+    JWT_REFRESH_SECRET: source['JWT_REFRESH_SECRET'] ?? PLACEHOLDER_REFRESH_SECRET,
+    CLIENT_ORIGIN: source['CLIENT_ORIGIN'] ?? 'http://localhost:4200',
+    NODE_ENV: source['NODE_ENV'] ?? 'development',
+    SEED_DEMO_PASSWORD: source['SEED_DEMO_PASSWORD'] ?? 'change-me-demo-password',
+    ENABLE_DEMO_LOGIN: source['ENABLE_DEMO_LOGIN'] === 'true',
+  };
+  if (!Number.isInteger(env.PORT) || env.PORT <= 0) {
+    throw new Error(`Invalid PORT: ${source['PORT']}`);
+  }
+  if (
+    env.NODE_ENV === 'production' &&
+    (env.JWT_ACCESS_SECRET === PLACEHOLDER_ACCESS_SECRET || env.JWT_REFRESH_SECRET === PLACEHOLDER_REFRESH_SECRET)
+  ) {
+    throw new Error('JWT secrets must be set to non-placeholder values in production');
+  }
+  return env;
+}
+
+export const env: Env = parseEnv(process.env);

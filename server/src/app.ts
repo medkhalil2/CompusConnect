@@ -1,0 +1,23 @@
+import express from 'express';
+import helmet from 'helmet';
+import cookieParser from 'cookie-parser';
+import mongoose from 'mongoose';
+import { ApiError } from './lib/api-error';
+import { errorHandler } from './middleware/error-handler';
+
+export function createApp(): express.Express {
+  const app = express();
+  app.disable('x-powered-by');
+  app.use(helmet());
+  app.use(cookieParser());
+  app.use(express.json());
+
+  app.get('/api/health', (_req, res) => {
+    const connected = mongoose.connection.readyState === 1;
+    res.status(connected ? 200 : 503).json({ status: connected ? 'ok' : 'degraded', db: connected ? 'connected' : 'disconnected' });
+  });
+
+  app.use((_req, _res, next) => next(ApiError.notFound('NOT_FOUND', 'Route not found')));
+  app.use(errorHandler);
+  return app;
+}

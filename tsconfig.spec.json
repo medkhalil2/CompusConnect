@@ -13,7 +13,8 @@
   },
   "include": [
     "src/**/*.spec.ts",
-    "src/**/*.d.ts"
+    "src/**/*.d.ts",
+    "shared/**/*.ts"
   ],
   "files": [
     "setup-jest.ts"

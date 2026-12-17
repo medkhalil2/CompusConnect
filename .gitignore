@@ -47,3 +47,10 @@ Thumbs.db
 .env
 .env.*
 /.angular
+
+# Server / test artifacts
+server/node_modules
+.mongo-data/
+playwright-report/
+test-results/
+*.tsbuildinfo
