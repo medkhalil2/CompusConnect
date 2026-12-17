@@ -19,7 +19,10 @@ export function createApp(): express.Express {
     res.status(connected ? 200 : 503).json({ status: connected ? 'ok' : 'degraded', db: connected ? 'connected' : 'disconnected' });
   });
 
-  app.use('/api/auth', authRouter);
+  // Domain modules mount here and compose `requireAuth`, `requireRole`, `requireClubRole` from ./middleware.
+  const api = express.Router();
+  api.use('/auth', authRouter);
+  app.use('/api', api);
 
   app.use((_req, _res, next) => next(ApiError.notFound('NOT_FOUND', 'Route not found')));
   app.use(errorHandler);

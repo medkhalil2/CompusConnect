@@ -3,6 +3,7 @@ import type { AuthResponseDto, MeDto } from '@contract';
 import { env } from '../../config/env';
 import { ApiError } from '../../lib/api-error';
 import { ACCESS_TOKEN_TTL_SECONDS, REFRESH_TOKEN_TTL_MS, rotateRefreshToken, revokeFamily, sha256 } from '../../lib/tokens';
+import { getClubRoles } from '../../middleware/require-club-role';
 import { RefreshToken } from '../../models';
 import * as service from './auth.service';
 import { toUserDto } from './auth.service';
@@ -46,7 +47,7 @@ export const refresh: RequestHandler = async (req: Request, res) => {
     user: toUserDto(user),
     accessToken,
     expiresIn: ACCESS_TOKEN_TTL_SECONDS,
-    clubRoles: await service.getClubRoles(user.id),
+    clubRoles: await getClubRoles(user.id),
   };
   res.json(body);
 };

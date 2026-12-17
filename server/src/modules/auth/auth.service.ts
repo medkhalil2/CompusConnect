@@ -5,6 +5,7 @@ import type { MemberRole, UserDto } from '@contract';
 import { ApiError } from '../../lib/api-error';
 import { BCRYPT_COST } from '../../lib/password';
 import { issueTokenPair, revokeAllForUser } from '../../lib/tokens';
+import { getClubRoles } from '../../middleware/require-club-role';
 import { Club, Event, Membership, Notification, RefreshToken, Registration, User } from '../../models';
 import type { LoginInput, PasswordInput, ProfileInput, RegisterInput } from './auth.schema';
 
@@ -30,11 +31,6 @@ export function toUserDto(user: UserDoc): UserDto {
     createdAt: user.createdAt.toISOString(),
     updatedAt: user.updatedAt.toISOString(),
   };
-}
-
-export async function getClubRoles(userId: string): Promise<Record<string, MemberRole>> {
-  const rows = await Membership.find({ userId, status: 'active' }).select('clubId role').lean();
-  return Object.fromEntries(rows.map((m) => [String(m.clubId), m.role as MemberRole]));
 }
 
 // Built once on first use so an unknown email costs one bcrypt comparison, like a real account.
