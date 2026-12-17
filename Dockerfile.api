@@ -3,8 +3,9 @@ WORKDIR /app
 ENV NODE_ENV=production
 
 # The server imports the shared wire contract, so build context is the repo root.
+# tsx is a runtime dependency (the server runs its TypeScript sources; there is no build step), so --omit=dev keeps it.
 COPY server/package*.json ./server/
-RUN cd server && npm ci --omit=dev && npm i --no-save tsx
+RUN cd server && npm ci --omit=dev
 COPY shared ./shared
 COPY server/tsconfig.json ./server/
 COPY server/src ./server/src
@@ -14,4 +15,4 @@ EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
   CMD wget --no-verbose --tries=1 --spider http://localhost:3000/api/health || exit 1
 USER node
-CMD ["npx", "tsx", "src/index.ts"]
+CMD ["node", "--import", "tsx", "src/index.ts"]
