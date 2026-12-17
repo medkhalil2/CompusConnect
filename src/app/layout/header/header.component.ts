@@ -556,10 +556,9 @@ export class HeaderComponent {
 
   userRoleLabel = computed(() => {
     const role = this.auth.userRole();
-    if (role === 'admin') return 'System Administrator (Level 4)';
-    if (role === 'faculty') return 'Faculty Advisor';
-    if (role === 'club_admin') return 'Club President';
-    return 'Undergraduate Student (Level 1)';
+    if (role === 'admin') return 'System Administrator';
+    if (role === 'faculty') return 'Faculty';
+    return 'Student';
   });
 
   @HostListener('window:keydown', ['$event'])

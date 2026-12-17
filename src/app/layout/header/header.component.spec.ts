@@ -78,12 +78,15 @@ describe('HeaderComponent', () => {
     // attached to the DOM once opened, so assert on the bound state.
     expect(component.currentUser()?.firstName).toBe('Test');
     expect(component.currentUser()?.lastName).toBe('User');
-    expect(component.userRoleLabel()).toBe('Undergraduate Student (Level 1)');
+    expect(component.userRoleLabel()).toBe('Student');
   });
 
-  it('should label a club admin as club president', () => {
-    (authService.userRole as unknown as ReturnType<typeof signal>).set('club_admin');
-    expect(component.userRoleLabel()).toBe('Club President');
+  it('should label faculty and administrators by their platform role only', () => {
+    const role = authService.userRole as unknown as ReturnType<typeof signal>;
+    role.set('faculty');
+    expect(component.userRoleLabel()).toBe('Faculty');
+    role.set('admin');
+    expect(component.userRoleLabel()).toBe('System Administrator');
   });
 
   it('should call auth.logout and navigate on signOut', () => {
