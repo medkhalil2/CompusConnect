@@ -5,6 +5,7 @@ import { ApiError } from '../../lib/api-error';
 import { Event, Registration } from '../../models';
 import type { RegistrationAttrs } from '../../models/registration.model';
 import { canManage, loadEvent, promoteWaitlisted, type Viewer } from '../events/events.service';
+import { notify } from '../notifications/notifications.service';
 
 /*
  * No transactions: the invariant "confirmed registrations never exceed capacity" rests on three rules.
@@ -142,6 +143,16 @@ export async function register(eventId: string, userId: string): Promise<{ regis
       registration = (await Registration.findById(registration._id)) ?? registration;
       promoted = registration.status === 'confirmed';
     }
+  }
+  // Promoted at once: `promoteWaitlisted` already sent the `waitlist_promoted` notification, so a receipt would repeat it.
+  if (!promoted) {
+    const waitlisted = registration.status === 'waitlisted';
+    await notify([userId], {
+      type: 'event_registration',
+      title: waitlisted ? 'Added to the waitlist' : 'Registration confirmed',
+      message: waitlisted ? `You are on the waitlist for "${event.title}".` : `You are registered for "${event.title}".`,
+      data: { eventId: String(event._id) },
+    });
   }
   return { registration, promoted };
 }

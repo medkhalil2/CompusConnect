@@ -3,6 +3,7 @@ import type { AnnouncementDto, PaginatedDto } from '@contract';
 import { ApiError } from '../../lib/api-error';
 import { getClubRoles } from '../../middleware';
 import { Announcement, Club, Event, User } from '../../models';
+import { notifyAllUsers, notifyClubMembers, type NotificationInput } from '../notifications/notifications.service';
 import type { CreateAnnouncementInput, ListAnnouncementsQuery, UpdateAnnouncementInput } from './announcements.schema';
 
 export interface Viewer {
@@ -11,7 +12,7 @@ export interface Viewer {
 }
 
 /** The stored shape of an announcement as read with `.lean()`; the DTO mapper picks fields from it explicitly. */
-interface AnnouncementRecord {
+export interface AnnouncementRecord {
   _id: Types.ObjectId;
   title: string;
   content: string;
@@ -26,6 +27,7 @@ interface AnnouncementRecord {
   isPinned?: boolean | null;
   publishAt: Date;
   expireAt?: Date | null;
+  notifyPending?: boolean | null;
   attachments?: { _id: Types.ObjectId; name: string; url: string; type: string; size: number }[];
   createdAt: Date;
   updatedAt: Date;
@@ -108,12 +110,29 @@ export async function getAnnouncement(id: string, viewer: Viewer): Promise<Annou
   return mapAnnouncement(a);
 }
 
+const PREVIEW_LENGTH = 140;
+
+/** Club announcements notify the club's active members; global/academic/emergency notify everyone; event posts notify no one. */
+export async function fanOutAnnouncement(a: AnnouncementRecord): Promise<void> {
+  if (a.type === 'event') return;
+  const content = a.content.length > PREVIEW_LENGTH ? `${a.content.slice(0, PREVIEW_LENGTH)}…` : a.content;
+  const base: Pick<NotificationInput, 'title' | 'message'> = { title: a.title, message: content };
+  const data = { announcementId: String(a._id), ...(a.clubId != null && { clubId: String(a.clubId) }) };
+  if (a.type === 'club') {
+    if (a.clubId) await notifyClubMembers(a.clubId, { ...base, type: 'club_announcement', data });
+    return;
+  }
+  await notifyAllUsers({ ...base, type: 'announcement_published', data });
+}
+
 /**
- * Seam for Task 9: the single call site for notification fan-out on publish (club announcements notify
- * active members; global/academic/emergency notify everyone). Called once, after the row is stored.
+ * The single call site for fan-out on publish, called once after the row is stored. A post scheduled for the
+ * future is not readable yet, so it does not notify now: it was stored with `notifyPending`, and the scheduler
+ * (`publishDueAnnouncements`) fans it out when `publishAt` arrives.
  */
-async function onAnnouncementPublished(_announcement: AnnouncementRecord): Promise<void> {
-  // Task 9 replaces this body with the shared `notify()` fan-out.
+async function onAnnouncementPublished(announcement: AnnouncementRecord): Promise<void> {
+  if (announcement.notifyPending) return;
+  await fanOutAnnouncement(announcement);
 }
 
 /**
@@ -152,6 +171,7 @@ export async function createAnnouncement(input: CreateAnnouncementInput, viewer:
   const { clubId, eventId, ...fields } = input;
   const doc = await Announcement.create({
     ...fields,
+    ...(fields.publishAt && fields.publishAt.getTime() > Date.now() && { notifyPending: true }),
     // Only the reference that belongs to the type is stored.
     ...(input.type === 'club' && { clubId, clubName }),
     ...(input.type === 'event' && { eventId }),

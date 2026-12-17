@@ -3,6 +3,7 @@ import type { ClubDto, MemberRole, MembershipDto, PaginatedDto } from '@contract
 import { ApiError } from '../../lib/api-error';
 import { getClubRoles } from '../../middleware';
 import { Club, Membership, User } from '../../models';
+import { notify } from '../notifications/notifications.service';
 import type { CreateClubInput, ListClubsQuery, UpdateClubInput } from './clubs.schema';
 
 export interface Viewer {
@@ -320,5 +321,11 @@ export async function decideMember(id: string, membershipId: string, status: 'ac
     if (!(await Membership.exists({ _id: membershipId, clubId: club._id }))) throw ApiError.notFound('NOT_FOUND', 'Membership not found');
     throw ApiError.conflict('NOT_PENDING', 'This membership has already been decided');
   }
+  await notify([String(m.userId)], {
+    type: 'club_invitation',
+    title: status === 'active' ? 'Membership approved' : 'Membership declined',
+    message: status === 'active' ? `You are now a member of ${club.name}.` : `Your request to join ${club.name} was not approved.`,
+    data: { clubId: String(club._id), status },
+  });
   return toMembershipDto(m);
 }

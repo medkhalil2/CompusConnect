@@ -28,6 +28,8 @@ const announcementSchema = new Schema(
     publishAt: { type: Date, default: Date.now },
     // No TTL index: expiry is filtered at query time so authors can still see expired posts.
     expireAt: Date,
+    /** Set when created with a future `publishAt`; the scheduler fans out and clears it once the post is due. */
+    notifyPending: Boolean,
     attachments: [attachmentSchema],
   },
   { timestamps: true },

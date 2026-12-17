@@ -2,7 +2,8 @@ import { Types, type FilterQuery } from 'mongoose';
 import type { EventDto, EventStatusLabel, PaginatedDto } from '@contract';
 import { ApiError } from '../../lib/api-error';
 import { getClubRoles } from '../../middleware';
-import { Club, Event, Notification, Registration, User } from '../../models';
+import { Club, Event, Registration, User } from '../../models';
+import { notify, notifyRegistrants } from '../notifications/notifications.service';
 import type { CreateEventInput, ListEventsQuery, UpdateEventInput } from './events.schema';
 
 export interface Viewer {
@@ -255,6 +256,8 @@ export async function updateEvent(id: string, input: UpdateEventInput, viewer: V
     throw ApiError.conflict('CAPACITY_BELOW_REGISTERED', 'maxCapacity cannot be lower than current registrations');
   }
 
+  await notifyEventChange(event, updated);
+
   if (input.maxCapacity !== undefined && updated.waitlistCount > 0) {
     const seats = updated.maxCapacity == null ? updated.waitlistCount : updated.maxCapacity - updated.currentRegistrations;
     await promoteWaitlisted(updated, Math.min(seats, updated.waitlistCount));
@@ -263,19 +266,43 @@ export async function updateEvent(id: string, input: UpdateEventInput, viewer: V
   return toEventDto(updated, viewer);
 }
 
-/** Seam for Task 9: replace this single call site with the shared `notify()` fan-out helper. */
+/** The single call site for waitlist-promotion notifications; `notify` never throws, so a lost one cannot fail the committed promotion. */
 async function notifyWaitlistPromoted(userId: Types.ObjectId, event: Pick<EventRecord, '_id' | 'title'>): Promise<void> {
-  try {
-    await Notification.create({
-      userId,
-      type: 'waitlist_promoted',
-      title: 'You are in!',
-      message: `A spot opened up and you are now confirmed for "${event.title}".`,
-      data: { eventId: String(event._id) },
+  await notify([String(userId)], {
+    type: 'waitlist_promoted',
+    title: 'You are in!',
+    message: `A spot opened up and you are now confirmed for "${event.title}".`,
+    data: { eventId: String(event._id) },
+  });
+}
+
+/**
+ * Tells confirmed and waitlisted registrants when an event is cancelled, or when its date, time or location
+ * changes. Any other edit (description, capacity, tags...) tells nobody. A cancellation wins over a reschedule.
+ */
+async function notifyEventChange(before: EventRecord, after: EventRecord): Promise<void> {
+  const data = { eventId: String(after._id) };
+  const registrants: ('confirmed' | 'waitlisted')[] = ['confirmed', 'waitlisted'];
+  if (after.status === 'cancelled' && before.status !== 'cancelled') {
+    await notifyRegistrants(after._id, registrants, {
+      type: 'event_cancelled',
+      title: 'Event cancelled',
+      message: `"${after.title}" has been cancelled.`,
+      data,
     });
-  } catch (err) {
-    // The promotion is already committed; a lost notification must not report the capacity change as failed.
-    console.error('waitlist_promoted notification failed', { eventId: String(event._id), userId: String(userId), err });
+    return;
+  }
+  const rescheduled =
+    before.startDate.getTime() !== after.startDate.getTime() ||
+    before.endDate.getTime() !== after.endDate.getTime() ||
+    before.location !== after.location;
+  if (rescheduled) {
+    await notifyRegistrants(after._id, registrants, {
+      type: 'event_updated',
+      title: 'Event updated',
+      message: `The date, time or location of "${after.title}" has changed.`,
+      data,
+    });
   }
 }
 
