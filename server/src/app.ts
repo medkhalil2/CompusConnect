@@ -11,6 +11,7 @@ import { eventsRouter } from './modules/events/events.routes';
 import { registrationsRouter } from './modules/registrations/registrations.routes';
 import { announcementsRouter } from './modules/announcements/announcements.routes';
 import { notificationsRouter } from './modules/notifications/notifications.routes';
+import { adminRouter } from './modules/admin/admin.routes';
 
 export function createApp(): express.Express {
   const app = express();
@@ -32,6 +33,7 @@ export function createApp(): express.Express {
   api.use(registrationsRouter);
   api.use(announcementsRouter);
   api.use(notificationsRouter);
+  api.use('/admin', adminRouter);
   app.use('/api', api);
 
   app.use((_req, _res, next) => next(ApiError.notFound('NOT_FOUND', 'Route not found')));

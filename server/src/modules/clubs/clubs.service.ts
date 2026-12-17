@@ -12,7 +12,7 @@ export interface Viewer {
 }
 
 /** The stored shape of a club as read with `.lean()`; the DTO mapper picks fields from it explicitly. */
-interface ClubRecord {
+export interface ClubRecord {
   _id: Types.ObjectId;
   name: string;
   description: string;
@@ -122,7 +122,7 @@ function mapClub(c: ClubRecord, myRole: MemberRole | undefined): ClubDto {
 }
 
 /** One query for the whole page: the viewer's active memberships, so `isJoined` and `myRole` are per requester. */
-async function toClubDtos(clubs: ClubRecord[], viewer: Viewer): Promise<ClubDto[]> {
+export async function toClubDtos(clubs: ClubRecord[], viewer: Viewer): Promise<ClubDto[]> {
   if (clubs.length === 0) return [];
   const roles = await getClubRoles(viewer.id);
   return clubs.map((c) => mapClub(c, roles[String(c._id)]));
