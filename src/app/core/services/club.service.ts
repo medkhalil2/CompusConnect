@@ -1,241 +1,185 @@
-import { Injectable, signal, computed } from '@angular/core';
+import { Injectable, computed, inject } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
 import { Club, ClubMembership, ClubFilters, PaginatedResponse } from '../models';
-import { MOCK_CLUBS, MOCK_MEMBERSHIPS, MOCK_CURRENT_USER, simulateApiCall, paginate } from './mock-data';
+import { ApiClient } from '../api/api-client.service';
+import { toClub, toMembership, toPaginated } from '../api/mappers';
+import type { ClubDto, MembershipDto, PaginatedDto } from '../api/dto';
+import { AuthService } from './auth.service';
+import { UserScoped, isNotFound, seg, upsertById } from './service-support';
 
 @Injectable({ providedIn: 'root' })
 export class ClubService {
-  private _clubs = signal<Club[]>(MOCK_CLUBS);
-  private _memberships = signal<ClubMembership[]>(MOCK_MEMBERSHIPS);
+  private readonly api = inject(ApiClient);
+  private readonly auth = inject(AuthService);
 
-  readonly clubs = computed(() => this._clubs());
-  
-  readonly publicClubs = computed(() => 
-    this._clubs().filter(c => c.isPublic)
+  /** Clubs seen so far. `isJoined` and `myRole` are per viewer, so this cache is per user. */
+  private readonly cache = new UserScoped<Club[]>(this.auth, []);
+  /** Clubs the signed-in user is an active member of, from `GET /me/clubs`. */
+  private readonly mine = new UserScoped<Club[]>(this.auth, []);
+  /** Memberships the signed-in user created this session. The server has no "my pending requests" endpoint. */
+  private readonly joins = new UserScoped<ClubMembership[]>(this.auth, []);
+
+  readonly clubs = this.cache.value;
+
+  readonly publicClubs = computed(() =>
+    this.clubs().filter(c => c.isPublic)
   );
-  
-  readonly myMemberships = computed(() => 
-    this._memberships()
-      .filter(m => m.userId === MOCK_CURRENT_USER.id && m.status === 'active')
-      .map(m => this._clubs().find(c => c.id === m.clubId))
-      .filter((c): c is Club => !!c)
-  );
-  
-  readonly myPendingMemberships = computed(() => 
-    this._memberships()
-      .filter(m => m.userId === MOCK_CURRENT_USER.id && m.status === 'pending')
-      .map(m => this._clubs().find(c => c.id === m.clubId))
-      .filter((c): c is Club => !!c)
-  );
+
+  readonly myMemberships = this.mine.value;
+
+  /** Clubs with a join request awaiting approval, as far as this session knows. */
+  readonly myPendingMemberships = computed(() => {
+    const clubs = this.clubs();
+    return this.joins.value()
+      .filter(m => m.status === 'pending')
+      .map(m => clubs.find(c => c.id === m.clubId))
+      .filter((c): c is Club => !!c);
+  });
+
+  private uid(): string | null {
+    return this.auth.currentUser()?.id ?? null;
+  }
+
+  private remember(clubs: Club[], uid: string | null): void {
+    this.cache.update(current => upsertById(current, clubs), uid);
+  }
 
   async getClubs(filters: ClubFilters = {}): Promise<PaginatedResponse<Club>> {
-    await simulateApiCall(void 0);
-    
-    let filtered = this._clubs();
-    
-    if (filters.search) {
-      const s = filters.search.toLowerCase();
-      filtered = filtered.filter(c => 
-        c.name.toLowerCase().includes(s) || 
-        c.description.toLowerCase().includes(s) ||
-        c.tags.some(t => t.toLowerCase().includes(s))
-      );
-    }
-    if (filters.category) filtered = filtered.filter(c => c.category === filters.category);
-    if (filters.isPublic !== undefined) filtered = filtered.filter(c => c.isPublic === filters.isPublic);
+    const uid = this.uid();
+    // The server filters by search and category and pages; it has no sort or visibility parameter.
+    const { search, category, page, limit } = filters;
+    const res = toPaginated(await firstValueFrom(this.api.get<PaginatedDto<ClubDto>>('/clubs', { search, category, page, limit })), toClub);
+    this.remember(res.data, uid);
 
-    if (filters.sortBy) {
-      const dir = filters.sortOrder === 'desc' ? -1 : 1;
-      // Copy before sorting: `filtered` may still be the signal's own array.
-      filtered = [...filtered].sort((a, b) => {
-        switch (filters.sortBy) {
-          case 'members':
-            return (a.memberCount - b.memberCount) * dir;
-          case 'name':
-            return a.name.localeCompare(b.name) * dir;
-          case 'createdAt':
-            return (new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()) * dir;
-          default:
-            return 0;
-        }
-      });
-    }
-
-    return paginate(filtered, filters.page || 1, filters.limit || 12);
+    const sortBy = filters.sortBy;
+    if (!sortBy) return res;
+    const dir = filters.sortOrder === 'desc' ? -1 : 1;
+    const data = [...res.data].sort((a, b) => {
+      switch (sortBy) {
+        case 'members':
+          return (a.memberCount - b.memberCount) * dir;
+        case 'name':
+          return a.name.localeCompare(b.name) * dir;
+        case 'createdAt':
+          return (a.createdAt.getTime() - b.createdAt.getTime()) * dir;
+      }
+    });
+    return { ...res, data };
   }
 
+  /** `null` means the server has no such club; every other failure rejects. */
   async getClub(id: string): Promise<Club | null> {
-    await simulateApiCall(void 0);
-    return this._clubs().find(c => c.id === id || c.code === id) ?? this._clubs()[0] ?? null;
+    const uid = this.uid();
+    try {
+      const club = toClub(await firstValueFrom(this.api.get<ClubDto>(`/clubs/${seg(id)}`)));
+      this.remember([club], uid);
+      return club;
+    } catch (err) {
+      if (isNotFound(err)) return null;
+      throw err;
+    }
   }
 
-  async getMyClubs(userId: string): Promise<Club[]> {
-    await simulateApiCall(void 0);
-    const memberships = this._memberships()
-      .filter(m => m.userId === userId && m.status === 'active');
-    return memberships.map(m => this._clubs().find(c => c.id === m.clubId)).filter((c): c is Club => !!c);
+  /** Clubs the signed-in user is an active member of. */
+  async getMyClubs(): Promise<Club[]> {
+    const uid = this.uid();
+    const clubs = (await firstValueFrom(this.api.get<ClubDto[]>('/me/clubs'))).map(toClub);
+    this.mine.set(clubs, uid);
+    this.remember(clubs, uid);
+    return clubs;
   }
 
   async getClubMembers(clubId: string): Promise<ClubMembership[]> {
-    await simulateApiCall(void 0);
-    return this._memberships().filter(m => m.clubId === clubId && m.status === 'active');
+    const rows = await firstValueFrom(this.api.get<MembershipDto[]>(`/clubs/${seg(clubId)}/members`));
+    return rows.map(toMembership);
   }
 
   async getPendingMembers(clubId: string): Promise<ClubMembership[]> {
-    await simulateApiCall(void 0);
-    return this._memberships().filter(m => m.clubId === clubId && m.status === 'pending');
+    const rows = await firstValueFrom(this.api.get<MembershipDto[]>(`/clubs/${seg(clubId)}/members/pending`));
+    return rows.map(toMembership);
   }
 
-  async joinClub(clubId: string, userId: string): Promise<ClubMembership> {
-    await simulateApiCall(void 0);
-    
-    const club = this._clubs().find(c => c.id === clubId);
-    if (!club) throw new Error('Club not found');
-    
-    const existing = this._memberships().find(m => m.clubId === clubId && m.userId === userId);
-    if (existing) throw new Error('Already a member or request pending');
-    
-    const status = club.requiresApproval ? 'pending' : 'active';
-    const membership: ClubMembership = {
-      id: 'mem-' + Date.now(),
-      clubId,
-      userId,
-      role: 'member',
-      status,
-      joinedAt: new Date(),
-    };
-    
-    this._memberships.update(m => [...m, membership]);
-    
-    if (status === 'active') {
-      this._clubs.update(clubs => clubs.map(c => 
-        c.id === clubId ? { ...c, memberCount: c.memberCount + 1 } : c
-      ));
-    }
-    
+  /**
+   * Join as the signed-in user. A club that requires approval answers with a `pending` membership that does
+   * not count toward `memberCount`; the caller must read `status` rather than assume success means joined.
+   */
+  async joinClub(clubId: string): Promise<ClubMembership> {
+    const uid = this.uid();
+    const membership = toMembership(await firstValueFrom(this.api.post<MembershipDto>(`/clubs/${seg(clubId)}/join`)));
+    this.joins.update(current => [...current.filter(m => m.clubId !== clubId), membership], uid);
+    await this.refreshClub(clubId);
+    if (membership.status === 'active') await this.refreshMine();
     return membership;
   }
 
-  async leaveClub(clubId: string, userId: string): Promise<void> {
-    await simulateApiCall(void 0);
-    
-    const membership = this._memberships().find(m => m.clubId === clubId && m.userId === userId);
-    if (!membership) throw new Error('Not a member of this club');
-    
-    this._memberships.update(m => m.filter(mem => mem.id !== membership.id));
-    
-    if (membership.status === 'active') {
-      this._clubs.update(clubs => clubs.map(c => 
-        c.id === clubId ? { ...c, memberCount: Math.max(0, c.memberCount - 1) } : c
-      ));
-    }
+  /** Leave, or withdraw a pending request, as the signed-in user. */
+  async leaveClub(clubId: string): Promise<void> {
+    const uid = this.uid();
+    await firstValueFrom(this.api.del<void>(`/clubs/${seg(clubId)}/join`));
+    this.joins.update(current => current.filter(m => m.clubId !== clubId), uid);
+    this.mine.update(current => current.filter(c => c.id !== clubId), uid);
+    await this.refreshClub(clubId);
   }
 
   async approveMember(clubId: string, membershipId: string): Promise<void> {
-    await simulateApiCall(void 0);
-
-    const membership = this._memberships().find(m => m.id === membershipId);
-    if (!membership) throw new Error('Membership request not found');
-    // Approving twice must not inflate the member count.
-    if (membership.status === 'active') return;
-
-    this._memberships.update(m => m.map(mem =>
-      mem.id === membershipId ? { ...mem, status: 'active' } : mem
-    ));
-
-    this._clubs.update(clubs => clubs.map(c =>
-      c.id === clubId ? { ...c, memberCount: c.memberCount + 1 } : c
-    ));
+    await this.decide(clubId, membershipId, 'active');
   }
 
   async rejectMember(clubId: string, membershipId: string): Promise<void> {
-    await simulateApiCall(void 0);
+    await this.decide(clubId, membershipId, 'rejected');
+  }
 
-    const membership = this._memberships().find(m => m.id === membershipId);
-    if (!membership) throw new Error('Membership request not found');
+  private async decide(clubId: string, membershipId: string, status: 'active' | 'rejected'): Promise<void> {
+    await firstValueFrom(this.api.patch<MembershipDto>(`/clubs/${seg(clubId)}/members/${seg(membershipId)}`, { status }));
+    await this.refreshClub(clubId);
+  }
 
-    this._memberships.update(m => m.filter(mem => mem.id !== membershipId));
+  /** The member count and `isJoined` are the server's; the action already succeeded, so a failed re-read is not an error. */
+  private async refreshClub(clubId: string): Promise<void> {
+    try {
+      await this.getClub(clubId);
+    } catch {
+      // The cached copy stays until the next read.
+    }
+  }
+
+  private async refreshMine(): Promise<void> {
+    try {
+      await this.getMyClubs();
+    } catch {
+      // The list refreshes on the next load.
+    }
   }
 
   async createClub(clubData: Omit<Club, 'id' | 'memberCount' | 'createdAt' | 'updatedAt'>): Promise<Club> {
-    await simulateApiCall(void 0);
-    
-    const newClub: Club = {
-      ...clubData,
-      id: 'club-' + Date.now(),
-      memberCount: 1,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    };
-    
-    this._clubs.update(clubs => [...clubs, newClub]);
-    
-    // Auto-add creator as president
-    const membership: ClubMembership = {
-      id: 'mem-' + Date.now(),
-      clubId: newClub.id,
-      userId: clubData.presidentId,
-      role: 'president',
-      status: 'active',
-      joinedAt: new Date(),
-    };
-    this._memberships.update(m => [...m, membership]);
-    
-    return newClub;
+    const uid = this.uid();
+    const club = toClub(await firstValueFrom(this.api.post<ClubDto>('/clubs', clubData)));
+    this.remember([club], uid);
+    return club;
   }
 
   async updateClub(id: string, updates: Partial<Club>): Promise<Club> {
-    await simulateApiCall(void 0);
-    
-    let updatedClub: Club | null = null;
-    this._clubs.update(clubs => clubs.map(c => {
-      if (c.id === id) {
-        updatedClub = { ...c, ...updates, updatedAt: new Date() };
-        return updatedClub;
-      }
-      return c;
-    }));
-    
-    if (!updatedClub) throw new Error('Club not found');
-    return updatedClub;
+    const uid = this.uid();
+    const club = toClub(await firstValueFrom(this.api.patch<ClubDto>(`/clubs/${seg(id)}`, updates)));
+    this.remember([club], uid);
+    return club;
   }
 
   async deleteClub(id: string): Promise<void> {
-    await simulateApiCall(void 0);
-    this._clubs.update(clubs => clubs.filter(c => c.id !== id));
-    this._memberships.update(m => m.filter(mem => mem.clubId !== id));
+    const uid = this.uid();
+    await firstValueFrom(this.api.del<void>(`/clubs/${seg(id)}`));
+    this.cache.update(current => current.filter(c => c.id !== id), uid);
+    this.mine.update(current => current.filter(c => c.id !== id), uid);
+    this.joins.update(current => current.filter(m => m.clubId !== id), uid);
   }
 
-  getUserMembership(clubId: string, userId: string): ClubMembership | null {
-    return this._memberships().find(m => m.clubId === clubId && m.userId === userId) ?? null;
+  /** Whether the signed-in user is an active member, from what has been loaded. */
+  isMember(clubId: string): boolean {
+    return this.mine.value().some(c => c.id === clubId);
   }
 
-  isMember(clubId: string, userId: string): boolean {
-    return this._memberships().some(m => m.clubId === clubId && m.userId === userId && m.status === 'active');
-  }
-
-  isPending(clubId: string, userId: string): boolean {
-    return this._memberships().some(m => m.clubId === clubId && m.userId === userId && m.status === 'pending');
-  }
-
-  getMemberRole(clubId: string, userId: string): ClubMembership['role'] | null {
-    const mem = this.getUserMembership(clubId, userId);
-    return mem?.role ?? null;
-  }
-
-  canManageClub(clubId: string, userId: string): boolean {
-    // The club's president always manages it, even without a membership row.
-    const club = this._clubs().find(c => c.id === clubId);
-    if (club?.presidentId === userId) return true;
-
-    const role = this.getMemberRole(clubId, userId);
-    return role === 'president' || role === 'officer';
-  }
-
-  getClubMembersSync(clubId: string): ClubMembership[] {
-    return this._memberships().filter(m => m.clubId === clubId && m.status === 'active');
-  }
-
-  getPendingMembersSync(clubId: string): ClubMembership[] {
-    return this._memberships().filter(m => m.clubId === clubId && m.status === 'pending');
+  /** Whether the signed-in user has a join request awaiting approval, as far as this session knows. */
+  isPending(clubId: string): boolean {
+    return this.joins.value().some(m => m.clubId === clubId && m.status === 'pending');
   }
 }

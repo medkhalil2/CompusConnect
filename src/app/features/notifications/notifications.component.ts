@@ -48,7 +48,7 @@ import { Notification, NotificationType } from '../../core/models';
     </header>
 
     <mat-tab-group class="notifications-tabs" animationDuration="200ms">
-      <mat-tab label="All ({{ notificationService.notifications().length }})">
+      <mat-tab label="All ({{ totalCount() }})">
         <div class="tab-content">
           @if (isLoading()) {
             <div class="loading-state">
@@ -411,7 +411,7 @@ export class NotificationsComponent implements OnInit {
     this.isLoading.set(true);
     try {
       const response = await this.notificationService.getNotifications(this.currentPage(), this.pageSize());
-      // The service returns all notifications, we paginate client-side for demo
+      // The service holds exactly the server's page; nothing is sliced client-side.
       this.totalCount.set(response.total);
       this.totalPages.set(response.totalPages);
     } finally {
@@ -425,11 +425,7 @@ export class NotificationsComponent implements OnInit {
     this.loadNotifications();
   }
 
-  paginatedNotifications = computed(() => {
-    const all = this.notificationService.recentNotifications();
-    const start = (this.currentPage() - 1) * this.pageSize();
-    return all.slice(start, start + this.pageSize());
-  });
+  paginatedNotifications = computed(() => this.notificationService.notifications());
 
   unreadNotifications = computed(() => this.notificationService.unreadNotifications());
 

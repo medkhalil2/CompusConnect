@@ -1,236 +1,247 @@
 import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Router } from '@angular/router';
 import { ClubService } from './club.service';
-import { Club, ClubMembership, ClubRole } from '../models';
-import { MOCK_CLUBS, MOCK_MEMBERSHIPS, MOCK_CURRENT_USER, simulateApiCall, paginate } from './mock-data';
+import { AuthService } from './auth.service';
+import { toUser } from '../api/mappers';
+import type { ClubDto, MembershipDto, PaginatedDto, UserDto } from '../api/dto';
+
+const tick = () => new Promise<void>(resolve => setTimeout(resolve, 0));
+
+const userDto = (id: string): UserDto => ({
+  id,
+  email: `${id}@episup.edu`,
+  firstName: 'Test',
+  lastName: id,
+  role: 'student',
+  createdAt: '2026-01-01T00:00:00.000Z',
+  updatedAt: '2026-01-01T00:00:00.000Z',
+});
+
+const clubDto = (over: Partial<ClubDto> = {}): ClubDto => ({
+  id: 'c1',
+  name: 'Robotics',
+  description: 'Robots',
+  category: 'tech',
+  tags: [],
+  presidentId: 'u9',
+  presidentName: 'Pres',
+  memberCount: 10,
+  isPublic: true,
+  requiresApproval: false,
+  approvalStatus: 'approved',
+  createdAt: '2026-01-01T00:00:00.000Z',
+  updatedAt: '2026-01-01T00:00:00.000Z',
+  ...over,
+});
+
+const memDto = (over: Partial<MembershipDto> = {}): MembershipDto => ({
+  id: 'm1',
+  clubId: 'c1',
+  userId: 'u1',
+  role: 'member',
+  status: 'active',
+  joinedAt: '2026-02-01T00:00:00.000Z',
+  ...over,
+});
+
+const page = <T>(data: T[]): PaginatedDto<T> => ({ data, total: data.length, page: 1, limit: 12, totalPages: 1 });
 
 describe('ClubService', () => {
   let service: ClubService;
+  let auth: AuthService;
+  let http: HttpTestingController;
+
+  const signIn = (id: string) => auth.currentUser.set(toUser(userDto(id)));
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [ClubService],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: Router, useValue: { navigate: jest.fn() } },
+      ],
     });
     service = TestBed.inject(ClubService);
+    auth = TestBed.inject(AuthService);
+    http = TestBed.inject(HttpTestingController);
+    signIn('u1');
   });
 
+  afterEach(() => http.verify());
+
   describe('getClubs', () => {
-    it('should return paginated clubs', async () => {
-      const result = await service.getClubs({ page: 1, limit: 10 });
-      
-      expect(result).toBeTruthy();
-      expect(result.data).toBeInstanceOf(Array);
-      expect(result.total).toBe(MOCK_CLUBS.length);
-      expect(result.page).toBe(1);
-      expect(result.limit).toBe(10);
+    it('sends the filters the server supports and maps the page', async () => {
+      const result = service.getClubs({ search: 'rob', category: 'tech', page: 2, limit: 6 });
+      const req = http.expectOne(r => r.url === '/api/clubs');
+      expect(req.request.params.get('search')).toBe('rob');
+      expect(req.request.params.get('category')).toBe('tech');
+      expect(req.request.params.get('page')).toBe('2');
+      expect(req.request.params.get('limit')).toBe('6');
+      req.flush(page([clubDto()]));
+      const res = await result;
+      expect(res.data[0].createdAt).toBeInstanceOf(Date);
+      expect(service.clubs().map(c => c.id)).toEqual(['c1']);
     });
 
-    it('should filter clubs by category', async () => {
-      const result = await service.getClubs({ category: 'technology' });
-      
-      expect(result.data.every(c => c.category === 'technology')).toBe(true);
-    });
-
-    it('should filter clubs by type', async () => {
-      const result = await service.getClubs({ isPublic: true });
-      
-      expect(result.data.every(c => c.isPublic === true)).toBe(true);
-    });
-
-    it('should search clubs by query', async () => {
-      const result = await service.getClubs({ search: 'ai' });
-      
-      expect(result.data.length).toBeGreaterThan(0);
-      expect(result.data.some(c => 
-        c.name.toLowerCase().includes('ai') ||
-        c.description.toLowerCase().includes('ai')
-      )).toBe(true);
-    });
-
-    it('should sort clubs by member count', async () => {
-      const result = await service.getClubs({ sortBy: 'members', sortOrder: 'desc' });
-      
-      for (let i = 1; i < result.data.length; i++) {
-        expect(result.data[i - 1].memberCount).toBeGreaterThanOrEqual(result.data[i].memberCount);
-      }
+    it('orders the returned page by member count when asked', async () => {
+      const result = service.getClubs({ sortBy: 'members', sortOrder: 'desc' });
+      http.expectOne(r => r.url === '/api/clubs').flush(
+        page([clubDto({ id: 'a', memberCount: 1 }), clubDto({ id: 'b', memberCount: 9 })]),
+      );
+      expect((await result).data.map(c => c.id)).toEqual(['b', 'a']);
     });
   });
 
   describe('getClub', () => {
-    it('should return club by id', async () => {
-      const clubId = MOCK_CLUBS[0].id;
-      const club = await service.getClub(clubId);
-      
-      expect(club).toBeTruthy();
-      expect(club?.id).toBe(clubId);
-    });
+    it('returns null for a 404 instead of a different club', async () => {
+      const first = service.getClub('c1');
+      http.expectOne('/api/clubs/c1').flush(clubDto());
+      expect((await first)?.id).toBe('c1');
 
-    it('should return club by code', async () => {
-      const clubCode = MOCK_CLUBS[0].code;
-      const club = await service.getClub(clubCode!);
-      
-      expect(club).toBeTruthy();
-      expect(club?.code).toBe(clubCode);
-    });
-
-    it('should return first club for non-existent id (fallback behavior)', async () => {
-      const club = await service.getClub('non-existent-id');
-      expect(club).toBeTruthy();
-      expect(club?.id).toBe(MOCK_CLUBS[0].id);
-    });
-  });
-
-  describe('createClub', () => {
-    it('should create new club', async () => {
-      const newClub: Omit<Club, 'id' | 'memberCount' | 'createdAt' | 'updatedAt'> = {
-        name: 'New Club',
-        description: 'Description',
-        category: 'academic',
-        isPublic: true,
-        tags: ['tag1'],
-        socialLinks: {},
-        presidentId: 'user-1',
-        requiresApproval: false,
-      };
-
-      const created = await service.createClub(newClub);
-      
-      expect(created).toBeTruthy();
-      expect(created.id).toBeTruthy();
-      expect(created.name).toBe(newClub.name);
-      expect(created.memberCount).toBe(1);
-    });
-  });
-
-  describe('updateClub', () => {
-    it('should update existing club', async () => {
-      const clubId = MOCK_CLUBS[0].id;
-      const updates = { name: 'Updated Name', description: 'Updated description' };
-      
-      const updated = await service.updateClub(clubId, updates);
-      
-      expect(updated).toBeTruthy();
-      expect(updated?.name).toBe('Updated Name');
-      expect(updated?.description).toBe('Updated description');
-    });
-
-    it('should throw for non-existent id', async () => {
-      await expect(service.updateClub('non-existent', { name: 'Test' })).rejects.toThrow('Club not found');
-    });
-  });
-
-  describe('deleteClub', () => {
-    it('should delete club', async () => {
-      const clubId = MOCK_CLUBS[0].id;
-      await expect(service.deleteClub(clubId)).resolves.toBeUndefined();
+      const missing = service.getClub('nope');
+      http.expectOne('/api/clubs/nope').flush({ code: 'NOT_FOUND', message: 'x' }, { status: 404, statusText: 'Not Found' });
+      expect(await missing).toBeNull();
     });
   });
 
   describe('joinClub', () => {
-    it('should join public club directly', async () => {
-      const publicClub = MOCK_CLUBS.find(c => c.isPublic === true && !c.requiresApproval);
-      expect(publicClub).toBeTruthy();
-      
-      const membership = await service.joinClub(publicClub!.id, 'new-user-id');
-      
-      expect(membership).toBeTruthy();
-      expect(membership.clubId).toBe(publicClub!.id);
-      expect(membership.userId).toBe('new-user-id');
-      expect(membership.role).toBe('member');
-      expect(membership.status).toBe('active');
+    it('posts to /api/clubs/:id/join and reflects the returned membership status', async () => {
+      const result = service.joinClub('c1');
+      const req = http.expectOne('/api/clubs/c1/join');
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body).toEqual({});
+      req.flush(memDto({ status: 'pending' }));
+      await tick();
+      http.expectOne('/api/clubs/c1').flush(clubDto({ memberCount: 10 }));
+
+      expect((await result).status).toBe('pending');
+      expect(service.isPending('c1')).toBe(true);
+      expect(service.isMember('c1')).toBe(false);
+      expect(service.myPendingMemberships().map(c => c.id)).toEqual(['c1']);
+      expect(service.myMemberships()).toEqual([]);
     });
 
-    it('should request membership for private club', async () => {
-      const privateClub = MOCK_CLUBS.find(c => c.requiresApproval === true);
-      expect(privateClub).toBeTruthy();
-      
-      const membership = await service.joinClub(privateClub!.id, 'new-user-id-2');
-      
-      expect(membership).toBeTruthy();
-      expect(membership.status).toBe('pending');
+    it('treats an active membership as joined and refreshes the member count', async () => {
+      const result = service.joinClub('c1');
+      http.expectOne('/api/clubs/c1/join').flush(memDto({ status: 'active' }));
+      await tick();
+      http.expectOne('/api/clubs/c1').flush(clubDto({ memberCount: 11, isJoined: true, myRole: 'member' }));
+      await tick();
+      http.expectOne('/api/me/clubs').flush([clubDto({ memberCount: 11, isJoined: true })]);
+
+      expect((await result).status).toBe('active');
+      expect(service.isMember('c1')).toBe(true);
+      expect(service.clubs().find(c => c.id === 'c1')?.memberCount).toBe(11);
+    });
+
+    it('does not report a join when the server refuses', async () => {
+      const result = service.joinClub('c1');
+      http.expectOne('/api/clubs/c1/join').flush({ code: 'ALREADY_MEMBER', message: 'x' }, { status: 409, statusText: 'Conflict' });
+      await expect(result).rejects.toBeDefined();
+      expect(service.isMember('c1')).toBe(false);
+      expect(service.isPending('c1')).toBe(false);
     });
   });
 
   describe('leaveClub', () => {
-    it('should leave club', async () => {
-      // First join a club
-      const publicClub = MOCK_CLUBS.find(c => c.isPublic === true && !c.requiresApproval);
-      await service.joinClub(publicClub!.id, 'new-user-id-3');
-      
-      // Then leave
-      await expect(service.leaveClub(publicClub!.id, 'new-user-id-3')).resolves.toBeUndefined();
-    });
+    it('deletes /api/clubs/:id/join and drops the club from my clubs', async () => {
+      const load = service.getMyClubs();
+      http.expectOne('/api/me/clubs').flush([clubDto()]);
+      await load;
+      expect(service.myMemberships()).toHaveLength(1);
 
-    it('should throw for non-member', async () => {
-      await expect(service.leaveClub('club-1', 'non-member-user')).rejects.toThrow('Not a member of this club');
-    });
-  });
+      const result = service.leaveClub('c1');
+      const req = http.expectOne('/api/clubs/c1/join');
+      expect(req.request.method).toBe('DELETE');
+      req.flush(null, { status: 204, statusText: 'No Content' });
+      await tick();
+      http.expectOne('/api/clubs/c1').flush(clubDto({ memberCount: 9 }));
+      await result;
 
-  describe('approveMember', () => {
-    it('should approve pending membership', async () => {
-      const pendingMembership = MOCK_MEMBERSHIPS.find(m => m.status === 'pending');
-      expect(pendingMembership).toBeTruthy();
-      
-      await expect(service.approveMember(pendingMembership!.clubId, pendingMembership!.id)).resolves.toBeUndefined();
+      expect(service.myMemberships()).toEqual([]);
+      expect(service.isMember('c1')).toBe(false);
     });
   });
 
-  describe('rejectMember', () => {
-    it('should reject pending membership', async () => {
-      const pendingMembership = MOCK_MEMBERSHIPS.find(m => m.status === 'pending');
-      expect(pendingMembership).toBeTruthy();
-      
-      await expect(service.rejectMember(pendingMembership!.clubId, pendingMembership!.id)).resolves.toBeUndefined();
+  describe('my clubs follow the signed-in user', () => {
+    it('getMyClubs takes no user id, and another user never sees the previous list', async () => {
+      const load = service.getMyClubs();
+      http.expectOne('/api/me/clubs').flush([clubDto()]);
+      expect((await load).map(c => c.id)).toEqual(['c1']);
+      expect(service.myMemberships()).toHaveLength(1);
+
+      auth.currentUser.set(null);
+      expect(service.myMemberships()).toEqual([]);
+      expect(service.clubs()).toEqual([]);
+
+      signIn('u2');
+      expect(service.myMemberships()).toEqual([]);
     });
   });
 
-  describe('getUserMembership', () => {
-    it('should return user membership', () => {
-      const membership = service.getUserMembership(MOCK_CLUBS[0].id, MOCK_CURRENT_USER.id);
-      expect(membership).toBeTruthy();
+  describe('members', () => {
+    it('getClubMembers and getPendingMembers read the plain-array endpoints', async () => {
+      const members = service.getClubMembers('c1');
+      http.expectOne('/api/clubs/c1/members').flush([memDto()]);
+      expect((await members)[0].joinedAt).toBeInstanceOf(Date);
+
+      const pending = service.getPendingMembers('c1');
+      http.expectOne('/api/clubs/c1/members/pending').flush([memDto({ status: 'pending' })]);
+      expect((await pending)[0].status).toBe('pending');
     });
 
-    it('should return null for non-member', () => {
-      const membership = service.getUserMembership('non-existent', 'non-existent');
-      expect(membership).toBeNull();
-    });
-  });
+    it('approveMember and rejectMember patch the membership status, then refresh the club', async () => {
+      const approve = service.approveMember('c1', 'm5');
+      const a = http.expectOne('/api/clubs/c1/members/m5');
+      expect(a.request.method).toBe('PATCH');
+      expect(a.request.body).toEqual({ status: 'active' });
+      a.flush(memDto({ id: 'm5', status: 'active' }));
+      await tick();
+      http.expectOne('/api/clubs/c1').flush(clubDto({ memberCount: 11 }));
+      await approve;
 
-  describe('isMember', () => {
-    it('should return true for active member', () => {
-      const clubId = MOCK_CLUBS[0].id;
-      expect(service.isMember(clubId, MOCK_CURRENT_USER.id)).toBe(true);
-    });
-
-    it('should return false for non-member', () => {
-      expect(service.isMember('non-existent', 'non-existent')).toBe(false);
-    });
-  });
-
-  describe('getClubMembersSync', () => {
-    it('should return club members', () => {
-      const clubId = MOCK_CLUBS[0].id;
-      const members = service.getClubMembersSync(clubId);
-      
-      expect(members).toBeInstanceOf(Array);
-      expect(members.every(m => m.clubId === clubId && m.status === 'active')).toBe(true);
+      const reject = service.rejectMember('c1', 'm6');
+      const r = http.expectOne('/api/clubs/c1/members/m6');
+      expect(r.request.body).toEqual({ status: 'rejected' });
+      r.flush(memDto({ id: 'm6', status: 'rejected' }));
+      await tick();
+      http.expectOne('/api/clubs/c1').flush(clubDto({ memberCount: 11 }));
+      await reject;
     });
   });
 
-  describe('getPendingMembersSync', () => {
-    it('should return pending members', () => {
-      const clubId = MOCK_CLUBS[0].id;
-      const members = service.getPendingMembersSync(clubId);
-      
-      expect(members).toBeInstanceOf(Array);
-      expect(members.every(m => m.clubId === clubId && m.status === 'pending')).toBe(true);
-    });
-  });
+  describe('writes', () => {
+    it('createClub posts and caches; updateClub patches; deleteClub removes', async () => {
+      const created = service.createClub({
+        name: 'New',
+        description: 'd',
+        category: 'tech',
+        tags: [],
+        presidentId: 'ignored',
+        presidentName: 'ignored',
+        isPublic: true,
+        requiresApproval: false,
+        approvalStatus: 'pending',
+      });
+      const req = http.expectOne('/api/clubs');
+      expect(req.request.method).toBe('POST');
+      req.flush(clubDto({ id: 'new', name: 'New' }));
+      expect((await created).id).toBe('new');
 
-  describe('canManageClub', () => {
-    it('should return true for president', () => {
-      const clubId = MOCK_CLUBS[0].id;
-      const presidentId = MOCK_CLUBS[0].presidentId;
-      expect(service.canManageClub(clubId, presidentId)).toBe(true);
+      const updated = service.updateClub('new', { name: 'Newer' });
+      const patch = http.expectOne('/api/clubs/new');
+      expect(patch.request.method).toBe('PATCH');
+      expect(patch.request.body).toEqual({ name: 'Newer' });
+      patch.flush(clubDto({ id: 'new', name: 'Newer' }));
+      expect((await updated).name).toBe('Newer');
+      expect(service.clubs().find(c => c.id === 'new')?.name).toBe('Newer');
+
+      const removed = service.deleteClub('new');
+      http.expectOne('/api/clubs/new').flush(null, { status: 204, statusText: 'No Content' });
+      await removed;
+      expect(service.clubs()).toEqual([]);
     });
   });
 });

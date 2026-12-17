@@ -671,6 +671,9 @@ export class ProfileComponent {
   myEvents = computed(() => this.eventService.myRegistrations());
   myClubs = computed(() => this.clubService.myMemberships());
   constructor() {
+    // Registrations and memberships are server data; nothing is cached until they are asked for.
+    this.eventService.loadMyRegistrations().catch(() => this.snackBar.open('Could not load your events', 'OK', { duration: 3000 }));
+    this.clubService.getMyClubs().catch(() => this.snackBar.open('Could not load your clubs', 'OK', { duration: 3000 }));
     const user = this.auth.currentUser();
     let emailNotifications = 'all';
     try {
@@ -708,7 +711,7 @@ export class ProfileComponent {
   }
 
   getRole(clubId: string): string {
-    return this.clubService.getMemberRole(clubId, this.auth.currentUser()?.id || '') || 'Member';
+    return this.auth.clubRoles()[clubId] || 'Member';
   }
 
   formatDate(date?: Date): string {
@@ -786,9 +789,11 @@ export class ProfileComponent {
   }
 
   async cancelRegistration(event: EventModel): Promise<void> {
-    const userId = this.auth.currentUser()?.id;
-    if (!userId) return;
-    await this.eventService.cancelRegistration(event.id, userId);
+    try {
+      await this.eventService.cancelRegistration(event.id);
+    } catch {
+      this.snackBar.open('Could not cancel registration', 'OK', { duration: 3000 });
+    }
   }
   async deleteAccount(): Promise<void> {
     if (confirm('Are you sure you want to delete your account? This cannot be undone.')) {

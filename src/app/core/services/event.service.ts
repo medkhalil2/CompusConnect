@@ -1,223 +1,197 @@
-import { Injectable, signal, computed } from '@angular/core';
+import { Injectable, computed, inject } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
 import { Event, EventCategory, EventStatus, EventFilters, EventRegistration, PaginatedResponse } from '../models';
-import { MOCK_EVENTS, MOCK_CURRENT_USER, simulateApiCall, paginate } from './mock-data';
+import { ApiClient, type ApiParams } from '../api/api-client.service';
+import { toEvent, toPaginated, toRegistration } from '../api/mappers';
+import type { EventDto, PaginatedDto, RegistrationDto } from '../api/dto';
+import { AuthService } from './auth.service';
+import { UserScoped, isNotFound, iso, seg, upsertById } from './service-support';
+
+/** The largest page the server serves; "my events" and "club events" are not paged in the UI. */
+const ALL = 100;
+
+/** Dates become ISO strings; an unlimited capacity is `null` on the wire, never an absent key. */
+function toBody(data: Partial<Event>): Record<string, unknown> {
+  const { startDate, endDate, maxCapacity, ...rest } = data;
+  return {
+    ...rest,
+    ...(startDate && { startDate: iso(startDate) }),
+    ...(endDate && { endDate: iso(endDate) }),
+    ...('maxCapacity' in data && { maxCapacity: maxCapacity ?? null }),
+  };
+}
+
+function toQuery(filters: EventFilters): ApiParams {
+  const { dateFrom, dateTo, ...rest } = filters;
+  return { ...rest, dateFrom: dateFrom && iso(dateFrom), dateTo: dateTo && iso(dateTo) };
+}
 
 @Injectable({ providedIn: 'root' })
 export class EventService {
-  /** All events (cached) */
-  private _events = signal<Event[]>(MOCK_EVENTS);
-  
-  /** User's registrations */
-  private _registrations = signal<EventRegistration[]>([
-    { id: 'reg-1', eventId: 'evt-1', userId: 'user-1', status: 'confirmed', registeredAt: new Date('2025-01-22'), checkedInAt: undefined },
-    { id: 'reg-2', eventId: 'evt-4', userId: 'user-1', status: 'confirmed', registeredAt: new Date('2025-01-20'), checkedInAt: undefined },
-  ]);
+  private readonly api = inject(ApiClient);
+  private readonly auth = inject(AuthService);
 
-  /** Computed: events signal */
-  readonly events = computed(() => this._events());
-  
+  /** Events seen so far. Viewer-specific fields (ticket code, status label) make this per-user. */
+  private readonly cache = new UserScoped<Event[]>(this.auth, []);
+  /** The signed-in user's own registrations, from `GET /me/registrations`. */
+  private readonly registrations = new UserScoped<EventRegistration[]>(this.auth, []);
+
+  readonly events = this.cache.value;
+
   /** Computed: upcoming events */
-  readonly upcomingEvents = computed(() => 
-    this._events()
+  readonly upcomingEvents = computed(() =>
+    this.events()
       .filter(e => e.status === 'published' && new Date(e.startDate) > new Date())
       .sort((a, b) => new Date(a.startDate).getTime() - new Date(b.startDate).getTime())
   );
-  
-  /** Computed: user's registered events */
-  readonly myRegistrations = computed(() => 
-    this._registrations()
-      .filter(r => r.userId === MOCK_CURRENT_USER.id && r.status !== 'cancelled')
-      .map(r => this._events().find(e => e.id === r.eventId))
-      .filter((e): e is Event => !!e)
-  );
-  
+
+  /** Computed: the signed-in user's registered events. Empty while signed out or before `loadMyRegistrations`. */
+  readonly myRegistrations = computed(() => {
+    const events = this.events();
+    return this.registrations.value()
+      .filter(r => r.status !== 'cancelled')
+      .map(r => events.find(e => e.id === r.eventId))
+      .filter((e): e is Event => !!e);
+  });
+
   /** Computed: events by category */
   readonly eventsByCategory = computed(() => {
     const grouped: Record<EventCategory, Event[]> = {
       academic: [], social: [], sports: [], cultural: [], career: [], workshop: [], other: []
     };
-    this._events().forEach(e => {
+    this.events().forEach(e => {
       if (e.status === 'published') grouped[e.category].push(e);
     });
     return grouped;
   });
 
+  private uid(): string | null {
+    return this.auth.currentUser()?.id ?? null;
+  }
+
+  private remember(events: Event[], uid: string | null): void {
+    this.cache.update(current => upsertById(current, events), uid);
+  }
+
   /** Get paginated events with filters */
   async getEvents(filters: EventFilters = {}): Promise<PaginatedResponse<Event>> {
-    await simulateApiCall(void 0);
-    
-    let filtered = this._events().filter(e => e.status === 'published');
-    
-    if (filters.category) filtered = filtered.filter(e => e.category === filters.category);
-    if (filters.search) {
-      const s = filters.search.toLowerCase();
-      filtered = filtered.filter(e => 
-        e.title.toLowerCase().includes(s) || 
-        e.description.toLowerCase().includes(s) ||
-        e.tags.some(t => t.toLowerCase().includes(s))
-      );
-    }
-    if (filters.clubId) filtered = filtered.filter(e => e.clubId === filters.clubId);
-    if (filters.dateFrom) filtered = filtered.filter(e => new Date(e.startDate) >= new Date(filters.dateFrom!));
-    if (filters.dateTo) filtered = filtered.filter(e => new Date(e.startDate) <= new Date(filters.dateTo!));
-    
-    // Sort
-    const sortBy = filters.sortBy || 'startDate';
-    const sortOrder = filters.sortOrder || 'asc';
-    filtered.sort((a, b) => {
-      const aVal = a[sortBy];
-      const bVal = b[sortBy];
-      if (aVal < bVal) return sortOrder === 'asc' ? -1 : 1;
-      if (aVal > bVal) return sortOrder === 'asc' ? 1 : -1;
-      return 0;
-    });
-    
-    return paginate(filtered, filters.page || 1, filters.limit || 12);
+    const uid = this.uid();
+    const res = toPaginated(await firstValueFrom(this.api.get<PaginatedDto<EventDto>>('/events', toQuery(filters))), toEvent);
+    this.remember(res.data, uid);
+    return res;
   }
 
-  /** Get single event by ID */
+  /** Get single event by ID. `null` means the server has no such event; every other failure rejects. */
   async getEvent(id: string): Promise<Event | null> {
-    await simulateApiCall(void 0);
-    return this._events().find(e => e.id === id || e.ticketCode === id) ?? this._events()[0] ?? null;
+    const uid = this.uid();
+    try {
+      const event = toEvent(await firstValueFrom(this.api.get<EventDto>(`/events/${seg(id)}`)));
+      this.remember([event], uid);
+      return event;
+    } catch (err) {
+      if (isNotFound(err)) return null;
+      throw err;
+    }
   }
 
-  /** Get events organized by user */
-  async getMyOrganizedEvents(userId: string): Promise<Event[]> {
-    await simulateApiCall(void 0);
-    return this._events().filter(e => e.organizerId === userId);
+  /** Events the signed-in user organizes, in any status. */
+  async getMyOrganizedEvents(): Promise<Event[]> {
+    const uid = this.uid();
+    const res = await firstValueFrom(this.api.get<PaginatedDto<EventDto>>('/events/mine', { limit: ALL }));
+    const events = res.data.map(toEvent);
+    this.remember(events, uid);
+    return events;
   }
 
   /** Get events for a club */
   async getClubEvents(clubId: string): Promise<Event[]> {
-    await simulateApiCall(void 0);
-    return this._events().filter(e => e.clubId === clubId && e.status === 'published');
+    const uid = this.uid();
+    const res = await firstValueFrom(this.api.get<PaginatedDto<EventDto>>(`/clubs/${seg(clubId)}/events`, { limit: ALL }));
+    const events = res.data.map(toEvent);
+    this.remember(events, uid);
+    return events;
   }
 
-  /** Register for event */
-  async registerForEvent(eventId: string, userId: string): Promise<EventRegistration> {
-    await simulateApiCall(void 0);
-    
-    const event = this._events().find(e => e.id === eventId);
-    if (!event) throw new Error('Event not found');
-    if (event.status !== 'published') throw new Error('Event is not open for registration');
-    if (new Date(event.startDate) < new Date()) throw new Error('Event has already started');
-    
-    // Check existing registration
-    const existing = this._registrations().find(r => r.eventId === eventId && r.userId === userId);
-    if (existing) throw new Error('Already registered for this event');
-    
-    // Check capacity
-    if (event.maxCapacity && event.currentRegistrations >= event.maxCapacity) {
-      if (!event.waitlistEnabled) throw new Error('Event is full');
-      // Add to waitlist
-      const registration: EventRegistration = {
-        id: 'reg-' + Date.now(),
-        eventId,
-        userId,
-        status: 'waitlisted',
-        registeredAt: new Date(),
-      };
-      this._registrations.update(r => [...r, registration]);
-      return registration;
-    }
-    
-    // Confirm registration
-    const registration: EventRegistration = {
-      id: 'reg-' + Date.now(),
-      eventId,
-      userId,
-      status: 'confirmed',
-      registeredAt: new Date(),
-    };
-    
-    this._registrations.update(r => [...r, registration]);
-    this._events.update(events => 
-      events.map(e => e.id === eventId ? { ...e, currentRegistrations: e.currentRegistrations + 1 } : e)
-    );
-    
+  /** Load the signed-in user's registrations, and the events they point at, into the cache. */
+  async loadMyRegistrations(): Promise<EventRegistration[]> {
+    const uid = this.uid();
+    const regs = (await firstValueFrom(this.api.get<RegistrationDto[]>('/me/registrations'))).map(toRegistration);
+    this.registrations.set(regs, uid);
+    const known = new Set(this.events().map(e => e.id));
+    const missing = [...new Set(regs.map(r => r.eventId))].filter(id => !known.has(id));
+    await Promise.all(missing.map(id => this.getEvent(id)));
+    return regs;
+  }
+
+  /** Register the signed-in user. The server decides `confirmed` or `waitlisted`; the result carries which. */
+  async registerForEvent(eventId: string): Promise<EventRegistration> {
+    const uid = this.uid();
+    const registration = toRegistration(await firstValueFrom(this.api.post<RegistrationDto>(`/events/${seg(eventId)}/register`)));
+    this.registrations.update(current => [...current.filter(r => r.eventId !== eventId), registration], uid);
+    await this.refreshEvent(eventId);
     return registration;
   }
 
-  /** Cancel registration */
-  async cancelRegistration(eventId: string, userId: string): Promise<void> {
-    await simulateApiCall(void 0);
-    
-    const regIndex = this._registrations().findIndex(r => r.eventId === eventId && r.userId === userId);
-    if (regIndex === -1) throw new Error('Registration not found');
-    
-    const registration = this._registrations()[regIndex];
-    if (registration.status === 'confirmed') {
-      this._events.update(events => 
-        events.map(e => e.id === eventId ? { ...e, currentRegistrations: Math.max(0, e.currentRegistrations - 1) } : e)
-      );
-      
-      // Promote from waitlist if enabled
-      const event = this._events().find(e => e.id === eventId);
-      if (event?.waitlistEnabled && event.maxCapacity && event.currentRegistrations < event.maxCapacity) {
-        const waitlisted = this._registrations()
-          .find(r => r.eventId === eventId && r.status === 'waitlisted');
-        if (waitlisted) {
-          this._registrations.update(r => r.map(reg => 
-            reg.id === waitlisted.id ? { ...reg, status: 'confirmed' } : reg
-          ));
-          this._events.update(events => 
-            events.map(e => e.id === eventId ? { ...e, currentRegistrations: e.currentRegistrations + 1 } : e)
-          );
-        }
-      }
+  /** Cancel the signed-in user's registration. */
+  async cancelRegistration(eventId: string): Promise<void> {
+    const uid = this.uid();
+    await firstValueFrom(this.api.del<void>(`/events/${seg(eventId)}/register`));
+    this.registrations.update(current => current.filter(r => r.eventId !== eventId), uid);
+    await this.refreshEvent(eventId);
+  }
+
+  /** Counts, ticket code and status label are the server's; the action already succeeded, so a failed re-read is not an error. */
+  private async refreshEvent(eventId: string): Promise<void> {
+    try {
+      await this.getEvent(eventId);
+    } catch {
+      // The cached copy stays until the next read.
     }
-    
-    this._registrations.update(r => r.filter(reg => reg.id !== registration.id));
   }
 
-  /** Get user's registration for event */
-  getUserRegistration(eventId: string, userId: string): EventRegistration | null {
-    return this._registrations().find(r => r.eventId === eventId && r.userId === userId) ?? null;
+  /** The signed-in user's registration for an event, from what has been loaded. */
+  getUserRegistration(eventId: string): EventRegistration | null {
+    return this.registrations.value().find(r => r.eventId === eventId && r.status !== 'cancelled') ?? null;
   }
 
-  /** Check if user is registered */
-  isRegistered(eventId: string, userId: string): boolean {
-    return this._registrations().some(r => r.eventId === eventId && r.userId === userId && r.status !== 'cancelled');
+  /** Check if the signed-in user is registered (confirmed or waitlisted) */
+  isRegistered(eventId: string): boolean {
+    return this.getUserRegistration(eventId) !== null;
+  }
+
+  /** Registrations for an event the signed-in user manages. */
+  async getEventRegistrations(eventId: string): Promise<EventRegistration[]> {
+    const rows = await firstValueFrom(this.api.get<RegistrationDto[]>(`/events/${seg(eventId)}/registrations`));
+    return rows.map(toRegistration);
+  }
+
+  /** Check an attendee in. `attendeeId` names the attendee, never the caller; the server reads the caller from the token. */
+  async checkIn(eventId: string, attendeeId: string): Promise<EventRegistration> {
+    return toRegistration(await firstValueFrom(this.api.post<RegistrationDto>(`/events/${seg(eventId)}/check-in`, { userId: attendeeId })));
   }
 
   /** Create event (club admin/organizer) */
   async createEvent(eventData: Omit<Event, 'id' | 'currentRegistrations' | 'createdAt' | 'updatedAt'>): Promise<Event> {
-    await simulateApiCall(void 0);
-    
-    const newEvent: Event = {
-      ...eventData,
-      id: 'evt-' + Date.now(),
-      currentRegistrations: 0,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    };
-    
-    this._events.update(events => [...events, newEvent]);
-    return newEvent;
+    const uid = this.uid();
+    const event = toEvent(await firstValueFrom(this.api.post<EventDto>('/events', toBody(eventData))));
+    this.remember([event], uid);
+    return event;
   }
 
   /** Update event */
   async updateEvent(id: string, updates: Partial<Event>): Promise<Event> {
-    await simulateApiCall(void 0);
-    
-    let updatedEvent: Event | null = null;
-    this._events.update(events => events.map(e => {
-      if (e.id === id) {
-        updatedEvent = { ...e, ...updates, updatedAt: new Date() };
-        return updatedEvent;
-      }
-      return e;
-    }));
-    
-    if (!updatedEvent) throw new Error('Event not found');
-    return updatedEvent;
+    const uid = this.uid();
+    const event = toEvent(await firstValueFrom(this.api.patch<EventDto>(`/events/${seg(id)}`, toBody(updates))));
+    this.remember([event], uid);
+    return event;
   }
 
   /** Delete event */
   async deleteEvent(id: string): Promise<void> {
-    await simulateApiCall(void 0);
-    this._events.update(events => events.filter(e => e.id !== id));
-    this._registrations.update(regs => regs.filter(r => r.eventId !== id));
+    const uid = this.uid();
+    await firstValueFrom(this.api.del<void>(`/events/${seg(id)}`));
+    this.cache.update(current => current.filter(e => e.id !== id), uid);
+    this.registrations.update(current => current.filter(r => r.eventId !== id), uid);
   }
 
   /** Get category label */

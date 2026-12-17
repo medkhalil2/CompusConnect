@@ -1,85 +1,104 @@
-import { Injectable, signal, computed } from '@angular/core';
+import { Injectable, computed, inject } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
 import { Announcement, AnnouncementType, AnnouncementFilters, PaginatedResponse } from '../models';
-import { MOCK_ANNOUNCEMENTS, simulateApiCall, paginate } from './mock-data';
+import { ApiClient } from '../api/api-client.service';
+import { toAnnouncement, toPaginated } from '../api/mappers';
+import type { AnnouncementDto, PaginatedDto } from '../api/dto';
+import { AuthService } from './auth.service';
+import { UserScoped, isNotFound, iso, seg, upsertById } from './service-support';
+
+/** The largest page the server serves; club announcements are not paged in the UI. */
+const ALL = 100;
+
+/**
+ * Dates become ISO strings. On update, an `expireAt` key holding no date clears the expiry, which is `null`
+ * on the wire; on create the server accepts no null there, so an empty one is simply left out.
+ */
+function toBody(data: Partial<Announcement>, clearable: boolean): Record<string, unknown> {
+  const { publishAt, expireAt, ...rest } = data;
+  return {
+    ...rest,
+    ...(publishAt && { publishAt: iso(publishAt) }),
+    ...(expireAt ? { expireAt: iso(expireAt) } : clearable && 'expireAt' in data && { expireAt: null }),
+  };
+}
 
 @Injectable({ providedIn: 'root' })
 export class AnnouncementService {
-  private _announcements = signal<Announcement[]>(MOCK_ANNOUNCEMENTS);
+  private readonly api = inject(ApiClient);
+  private readonly auth = inject(AuthService);
 
-  readonly announcements = computed(() => this._announcements());
-  
-  readonly pinnedAnnouncements = computed(() => 
-    this._announcements()
+  /** Announcements seen so far. Authors see their own unpublished ones, so this cache is per user. */
+  private readonly cache = new UserScoped<Announcement[]>(this.auth, []);
+
+  readonly announcements = this.cache.value;
+
+  readonly pinnedAnnouncements = computed(() =>
+    this.announcements()
       .filter(a => a.isPinned && new Date(a.publishAt) <= new Date() && (!a.expireAt || new Date(a.expireAt) >= new Date()))
       .sort((a, b) => new Date(b.publishAt).getTime() - new Date(a.publishAt).getTime())
   );
-  
-  readonly recentAnnouncements = computed(() => 
-    this._announcements()
+
+  readonly recentAnnouncements = computed(() =>
+    this.announcements()
       .filter(a => new Date(a.publishAt) <= new Date() && (!a.expireAt || new Date(a.expireAt) >= new Date()))
       .sort((a, b) => new Date(b.publishAt).getTime() - new Date(a.publishAt).getTime())
   );
 
-  async getAnnouncements(filters: AnnouncementFilters = {}): Promise<PaginatedResponse<Announcement>> {
-    await simulateApiCall(void 0);
-    
-    let filtered = this._announcements()
-      .filter(a => new Date(a.publishAt) <= new Date() && (!a.expireAt || new Date(a.expireAt) >= new Date()));
-    
-    if (filters.type) filtered = filtered.filter(a => a.type === filters.type);
-    if (filters.clubId) filtered = filtered.filter(a => a.clubId === filters.clubId);
-    if (filters.isPinned !== undefined) filtered = filtered.filter(a => a.isPinned === filters.isPinned);
-    
-    filtered.sort((a, b) => new Date(b.publishAt).getTime() - new Date(a.publishAt).getTime());
-    
-    return paginate(filtered, filters.page || 1, filters.limit || 10);
+  private uid(): string | null {
+    return this.auth.currentUser()?.id ?? null;
   }
 
+  private remember(items: Announcement[], uid: string | null): void {
+    this.cache.update(current => upsertById(current, items), uid);
+  }
+
+  async getAnnouncements(filters: AnnouncementFilters = {}): Promise<PaginatedResponse<Announcement>> {
+    const uid = this.uid();
+    const res = toPaginated(await firstValueFrom(this.api.get<PaginatedDto<AnnouncementDto>>('/announcements', { ...filters })), toAnnouncement);
+    this.remember(res.data, uid);
+    return res;
+  }
+
+  /** `null` means the server has no such announcement; every other failure rejects. */
   async getAnnouncement(id: string): Promise<Announcement | null> {
-    await simulateApiCall(void 0);
-    return this._announcements().find(a => a.id === id) ?? null;
+    const uid = this.uid();
+    try {
+      const item = toAnnouncement(await firstValueFrom(this.api.get<AnnouncementDto>(`/announcements/${seg(id)}`)));
+      this.remember([item], uid);
+      return item;
+    } catch (err) {
+      if (isNotFound(err)) return null;
+      throw err;
+    }
   }
 
   async getClubAnnouncements(clubId: string): Promise<Announcement[]> {
-    await simulateApiCall(void 0);
-    return this._announcements()
-      .filter(a => a.clubId === clubId && new Date(a.publishAt) <= new Date())
-      .sort((a, b) => new Date(b.publishAt).getTime() - new Date(a.publishAt).getTime());
+    const uid = this.uid();
+    const res = await firstValueFrom(this.api.get<PaginatedDto<AnnouncementDto>>(`/clubs/${seg(clubId)}/announcements`, { limit: ALL }));
+    const items = res.data.map(toAnnouncement);
+    this.remember(items, uid);
+    return items;
   }
 
   async createAnnouncement(announcementData: Omit<Announcement, 'id' | 'createdAt' | 'updatedAt'>): Promise<Announcement> {
-    await simulateApiCall(void 0);
-    
-    const newAnnouncement: Announcement = {
-      ...announcementData,
-      id: 'ann-' + Date.now(),
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    };
-    
-    this._announcements.update(anns => [newAnnouncement, ...anns]);
-    return newAnnouncement;
+    const uid = this.uid();
+    const item = toAnnouncement(await firstValueFrom(this.api.post<AnnouncementDto>('/announcements', toBody(announcementData, false))));
+    this.remember([item], uid);
+    return item;
   }
 
   async updateAnnouncement(id: string, updates: Partial<Announcement>): Promise<Announcement> {
-    await simulateApiCall(void 0);
-    
-    let updatedAnn: Announcement | null = null;
-    this._announcements.update(anns => anns.map(a => {
-      if (a.id === id) {
-        updatedAnn = { ...a, ...updates, updatedAt: new Date() };
-        return updatedAnn;
-      }
-      return a;
-    }));
-    
-    if (!updatedAnn) throw new Error('Announcement not found');
-    return updatedAnn;
+    const uid = this.uid();
+    const item = toAnnouncement(await firstValueFrom(this.api.patch<AnnouncementDto>(`/announcements/${seg(id)}`, toBody(updates, true))));
+    this.remember([item], uid);
+    return item;
   }
 
   async deleteAnnouncement(id: string): Promise<void> {
-    await simulateApiCall(void 0);
-    this._announcements.update(anns => anns.filter(a => a.id !== id));
+    const uid = this.uid();
+    await firstValueFrom(this.api.del<void>(`/announcements/${seg(id)}`));
+    this.cache.update(current => current.filter(a => a.id !== id), uid);
   }
 
   static getTypeLabel(type: AnnouncementType): string {

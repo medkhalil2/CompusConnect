@@ -1,8 +1,9 @@
-import { Component } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { HeaderComponent } from './header/header.component';
 import { ToastContainerComponent } from './toast/toast-container.component';
+import { NotificationService } from '../core/services/notification.service';
 
 @Component({
   selector: 'app-layout',
@@ -48,7 +49,18 @@ import { ToastContainerComponent } from './toast/toast-container.component';
   }
   `]
 })
-export class LayoutComponent {
+export class LayoutComponent implements OnInit, OnDestroy {
+  private readonly notifications = inject(NotificationService);
+
+  /** The shell only renders for signed-in users, so this is the one place realtime is opened. */
+  ngOnInit(): void {
+    this.notifications.connectRealtime();
+  }
+
+  ngOnDestroy(): void {
+    this.notifications.disconnectRealtime();
+  }
+
   /** Derived so the copyright line does not go stale each January. */
   readonly currentYear = new Date().getFullYear();
 }
