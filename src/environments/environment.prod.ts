@@ -5,6 +5,7 @@ export const environment = {
   features: {
     realtime: true,
     offline: true,
+    demoLogin: false,
   },
   appName: 'CampusConnect',
   version: '1.0.0',

@@ -11,6 +11,8 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { AuthService } from '../../../core/services/auth.service';
 import { AnnouncementService } from '../../../core/services/announcement.service';
+import { ToastService } from '../../../core/services/toast.service';
+import { apiErrorMessage } from '../../../core/api/error-message';
 import { Announcement, AnnouncementType } from '../../../core/models';
 
 @Component({
@@ -34,6 +36,13 @@ import { Announcement, AnnouncementType } from '../../../core/models';
       <div class="loading-state">
         <mat-spinner diameter="40"></mat-spinner>
         <p>Loading announcement...</p>
+      </div>
+    } @else if (loadError()) {
+      <div class="not-found" role="alert" data-testid="announcement-load-error">
+        <mat-icon>error_outline</mat-icon>
+        <h2>Could not load this announcement</h2>
+        <p>{{ loadError() }}</p>
+        <button mat-raised-button color="primary" (click)="loadAnnouncement()">Try again</button>
       </div>
     } @else if (announcement()) {
       <article class="announcement-detail">
@@ -408,9 +417,11 @@ export class AnnouncementDetailComponent implements OnInit {
   private router = inject(Router);
   auth = inject(AuthService);
   announcementService = inject(AnnouncementService);
+  private toast = inject(ToastService);
 
   announcement = signal<Announcement | null>(null);
   isLoading = signal(true);
+  loadError = signal('');
 
   ngOnInit(): void {
     this.loadAnnouncement();
@@ -418,13 +429,19 @@ export class AnnouncementDetailComponent implements OnInit {
 
   async loadAnnouncement(): Promise<void> {
     const id = this.route.snapshot.paramMap.get('id');
+    this.loadError.set('');
     if (!id) {
       this.isLoading.set(false);
       return;
     }
-    const ann = await this.announcementService.getAnnouncement(id);
-    this.announcement.set(ann);
-    this.isLoading.set(false);
+    this.isLoading.set(true);
+    try {
+      this.announcement.set(await this.announcementService.getAnnouncement(id));
+    } catch (err) {
+      this.loadError.set(apiErrorMessage(err, 'The server could not be reached. Please try again.'));
+    } finally {
+      this.isLoading.set(false);
+    }
   }
 
   formatDate(date: Date): string {
@@ -483,15 +500,24 @@ export class AnnouncementDetailComponent implements OnInit {
   async togglePin(): Promise<void> {
     const ann = this.announcement();
     if (!ann) return;
-    await this.announcementService.updateAnnouncement(ann.id, { isPinned: !ann.isPinned });
+    try {
+      const updated = await this.announcementService.updateAnnouncement(ann.id, { isPinned: !ann.isPinned });
+      this.announcement.set(updated);
+    } catch (err) {
+      this.toast.error('Could not update announcement', apiErrorMessage(err));
+    }
   }
 
   async deleteAnnouncement(): Promise<void> {
     const ann = this.announcement();
     if (!ann) return;
     if (confirm(`Delete "${ann.title}"?`)) {
-      await this.announcementService.deleteAnnouncement(ann.id);
-      this.router.navigate(['/announcements']);
+      try {
+        await this.announcementService.deleteAnnouncement(ann.id);
+        this.router.navigate(['/announcements']);
+      } catch (err) {
+        this.toast.error('Could not delete announcement', apiErrorMessage(err));
+      }
     }
   }
 

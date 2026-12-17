@@ -14,6 +14,8 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatChipsModule } from '@angular/material/chips';
 import { AnnouncementService } from '../../../core/services/announcement.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { ToastService } from '../../../core/services/toast.service';
+import { apiErrorMessage } from '../../../core/api/error-message';
 import { Announcement, AnnouncementType } from '../../../core/models';
 
 @Component({
@@ -213,6 +215,7 @@ export class AnnouncementFormComponent {
   private router = inject(Router);
   private route = inject(ActivatedRoute);
   private fb = inject(FormBuilder);
+  private toast = inject(ToastService);
   announcementService = inject(AnnouncementService);
   auth = inject(AuthService);
 
@@ -254,8 +257,12 @@ export class AnnouncementFormComponent {
 
   async loadAnnouncement(): Promise<void> {
     if (!this.announcementId) return;
-    const ann = await this.announcementService.getAnnouncement(this.announcementId);
-    if (ann) {
+    try {
+      const ann = await this.announcementService.getAnnouncement(this.announcementId);
+      if (!ann) {
+        this.toast.error('Announcement not found', 'There is no announcement with this id to edit.');
+        return;
+      }
       this.announcementForm.patchValue({
         title: ann.title,
         content: ann.content,
@@ -266,11 +273,13 @@ export class AnnouncementFormComponent {
         isPinned: ann.isPinned,
         clubId: ann.clubId || '',
       });
+    } catch (err) {
+      this.toast.error('Could not load announcement', apiErrorMessage(err));
     }
   }
 
   async onSubmit(): Promise<void> {
-    if (this.announcementForm.invalid) return;
+    if (this.announcementForm.invalid || this.loading()) return;
     this.loading.set(true);
     try {
       const user = this.auth.currentUser();
@@ -290,6 +299,8 @@ export class AnnouncementFormComponent {
         await this.announcementService.createAnnouncement(data);
       }
       this.router.navigate(['/announcements']);
+    } catch (err) {
+      this.toast.error('Could not save announcement', apiErrorMessage(err));
     } finally {
       this.loading.set(false);
     }

@@ -14,6 +14,9 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatChipsModule } from '@angular/material/chips';
 import { EventService } from '../../../core/services/event.service';
+import { ToastService } from '../../../core/services/toast.service';
+import { endAfterStart, httpUrl } from '../../../core/forms/validators';
+import { apiErrorMessage } from '../../../core/api/error-message';
 import { AuthService } from '../../../core/services/auth.service';
 import { EventCategory, EventStatus } from '../../../core/models';
 
@@ -123,6 +126,8 @@ import { EventCategory, EventStatus } from '../../../core/models';
               <mat-datepicker #endPicker></mat-datepicker>
               @if (eventForm.get('endDate')?.hasError('required')) {
                 <mat-error>End date is required</mat-error>
+              } @else if (eventForm.get('endDate')?.hasError('dateRange')) {
+                <mat-error>End must be after the start</mat-error>
               }
             </mat-form-field>
           </div>
@@ -142,12 +147,20 @@ import { EventCategory, EventStatus } from '../../../core/models';
               <input matInput type="number" formControlName="maxCapacity" min="1">
               <mat-icon matPrefix>people</mat-icon>
               <mat-hint>Leave empty for unlimited</mat-hint>
+              @if (eventForm.get('maxCapacity')?.hasError('min')) {
+                <mat-error>Capacity must be at least 1</mat-error>
+              }
             </mat-form-field>
 
             <mat-form-field appearance="outline" class="full-width">
               <mat-label>Meeting URL (for online events)</mat-label>
               <input matInput formControlName="meetingUrl" placeholder="https://zoom.us/...">
               <mat-icon matPrefix>videocam</mat-icon>
+              @if (eventForm.get('meetingUrl')?.hasError('required')) {
+                <mat-error>A meeting URL is required for an online event</mat-error>
+              } @else if (eventForm.get('meetingUrl')?.hasError('url')) {
+                <mat-error>Enter a valid http(s) URL</mat-error>
+              }
             </mat-form-field>
           </div>
 
@@ -278,6 +291,7 @@ export class EventFormComponent {
   private router = inject(Router);
   private route = inject(ActivatedRoute);
   private fb = inject(FormBuilder);
+  private toast = inject(ToastService);
   eventService = inject(EventService);
   auth = inject(AuthService);
 
@@ -299,12 +313,20 @@ export class EventFormComponent {
       category: ['academic' as EventCategory, Validators.required],
       status: ['draft' as EventStatus, Validators.required],
       startDate: [null, Validators.required],
-      endDate: [null, Validators.required],
+      endDate: [null, [Validators.required, endAfterStart('startDate')]],
       location: ['', Validators.required],
       isOnline: [false],
-      meetingUrl: [''],
-      maxCapacity: [null],
+      meetingUrl: ['', httpUrl],
+      maxCapacity: [null, Validators.min(1)],
       waitlistEnabled: [true],
+    });
+
+    // Cross-field rules the server also enforces; mirrored here so the user sees them before a round trip.
+    this.eventForm.get('startDate')!.valueChanges.subscribe(() => this.eventForm.get('endDate')!.updateValueAndValidity());
+    this.eventForm.get('isOnline')!.valueChanges.subscribe((online: boolean) => {
+      const url = this.eventForm.get('meetingUrl')!;
+      url.setValidators(online ? [Validators.required, httpUrl] : [httpUrl]);
+      url.updateValueAndValidity();
     });
 
     if (this.eventId) {
@@ -315,16 +337,20 @@ export class EventFormComponent {
 
   async loadEvent(): Promise<void> {
     if (!this.eventId) return;
-    const event = await this.eventService.getEvent(this.eventId);
-    if (event) {
+    try {
+      const event = await this.eventService.getEvent(this.eventId);
+      if (!event) {
+        this.toast.error('Event not found', 'There is no event with this id to edit.');
+        return;
+      }
       this.eventForm.patchValue({
         title: event.title,
         shortDescription: event.shortDescription,
         description: event.description,
         category: event.category,
         status: event.status,
-        startDate: new Date(event.startDate),
-        endDate: new Date(event.endDate),
+        startDate: event.startDate,
+        endDate: event.endDate,
         location: event.location,
         isOnline: event.isOnline,
         meetingUrl: event.meetingUrl,
@@ -332,6 +358,8 @@ export class EventFormComponent {
         waitlistEnabled: event.waitlistEnabled,
       });
       this.tags.set(event.tags);
+    } catch (err) {
+      this.toast.error('Could not load event', apiErrorMessage(err));
     }
   }
 
@@ -348,10 +376,12 @@ export class EventFormComponent {
   }
 
   async onSubmit(): Promise<void> {
-    if (this.eventForm.invalid) return;
+    if (this.eventForm.invalid || this.loading()) return;
     this.loading.set(true);
     try {
-      const data = { ...this.eventForm.value, tags: this.tags() };
+      const { meetingUrl, ...fields } = this.eventForm.value;
+      // The server rejects an empty meetingUrl; absent means "none".
+      const data = { ...fields, ...(meetingUrl && { meetingUrl: meetingUrl.trim() }), tags: this.tags() };
       if (this.isEditing() && this.eventId) {
         await this.eventService.updateEvent(this.eventId, data);
       } else {
@@ -365,6 +395,8 @@ export class EventFormComponent {
         });
       }
       this.router.navigate(['/events']);
+    } catch (err) {
+      this.toast.error('Could not save event', apiErrorMessage(err));
     } finally {
       this.loading.set(false);
     }

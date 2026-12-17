@@ -6,6 +6,7 @@ import { FormsModule } from '@angular/forms';
 import { ClubService } from '../../core/services/club.service';
 import { AuthService } from '../../core/services/auth.service';
 import { ToastService } from '../../core/services/toast.service';
+import { apiErrorMessage } from '../../core/api/error-message';
 import { Club } from '../../core/models';
 
 @Component({
@@ -40,6 +41,11 @@ import { Club } from '../../core/models';
             <span>Start a Club</span>
           </button>
         </div>
+      </div>
+
+      <div class="episup-card" role="alert" data-testid="clubs-load-error" *ngIf="loadError() as msg">
+        <strong>Could not load clubs.</strong> {{ msg }}
+        <button class="btn-ghost" (click)="load()">Try again</button>
       </div>
 
       <!-- 4 Top KPI Metrics -->
@@ -183,7 +189,7 @@ import { Club } from '../../core/models';
 
             <div class="location-row">
               <mat-icon>place</mat-icon>
-              <span>{{ club.location || 'Turing Hall 304' }}</span>
+              <span>{{ club.location || 'Location to be announced' }}</span>
             </div>
 
             <!-- Action Button -->
@@ -193,12 +199,17 @@ import { Club } from '../../core/models';
                 <span>Joined (Member)</span>
               </button>
 
-              <button *ngIf="!club.isJoined && club.requiresApproval" class="btn-primary w-full" [routerLink]="['/clubs', club.id]">
+              <button *ngIf="!club.isJoined && isPending(club)" class="btn-ghost w-full" disabled data-testid="pending-approval">
+                <mat-icon>hourglass_top</mat-icon>
+                <span>Pending approval</span>
+              </button>
+
+              <button *ngIf="!club.isJoined && !isPending(club) && club.requiresApproval" class="btn-primary w-full" [disabled]="isJoining(club)" (click)="joinClub(club)">
                 <mat-icon>send</mat-icon>
                 <span>{{ club.category === 'technology' ? 'Apply for Team' : 'Apply to Join' }}</span>
               </button>
 
-              <button *ngIf="!club.isJoined && !club.requiresApproval" class="btn-primary w-full" (click)="joinClub(club)">
+              <button *ngIf="!club.isJoined && !isPending(club) && !club.requiresApproval" class="btn-primary w-full" [disabled]="isJoining(club)" (click)="joinClub(club)">
                 <mat-icon>add</mat-icon>
                 <span>+ Join Club</span>
               </button>
@@ -702,9 +713,20 @@ export class ClubsComponent implements OnInit {
   selectedCategory = '';
   activeTab: 'all' | 'public' | 'my' = 'all';
 
+  loadError = signal<string | null>(null);
+
   async ngOnInit() {
-    const res = await this.clubService.getClubs({ sortBy: 'members', sortOrder: 'desc' });
-    this.clubs.set(res.data);
+    await this.load();
+  }
+
+  async load(): Promise<void> {
+    try {
+      const res = await this.clubService.getClubs({ sortBy: 'members', sortOrder: 'desc' });
+      this.clubs.set(res.data);
+      this.loadError.set(null);
+    } catch (err) {
+      this.loadError.set(apiErrorMessage(err, 'The server could not be reached.'));
+    }
     // The grid renders filteredClubs, so it must be seeded here; without this
     // the page loads clubs but shows an empty list.
     this.applyFilters();
@@ -756,8 +778,42 @@ export class ClubsComponent implements OnInit {
 
   private toast = inject(ToastService);
 
-  joinClub(club: Club): void {
-    club.isJoined = true;
-    this.toast.success('Membership Enrolled', `You have successfully joined ${club.name}!`);
+  /** Clubs with a request in flight, so a second click cannot send a second join. */
+  private joining = signal<ReadonlySet<string>>(new Set());
+  /** Clubs this user asked to join that need approval; the membership is `pending` until an officer decides. */
+  private pending = signal<ReadonlySet<string>>(new Set());
+
+  isJoining(club: Club): boolean {
+    return this.joining().has(club.id);
+  }
+
+  isPending(club: Club): boolean {
+    return this.pending().has(club.id);
+  }
+
+  async joinClub(club: Club): Promise<void> {
+    if (this.isJoining(club)) return;
+    this.joining.update(s => new Set(s).add(club.id));
+    try {
+      const membership = await this.clubService.joinClub(club.id);
+      if (membership.status === 'pending') {
+        this.pending.update(s => new Set(s).add(club.id));
+        this.toast.info('Request sent', `Your request to join ${club.name} is pending approval.`);
+      } else {
+        // `isJoined` and `memberCount` are the server's; take the refreshed copy the service cached.
+        const fresh = this.clubService.clubs().find(c => c.id === club.id);
+        if (fresh) this.clubs.update(list => list.map(c => (c.id === fresh.id ? fresh : c)));
+        this.applyFilters();
+        this.toast.success('Membership Enrolled', `You have joined ${club.name}.`);
+      }
+    } catch (err) {
+      this.toast.error('Could not join club', apiErrorMessage(err, 'Joining failed. Please try again.'));
+    } finally {
+      this.joining.update(s => {
+        const next = new Set(s);
+        next.delete(club.id);
+        return next;
+      });
+    }
   }
 }

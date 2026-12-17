@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute } from '@angular/router';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { EventsComponent } from './events.component';
 import { EventService } from '../../core/services/event.service';
 import { Event } from '../../core/models';
@@ -116,6 +116,34 @@ describe('EventsComponent', () => {
     expect(component.currentPage()).toBe(1);
     component.goToPage(-5);
     expect(component.currentPage()).toBe(1);
+  });
+
+  it('unsubscribes from queryParams on destroy', async () => {
+    const params$ = new Subject<Record<string, string>>();
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({
+      imports: [EventsComponent],
+      providers: [
+        { provide: EventService, useValue: { getEvents: jest.fn().mockResolvedValue({ data: events, total: 3, page: 1, limit: 12, totalPages: 1 }) } },
+        { provide: ActivatedRoute, useValue: { queryParams: params$ } },
+      ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(EventsComponent);
+    await fixture.componentInstance.ngOnInit();
+    expect(params$.observed).toBe(true);
+
+    fixture.destroy();
+
+    expect(params$.observed).toBe(false);
+  });
+
+  it('shows a load error rather than an unhandled rejection when events cannot be fetched', async () => {
+    const getEvents = TestBed.inject(EventService).getEvents as jest.Mock;
+    getEvents.mockRejectedValue({ error: { message: 'down' } });
+
+    await component.load();
+
+    expect(component.loadError()).toBe('down');
   });
 
   it('pulls the current page back in range when filters shrink results', () => {

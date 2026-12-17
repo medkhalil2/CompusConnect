@@ -3,9 +3,26 @@ import { CommonModule } from '@angular/common';
 import { RouterModule, ActivatedRoute } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { ClubService } from '../../../core/services/club.service';
+import { EventService } from '../../../core/services/event.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { ToastService } from '../../../core/services/toast.service';
-import { Club } from '../../../core/models';
+import { apiErrorMessage } from '../../../core/api/error-message';
+import { Club, Event } from '../../../core/models';
+
+/** The social link fields the club form collects, with the icon each is shown under. */
+const SOCIAL_ICONS: Record<string, string> = {
+  website: 'language',
+  discord: 'forum',
+  instagram: 'photo_camera',
+  linkedin: 'work',
+};
+
+export interface SocialLink {
+  key: string;
+  icon: string;
+  url: string;
+  label: string;
+}
 
 @Component({
   selector: 'app-club-detail',
@@ -16,16 +33,38 @@ import { Club } from '../../../core/models';
     MatIconModule,
   ],
   template: `
-  <div class="club-detail-page" *ngIf="club()">
+  <div class="club-detail-page" *ngIf="view() === 'loading'">
+    <div class="page-container club-page-body">
+      <div class="episup-card detail-block" role="status">Loading club…</div>
+    </div>
+  </div>
+
+  <div class="club-detail-page" *ngIf="view() === 'notFound'">
+    <div class="page-container club-page-body">
+      <div class="episup-card detail-block state-card" role="alert" data-testid="club-not-found">
+        <h1 class="block-title">Club not found</h1>
+        <p class="about-text">This club does not exist or is no longer available.</p>
+        <a routerLink="/clubs" class="btn-primary">Back to clubs</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="club-detail-page" *ngIf="view() === 'error'">
+    <div class="page-container club-page-body">
+      <div class="episup-card detail-block state-card" role="alert" data-testid="club-load-error">
+        <h1 class="block-title">Could not load this club</h1>
+        <p class="about-text">{{ loadError() }}</p>
+        <button class="btn-primary" (click)="retry()">Try again</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="club-detail-page" *ngIf="view() === 'ready' && club() as c">
     
     <!-- Top Full Cover Hero -->
     <div class="club-cover-container">
-      <img [src]="club()?.coverImageUrl" [alt]="club()?.name" class="club-cover-img" />
+      <img *ngIf="c.coverImageUrl" [src]="c.coverImageUrl" [alt]="c.name" class="club-cover-img" />
       <div class="cover-actions-top">
-        <button class="cover-glass-btn">
-          <mat-icon>star_border</mat-icon>
-          <span>Featuring Society</span>
-        </button>
         <button class="cover-glass-btn" (click)="shareClub()">
           <mat-icon>share</mat-icon>
           <span>Share</span>
@@ -40,29 +79,32 @@ import { Club } from '../../../core/models';
         <div class="header-card-main">
           
           <div class="crest-avatar-box">
-            <span class="crest-code">{{ club()?.code || 'C-4148' }}</span>
+            <span class="crest-code">{{ c.code || c.name.slice(0, 2).toUpperCase() }}</span>
           </div>
 
           <div class="header-title-col">
             <div class="tag-row">
-              <span class="badge-tag badge-dark">PUBLIC ORGANIZATION</span>
-              <span class="badge-tag badge-neutral">EST. {{ club()?.foundedYear || 2018 }}</span>
-              <span class="badge-tag badge-blue">ACADEMIC & RESEARCH AFFILIATE</span>
+              <span class="badge-tag badge-dark">{{ c.isPublic ? 'PUBLIC ORGANIZATION' : 'PRIVATE ORGANIZATION' }}</span>
+              <span class="badge-tag badge-neutral" *ngIf="c.foundedYear">EST. {{ c.foundedYear }}</span>
+              <span class="badge-tag badge-blue">{{ c.category.toUpperCase() }}</span>
             </div>
 
-            <h1 class="club-hero-title">{{ club()?.name }}</h1>
-            <p class="club-hero-subtitle">{{ club()?.description }}</p>
+            <h1 class="club-hero-title">{{ c.name }}</h1>
+            <p class="club-hero-subtitle">{{ c.shortDescription || c.description }}</p>
           </div>
 
           <div class="header-action-col">
-            <button class="btn-joined">
+            <button class="btn-joined" *ngIf="c.isJoined" disabled>
               <mat-icon>check_circle</mat-icon>
               <span>Joined (Member)</span>
-              <mat-icon class="caret">expand_more</mat-icon>
             </button>
-            <button class="btn-primary" (click)="inviteStudent()">
-              <mat-icon>person_add</mat-icon>
-              <span>+ Invite Student</span>
+            <button class="btn-ghost" *ngIf="!c.isJoined && isPending(c)" disabled data-testid="pending-approval">
+              <mat-icon>hourglass_top</mat-icon>
+              <span>Pending approval</span>
+            </button>
+            <button class="btn-primary" *ngIf="!c.isJoined && !isPending(c)" [disabled]="joining()" (click)="joinClub()" data-testid="join-button">
+              <mat-icon>{{ c.requiresApproval ? 'send' : 'add' }}</mat-icon>
+              <span>{{ c.requiresApproval ? 'Apply to Join' : '+ Join Club' }}</span>
             </button>
           </div>
         </div>
@@ -73,23 +115,23 @@ import { Club } from '../../../core/models';
             <mat-icon>groups</mat-icon>
             <div>
               <span class="stat-lbl">COMMUNITY</span>
-              <strong>{{ club()?.memberCount }} Active Members</strong>
+              <strong>{{ c.memberCount }} Active Members</strong>
             </div>
           </div>
 
-          <div class="quick-stat-item">
+          <div class="quick-stat-item" *ngIf="c.facultySponsor">
             <mat-icon>account_balance</mat-icon>
             <div>
               <span class="stat-lbl">FACULTY SPONSOR</span>
-              <strong>{{ club()?.facultySponsor || 'Prof. Alan Turing Hall' }}</strong>
+              <strong>{{ c.facultySponsor }}</strong>
             </div>
           </div>
 
-          <div class="quick-stat-item">
+          <div class="quick-stat-item" *ngIf="c.meetingTime">
             <mat-icon>schedule</mat-icon>
             <div>
               <span class="stat-lbl">WEEKLY SESSIONS</span>
-              <strong>{{ club()?.meetingTime || 'Wednesdays 6:00 PM' }}</strong>
+              <strong>{{ c.meetingTime }}</strong>
             </div>
           </div>
 
@@ -97,19 +139,10 @@ import { Club } from '../../../core/models';
             <mat-icon>badge</mat-icon>
             <div>
               <span class="stat-lbl">PRESIDENT</span>
-              <strong>{{ club()?.presidentName || 'Elena Rostova' }}</strong>
+              <strong>{{ c.presidentName }}</strong>
             </div>
           </div>
         </div>
-      </div>
-
-      <!-- Navigation Tabs -->
-      <div class="club-tabs-nav">
-        <button class="tab-item active">Overview & About</button>
-        <button class="tab-item">Events & Workshops (2)</button>
-        <button class="tab-item">Announcements (4)</button>
-        <button class="tab-item">Leadership & Members</button>
-        <button class="tab-item">Charter & Bylaws</button>
       </div>
 
       <!-- Main 2-Column Grid -->
@@ -125,36 +158,25 @@ import { Club } from '../../../core/models';
                 <mat-icon class="text-crimson">info</mat-icon>
                 <h2 class="block-title">About Our Society</h2>
               </div>
-              <span class="badge-tag badge-neutral">DEPT. OF COMPUTER SCIENCE</span>
             </div>
 
             <p class="about-text">
-              {{ club()?.description }}
+              {{ c.description }}
             </p>
 
-            <h4 class="subhead-mono">CORE RESEARCH FOCUS AREAS</h4>
-            
-            <div class="research-focus-grid">
-              <div class="focus-card" *ngFor="let area of focusAreas">
-                <div class="focus-top">
-                  <mat-icon class="text-crimson">{{ area.icon }}</mat-icon>
-                  <strong>{{ area.title }}</strong>
+            <ng-container *ngIf="c.researchFocusAreas?.length">
+              <h4 class="subhead-mono">CORE RESEARCH FOCUS AREAS</h4>
+              
+              <div class="research-focus-grid">
+                <div class="focus-card" *ngFor="let area of c.researchFocusAreas">
+                  <div class="focus-top">
+                    <mat-icon class="text-crimson">{{ area.icon }}</mat-icon>
+                    <strong>{{ area.title }}</strong>
+                  </div>
+                  <p>{{ area.desc }}</p>
                 </div>
-                <p>{{ area.desc }}</p>
               </div>
-            </div>
-
-            <!-- Retention Metric Banner -->
-            <div class="retention-banner">
-              <div class="retention-donut">
-                <span>88%</span>
-              </div>
-              <div class="retention-text">
-                <strong>88% Active Project Retention</strong>
-                <p>16 funded student research repositories currently deployed across 3 departments.</p>
-              </div>
-              <a href="javascript:void(0)" class="action-link">View Annual Report →</a>
-            </div>
+            </ng-container>
           </div>
 
           <!-- Upcoming Club Activities -->
@@ -167,45 +189,23 @@ import { Club } from '../../../core/models';
               <a routerLink="/calendar" class="action-link">Full Semester Calendar →</a>
             </div>
 
-            <div class="club-activities-list">
-              <!-- Activity 1 -->
-              <div class="activity-box">
-                <div class="activity-top">
-                  <span class="badge-tag badge-crimson">THIS WEDNESDAY 6:00 PM - 7:45 PM</span>
-                </div>
-                <h3 class="activity-title">Weekly Paper Reading Group</h3>
-                <p class="activity-desc">
-                  Dissecting "DeepSeek-R1: Incentivizing Reasoning in LLMs via Reinforcement Learning". Led by Elena Rostova.
-                </p>
-                <div class="activity-footer">
-                  <div class="act-info">
-                    <mat-icon>place</mat-icon>
-                    <span>Turing Hall, Seminar Room 304 • 54 RSVP'd • Pizza provided by ACM sponsor</span>
-                  </div>
-                  <div class="act-btn-row">
-                    <button class="btn-primary btn-sm">RSVP'd Going</button>
-                    <a href="javascript:void(0)" class="text-link-sm">PDF Pre-read</a>
-                  </div>
-                </div>
-              </div>
+            <p class="about-text" *ngIf="eventsError()" role="alert" data-testid="club-events-error">{{ eventsError() }}</p>
+            <p class="about-text" *ngIf="!eventsError() && events().length === 0" data-testid="club-no-events">No upcoming activities are scheduled.</p>
 
-              <!-- Activity 2 -->
-              <div class="activity-box">
+            <div class="club-activities-list">
+              <div class="activity-box" *ngFor="let ev of events()">
                 <div class="activity-top">
-                  <span class="badge-tag badge-blue">NEXT SATURDAY 10:00 AM - 4:00 PM</span>
+                  <span class="badge-tag badge-crimson">{{ ev.startDate | date:'EEE, MMM d • h:mm a' }} - {{ ev.endDate | date:'h:mm a' }}</span>
                 </div>
-                <h3 class="activity-title">Spring Hackathon Preparation Bootcamp</h3>
-                <p class="activity-desc">
-                  Hands-on GPU compute access, team match-making for the Mid-Atlantic Collegiate AI Bowl, and mentor pitch clinic.
-                </p>
+                <h3 class="activity-title">{{ ev.title }}</h3>
+                <p class="activity-desc">{{ ev.shortDescription || ev.description }}</p>
                 <div class="activity-footer">
                   <div class="act-info">
                     <mat-icon>place</mat-icon>
-                    <span>Episup Center for Innovation, Lab B • Led by Marcus Vance (VP Eng) & Guest Mentors</span>
+                    <span>{{ ev.location }}</span>
                   </div>
                   <div class="act-btn-row">
-                    <button class="btn-outlined btn-sm">Save Seat</button>
-                    <span class="limited-text">Limited: 18 spots left</span>
+                    <a class="btn-outlined btn-sm" [routerLink]="['/events', ev.id]">View event</a>
                   </div>
                 </div>
               </div>
@@ -213,17 +213,16 @@ import { Club } from '../../../core/models';
           </div>
 
           <!-- Recent Projects & Publications -->
-          <div class="episup-card detail-block">
+          <div class="episup-card detail-block" *ngIf="c.publications?.length">
             <div class="block-header">
               <div class="title-with-icon">
                 <mat-icon class="text-crimson">science</mat-icon>
                 <h2 class="block-title">Recent Projects & Publications</h2>
               </div>
-              <a href="javascript:void(0)" class="action-link">Explore GitHub Org →</a>
             </div>
 
             <div class="projects-list">
-              <div class="project-item" *ngFor="let proj of publications">
+              <div class="project-item" *ngFor="let proj of c.publications">
                 <div class="proj-icon-box">
                   <mat-icon>{{ proj.icon }}</mat-icon>
                 </div>
@@ -236,121 +235,78 @@ import { Club } from '../../../core/models';
                   </div>
                   <p class="proj-desc">{{ proj.desc }}</p>
                 </div>
-                <button class="btn-secondary btn-sm">{{ proj.linkText }}</button>
               </div>
             </div>
           </div>
 
           <!-- Society in Action Photo Gallery -->
-          <div class="episup-card detail-block">
+          <div class="episup-card detail-block" *ngIf="c.photos?.length">
             <div class="block-header">
               <div class="title-with-icon">
                 <mat-icon class="text-crimson">collections</mat-icon>
                 <h2 class="block-title">Society in Action</h2>
               </div>
-              <span class="badge-tag badge-neutral">Fall & Spring 2024-25</span>
             </div>
 
             <div class="gallery-grid">
-              <img *ngFor="let photo of galleryPhotos" [src]="photo" alt="Society in Action" class="gallery-img" />
+              <img *ngFor="let photo of c.photos" [src]="photo" alt="Society in Action" class="gallery-img" />
             </div>
           </div>
 
         </div>
 
-        <!-- Right Column: Board, Logistics, Connect, Sponsor (35%) -->
+        <!-- Right Column: Board, Logistics, Connect (35%) -->
         <div class="club-right-col">
           
           <!-- Executive Board -->
-          <div class="episup-card sidebar-card">
+          <div class="episup-card sidebar-card" *ngIf="c.executiveBoard?.length">
             <div class="sidebar-header">
               <h3 class="sidebar-title">Executive Board</h3>
-              <span class="badge-tag badge-neutral">2024-2025</span>
             </div>
 
             <div class="board-members-list">
-              <div class="board-item" *ngFor="let m of executiveBoard">
+              <div class="board-item" *ngFor="let m of c.executiveBoard">
                 <img [src]="m.avatarUrl" [alt]="m.name" class="board-avatar" />
                 <div class="board-info">
                   <strong class="board-name">{{ m.name }}</strong>
                   <span class="board-role">{{ m.role }}</span>
                   <span class="board-sub">{{ m.yearMajor }}</span>
                 </div>
-                <button class="btn-mail-icon" aria-label="Email member">
-                  <mat-icon>mail_outline</mat-icon>
-                </button>
               </div>
             </div>
           </div>
 
           <!-- Meeting Logistics -->
-          <div class="episup-card sidebar-card">
+          <div class="episup-card sidebar-card" *ngIf="c.location || c.meetingTime">
             <h3 class="sidebar-title">Meeting Logistics</h3>
             
             <div class="logistics-box">
-              <div class="log-item">
+              <div class="log-item" *ngIf="c.location">
                 <mat-icon class="text-crimson">place</mat-icon>
                 <div>
-                  <strong>Turing Hall, Room 304</strong>
-                  <p>3rd Floor North Wing, Alan Turing Center</p>
-                  <span class="badge-tag badge-neutral">Campus Zone B</span>
+                  <strong>{{ c.location }}</strong>
                 </div>
               </div>
 
-              <div class="log-item">
-                <mat-icon class="text-blue">headset_mic</mat-icon>
+              <div class="log-item" *ngIf="c.meetingTime">
+                <mat-icon class="text-blue">schedule</mat-icon>
                 <div>
-                  <strong>Remote Voice Stream</strong>
-                  <span class="badge-tag badge-purple">Focus Discord Stage</span>
+                  <strong>{{ c.meetingTime }}</strong>
                 </div>
               </div>
             </div>
           </div>
 
           <!-- Connect & Repos -->
-          <div class="episup-card sidebar-card">
-            <h3 class="sidebar-title">Connect & Repos</h3>
+          <div class="episup-card sidebar-card" *ngIf="socialLinks().length">
+            <h3 class="sidebar-title">Connect</h3>
             
             <div class="connect-links-list">
-              <a href="https://aiml.episup.edu" target="_blank" class="connect-link">
-                <mat-icon>language</mat-icon>
-                <span>aiml.episup.edu</span>
+              <a *ngFor="let link of socialLinks()" [href]="link.url" target="_blank" rel="noopener noreferrer" class="connect-link">
+                <mat-icon>{{ link.icon }}</mat-icon>
+                <span>{{ link.label }}</span>
                 <mat-icon class="ext-icon">open_in_new</mat-icon>
               </a>
-
-              <a href="https://github.com" target="_blank" class="connect-link">
-                <mat-icon>code</mat-icon>
-                <span>github.com/episup-aiml</span>
-                <mat-icon class="ext-icon">open_in_new</mat-icon>
-              </a>
-
-              <a href="https://discord.com" target="_blank" class="connect-link">
-                <mat-icon>forum</mat-icon>
-                <span>Episup AI Discord (420+ online)</span>
-                <mat-icon class="ext-icon">open_in_new</mat-icon>
-              </a>
-
-              <a href="https://twitter.com" target="_blank" class="connect-link">
-                <mat-icon>alternate_email</mat-icon>
-                <span>&#64;episupaiml</span>
-                <mat-icon class="ext-icon">open_in_new</mat-icon>
-              </a>
-            </div>
-          </div>
-
-          <!-- Institute Sponsorship Card -->
-          <div class="episup-card sidebar-card sponsor-card">
-            <div class="sponsor-top">
-              <mat-icon class="text-crimson">verified</mat-icon>
-              <span class="sponsor-label">INSTITUTIONAL VALIDATION</span>
-            </div>
-            <strong class="sponsor-name">Episup Institute for AI Research</strong>
-            <p class="sponsor-desc">
-              Chartered under the Episup University Student Government Association (SGA) with Tier-1 Academic Funding cleared through 2026.
-            </p>
-            <div class="sponsor-footer">
-              <span>Primary Academic Org</span>
-              <span class="badge-tag badge-neutral">ID: #ACAD-042</span>
             </div>
           </div>
 
@@ -936,56 +892,124 @@ import { Club } from '../../../core/models';
   .text-crimson { color: var(--primary); }
   .text-blue { color: #2563eb; }
   .text-purple { color: #7e22ce; }
+
+  .state-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
   `]
 })
 export class ClubDetailComponent implements OnInit {
   private clubService = inject(ClubService);
+  private eventService = inject(EventService);
   private route = inject(ActivatedRoute);
+  private toast = inject(ToastService);
   auth = inject(AuthService);
 
   club = signal<Club | null>(null);
+  /** `notFound` is a real answer from the server (or a route with no id); `error` is any other failure. */
+  view = signal<'loading' | 'ready' | 'notFound' | 'error'>('loading');
+  loadError = signal('');
+  events = signal<Event[]>([]);
+  eventsError = signal('');
+  joining = signal(false);
+  /** Set when the server answered a join with a `pending` membership. */
+  private requested = signal(false);
+  socialLinks = signal<SocialLink[]>([]);
 
-  focusAreas = [
-    { title: 'Natural Language Processing', desc: 'Retrieval-augmented generation, parameter-efficient fine-tuning, and low-resource language representations.', icon: 'article' },
-    { title: 'Autonomous Systems', desc: 'SLAM algorithms, sensory fusion for aerial rovers, and real-time obstacle avoidance telemetry.', icon: 'flight_takeoff' },
-    { title: 'Computer Vision', desc: 'Multi-modal perception, semantic edge segmentation, and synthetic dataset generation pipelines.', icon: 'visibility' },
-    { title: 'AI Safety & Ethics', desc: 'Mechanistic interpretability, bias evaluation frameworks, and algorithmic audit protocols.', icon: 'security' },
-  ];
+  private clubId: string | null = null;
 
-  publications = [
-    { title: 'Autonomous Drone Navigation (Sim2Real)', badges: ['ROS 2', 'PyTorch'], desc: 'Visual-inertial odometry using lightweight quantized transformers on edge Jetson Orin boards. Published at Episup Undergrad Tech Review.', linkText: 'Demo Video', icon: 'flight' },
-    { title: 'Campus Sentiment Bot & Dining Hall Predictor', badges: ['HuggingFace', 'FastAPI'], desc: 'Differential privacy NLP model synthesizing anonymous forum chatter to assess student well-being during midterm cycles.', linkText: 'Live App', icon: 'chat' },
-    { title: 'Histopathology Cellular Segmenter', badges: ['ResNet-TransUNet'], desc: 'Joint collaboration with Episup Medical Center to label micro-tumor boundaries with self-supervised loss functions.', linkText: 'Repository', icon: 'biotech' },
-  ];
-
-  galleryPhotos = [
-    'https://images.unsplash.com/photo-1531482615713-2afd69097998?w=500',
-    'https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=500',
-    'https://images.unsplash.com/photo-1581092160607-ee22621dd758?w=500',
-    'https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?w=500',
-  ];
-
-  executiveBoard = [
-    { name: 'Elena Rostova', role: 'PRESIDENT', yearMajor: 'Senior • CS & Mathematics', avatarUrl: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=120' },
-    { name: 'Marcus Vance', role: 'VP ENGINEERING', yearMajor: 'Junior • Robotics Engineering', avatarUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=120' },
-    { name: 'Sarah Jenkins', role: 'TREASURER & GRANTS', yearMajor: 'Junior • Data Analytics', avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120' },
-    { name: 'Julian Chen', role: 'OUTREACH & HACKATHONS', yearMajor: 'Sophomore • Cognitive Science', avatarUrl: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=120' },
-  ];
-
-  async ngOnInit() {
-    const id = this.route.snapshot.paramMap.get('id') || 'club-aiml';
-    const c = await this.clubService.getClub(id);
-    this.club.set(c);
+  async ngOnInit(): Promise<void> {
+    this.clubId = this.route.snapshot.paramMap.get('id');
+    await this.load();
   }
 
-  private toast = inject(ToastService);
-
-  inviteStudent(): void {
-    this.toast.success('Invitation Generated', 'Exclusive member referral link copied to clipboard.');
+  retry(): Promise<void> {
+    this.view.set('loading');
+    return this.load();
   }
 
-  shareClub(): void {
-    navigator.clipboard?.writeText(window.location.href);
-    this.toast.info('Link Copied', 'Club link copied to clipboard.');
+  private async load(): Promise<void> {
+    if (!this.clubId) {
+      this.view.set('notFound');
+      return;
+    }
+    try {
+      const c = await this.clubService.getClub(this.clubId);
+      if (!c) {
+        this.club.set(null);
+        this.view.set('notFound');
+        return;
+      }
+      this.club.set(c);
+      this.socialLinks.set(toSocialLinks(c));
+      this.view.set('ready');
+    } catch (err) {
+      this.loadError.set(apiErrorMessage(err, 'The server could not be reached. Please try again.'));
+      this.view.set('error');
+      return;
+    }
+    try {
+      const upcoming = (await this.eventService.getClubEvents(this.clubId)).filter(e => e.status === 'published' && e.endDate.getTime() >= Date.now());
+      this.events.set(upcoming.sort((a, b) => a.startDate.getTime() - b.startDate.getTime()));
+      this.eventsError.set('');
+    } catch (err) {
+      this.eventsError.set(apiErrorMessage(err, 'Could not load this club\'s events.'));
+    }
   }
+
+  isPending(c: Club): boolean {
+    return this.requested() || this.clubService.isPending(c.id);
+  }
+
+  async joinClub(): Promise<void> {
+    const c = this.club();
+    if (!c || this.joining()) return;
+    this.joining.set(true);
+    try {
+      const membership = await this.clubService.joinClub(c.id);
+      if (membership.status === 'pending') {
+        this.requested.set(true);
+        this.toast.info('Request sent', `Your request to join ${c.name} is pending approval.`);
+      } else {
+        // `isJoined` and `memberCount` are the server's; take the copy the service just refreshed.
+        const fresh = this.clubService.clubs().find(x => x.id === c.id);
+        if (fresh) this.club.set(fresh);
+        this.toast.success('Membership Enrolled', `You have joined ${c.name}.`);
+      }
+    } catch (err) {
+      this.toast.error('Could not join club', apiErrorMessage(err, 'Joining failed. Please try again.'));
+    } finally {
+      this.joining.set(false);
+    }
+  }
+
+  async shareClub(): Promise<void> {
+    try {
+      if (!navigator.clipboard) throw new Error('Clipboard unavailable');
+      await navigator.clipboard.writeText(window.location.href);
+      this.toast.success('Link Copied', 'Club link copied to clipboard.');
+    } catch {
+      this.toast.error('Could not copy link', 'Copy the address from your browser instead.');
+    }
+  }
+}
+
+function toSocialLinks(club: Club): SocialLink[] {
+  const links = club.socialLinks ?? {};
+  return Object.entries(SOCIAL_ICONS).flatMap(([key, icon]) => {
+    const value = links[key as keyof typeof links]?.trim();
+    if (!value) return [];
+    // The form takes Instagram as "@handle" and LinkedIn as a company slug; the other two are URLs.
+    const url = /^https?:\/\//i.test(value)
+      ? value
+      : key === 'instagram'
+        ? `https://www.instagram.com/${value.replace(/^@/, '')}`
+        : key === 'linkedin'
+          ? `https://www.linkedin.com/company/${value}`
+          : null;
+    return url ? [{ key, icon, url, label: value.replace(/^https?:\/\//i, '').replace(/\/$/, '') }] : [];
+  });
 }

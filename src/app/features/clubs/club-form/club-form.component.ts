@@ -13,6 +13,9 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatChipsModule } from '@angular/material/chips';
 import { ClubService } from '../../../core/services/club.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { ToastService } from '../../../core/services/toast.service';
+import { httpUrl } from '../../../core/forms/validators';
+import { apiErrorMessage } from '../../../core/api/error-message';
 
 @Component({
   selector: 'app-club-form',
@@ -104,6 +107,9 @@ import { AuthService } from '../../../core/services/auth.service';
               <mat-label>Website</mat-label>
               <input matInput formControlName="website" placeholder="https://example.com">
               <mat-icon matPrefix>language</mat-icon>
+              @if (clubForm.get('website')?.hasError('url')) {
+                <mat-error>Enter a valid http(s) URL</mat-error>
+              }
             </mat-form-field>
             <mat-form-field appearance="outline" class="full-width">
               <mat-label>Instagram</mat-label>
@@ -121,6 +127,9 @@ import { AuthService } from '../../../core/services/auth.service';
               <mat-label>Discord</mat-label>
               <input matInput formControlName="discord" placeholder="https://discord.gg/...">
               <mat-icon matPrefix>chat</mat-icon>
+              @if (clubForm.get('discord')?.hasError('url')) {
+                <mat-error>Enter a valid http(s) URL</mat-error>
+              }
             </mat-form-field>
           </div>
         </mat-card-content>
@@ -241,6 +250,7 @@ export class ClubFormComponent {
   private router = inject(Router);
   private route = inject(ActivatedRoute);
   private fb = inject(FormBuilder);
+  private toast = inject(ToastService);
   clubService = inject(ClubService);
   auth = inject(AuthService);
 
@@ -259,10 +269,10 @@ export class ClubFormComponent {
       category: ['', Validators.required],
       isPublic: [true],
       requiresApproval: [false],
-      website: [''],
+      website: ['', httpUrl],
       instagram: [''],
       linkedin: [''],
-      discord: [''],
+      discord: ['', httpUrl],
     });
 
     if (this.clubId) {
@@ -273,8 +283,12 @@ export class ClubFormComponent {
 
   async loadClub(): Promise<void> {
     if (!this.clubId) return;
-    const club = await this.clubService.getClub(this.clubId);
-    if (club) {
+    try {
+      const club = await this.clubService.getClub(this.clubId);
+      if (!club) {
+        this.toast.error('Club not found', 'There is no club with this id to edit.');
+        return;
+      }
       this.clubForm.patchValue({
         name: club.name,
         shortDescription: club.shortDescription,
@@ -288,6 +302,8 @@ export class ClubFormComponent {
         discord: club.socialLinks?.discord,
       });
       this.tags.set(club.tags);
+    } catch (err) {
+      this.toast.error('Could not load club', apiErrorMessage(err));
     }
   }
 
@@ -304,7 +320,7 @@ export class ClubFormComponent {
   }
 
   async onSubmit(): Promise<void> {
-    if (this.clubForm.invalid) return;
+    if (this.clubForm.invalid || this.loading()) return;
     this.loading.set(true);
     try {
       const user = this.auth.currentUser();
@@ -329,6 +345,8 @@ export class ClubFormComponent {
         await this.clubService.createClub(data);
       }
       this.router.navigate(['/clubs']);
+    } catch (err) {
+      this.toast.error('Could not save club', apiErrorMessage(err));
     } finally {
       this.loading.set(false);
     }

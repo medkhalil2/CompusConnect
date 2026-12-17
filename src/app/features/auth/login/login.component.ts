@@ -6,6 +6,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { AuthService } from '../../../core/services/auth.service';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { UserRole } from '../../../core/models';
+import { environment } from '../../../../environments/environment';
 
 @Component({
   selector: 'app-login',
@@ -127,7 +128,7 @@ import { UserRole } from '../../../core/models';
         </div>
 
         <!-- One-Click Demo Personas Box -->
-        <div class="demo-personas-box">
+        <div class="demo-personas-box" *ngIf="demoLogin" data-testid="demo-personas">
           <div class="demo-box-header">
             <div class="box-label">
               <mat-icon class="lightning-icon">bolt</mat-icon>
@@ -873,8 +874,11 @@ export class LoginComponent {
   private route = inject(ActivatedRoute);
   private snackBar = inject(MatSnackBar);
 
-  email = 'student@episup.edu';
-  password = '••••••••';
+  /** The demo accounts hint is a development aid; the environment decides whether it ships. */
+  readonly demoLogin = environment.features.demoLogin;
+
+  email = '';
+  password = '';
   rememberMe = true;
   showPassword = false;
   selectedRole: UserRole = 'student';
@@ -897,6 +901,7 @@ export class LoginComponent {
   selectRole(role: UserRole): void {
     this.selectedRole = role;
     this.email = this.rolesMeta[role].email;
+    this.password = 'demo123';
   }
 
   async handleLogin(): Promise<void> {

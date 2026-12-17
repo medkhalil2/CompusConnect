@@ -18,6 +18,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { AuthService } from '../../core/services/auth.service';
 import { AnnouncementService } from '../../core/services/announcement.service';
+import { apiErrorMessage } from '../../core/api/error-message';
 import { Announcement, AnnouncementType, AnnouncementFilters } from '../../core/models';
 
 @Component({
@@ -96,6 +97,12 @@ import { Announcement, AnnouncementType, AnnouncementFilters } from '../../core/
       <div class="loading-state">
         <mat-spinner diameter="40"></mat-spinner>
         <p>Loading announcements...</p>
+      </div>
+    } @else if (loadError()) {
+      <div class="empty-state" role="alert" data-testid="announcements-load-error">
+        <h3>Could not load announcements</h3>
+        <p>{{ loadError() }}</p>
+        <button mat-raised-button color="primary" (click)="loadAnnouncements()">Try again</button>
       </div>
     } @else {
       <div class="announcements-list">
@@ -494,6 +501,7 @@ export class AnnouncementsComponent implements OnInit {
   currentPage = signal(1);
   pageSize = signal(10);
   isLoading = signal(false);
+  loadError = signal<string | null>(null);
 
   types: AnnouncementType[] = ['global', 'club', 'event', 'academic', 'emergency'];
 
@@ -545,6 +553,9 @@ export class AnnouncementsComponent implements OnInit {
       this.announcements.set(filtered);
       this.totalCount.set(response.total);
       this.totalPages.set(response.totalPages);
+      this.loadError.set(null);
+    } catch (err) {
+      this.loadError.set(apiErrorMessage(err, 'The server could not be reached.'));
     } finally {
       this.isLoading.set(false);
     }

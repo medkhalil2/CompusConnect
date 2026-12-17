@@ -1,11 +1,11 @@
-import { Component, inject, signal, OnInit } from '@angular/core';
+import { Component, computed, inject, signal, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule, ActivatedRoute } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
-import { FormsModule } from '@angular/forms';
 import { EventService } from '../../../core/services/event.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { ToastService } from '../../../core/services/toast.service';
+import { apiErrorMessage } from '../../../core/api/error-message';
 import { Event } from '../../../core/models';
 
 @Component({
@@ -15,34 +15,57 @@ import { Event } from '../../../core/models';
     CommonModule,
     RouterModule,
     MatIconModule,
-    FormsModule,
   ],
   template: `
-  <div class="event-detail-page" *ngIf="event()">
+  <div class="event-detail-page" *ngIf="view() === 'loading'">
+    <div class="page-container">
+      <div class="episup-card content-card" role="status">Loading event…</div>
+    </div>
+  </div>
+
+  <div class="event-detail-page" *ngIf="view() === 'notFound'">
+    <div class="page-container">
+      <div class="episup-card content-card state-card" role="alert" data-testid="event-not-found">
+        <h1 class="card-heading">Event not found</h1>
+        <p class="overview-body">This event does not exist or is no longer available.</p>
+        <a routerLink="/events" class="btn-primary">Back to events</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="event-detail-page" *ngIf="view() === 'error'">
+    <div class="page-container">
+      <div class="episup-card content-card state-card" role="alert" data-testid="event-load-error">
+        <h1 class="card-heading">Could not load this event</h1>
+        <p class="overview-body">{{ loadError() }}</p>
+        <button class="btn-primary" (click)="retry()">Try again</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="event-detail-page" *ngIf="view() === 'ready' && event() as ev">
     <div class="page-container">
 
       <!-- Breadcrumbs -->
       <nav class="breadcrumb-nav" aria-label="Breadcrumb">
         <a routerLink="/events">Events</a>
         <span class="bc-sep">/</span>
-        <a routerLink="/events">Workshops</a>
-        <span class="bc-sep">/</span>
-        <span class="bc-current">{{ event()?.title }}</span>
+        <span class="bc-current">{{ ev.title }}</span>
       </nav>
 
       <!-- Hero Banner with Cover Photo & Overlays -->
       <div class="hero-cover-block">
-        <img [src]="event()?.coverImageUrl" [alt]="event()?.title" class="cover-img" />
+        <img *ngIf="ev.coverImageUrl" [src]="ev.coverImageUrl" [alt]="ev.title" class="cover-img" />
         <div class="cover-gradient"></div>
         
         <div class="cover-content">
           <div class="cover-tags-row">
-            <span class="cover-tag badge-dark">AI AGENTS INTENSIVE LAB</span>
-            <span class="cover-tag badge-dark">ACCREDITED WORKSHOP</span>
-            <span class="cover-tag badge-crimson">TEAM OPEN • 12 SPOTS LEFT</span>
+            <span class="cover-tag badge-dark">{{ categoryLabel(ev) }}</span>
+            <span class="cover-tag badge-dark" *ngIf="ev.badge">{{ ev.badge }}</span>
+            <span class="cover-tag badge-crimson" *ngIf="spotsLeft(ev) !== null">{{ spotsLeft(ev) }} SPOTS LEFT</span>
           </div>
 
-          <h1 class="cover-title">{{ event()?.title }}</h1>
+          <h1 class="cover-title">{{ ev.title }}</h1>
         </div>
       </div>
 
@@ -50,34 +73,35 @@ import { Event } from '../../../core/models';
       <div class="episup-card summary-bar">
         <div class="summary-item">
           <span class="sum-label">DATE & SCHEDULE</span>
-          <strong class="sum-val">March 14, 2025 • 10:00 AM - 4:00 PM EST</strong>
+          <strong class="sum-val">{{ ev.startDate | date:'MMMM d, y • h:mm a' }} - {{ ev.endDate | date:'h:mm a' }}</strong>
         </div>
 
         <div class="summary-item">
           <span class="sum-label">LOCATION</span>
-          <strong class="sum-val">Turing Hall, Room 402B • Hybrid Zoom Stream</strong>
+          <strong class="sum-val">{{ ev.location }}<ng-container *ngIf="ev.isOnline"> • Online</ng-container></strong>
         </div>
 
         <div class="summary-item capacity-item">
           <div class="sum-cap-top">
             <span class="sum-label">CAPACITY</span>
-            <span class="sum-val-mono">48 / 60 Filled</span>
+            <span class="sum-val-mono" *ngIf="ev.maxCapacity; else unlimitedSum">{{ ev.currentRegistrations }} / {{ ev.maxCapacity }} Filled</span>
+            <ng-template #unlimitedSum><span class="sum-val-mono">{{ ev.currentRegistrations }} registered</span></ng-template>
           </div>
-          <div class="episup-progress-track">
-            <div class="episup-progress-fill" style="width: 80%"></div>
+          <div class="episup-progress-track" *ngIf="ev.maxCapacity">
+            <div class="episup-progress-fill" [style.width.%]="fillPercent(ev)"></div>
           </div>
         </div>
 
-        <div class="summary-item">
+        <div class="summary-item" *ngIf="ev.perks?.length">
           <span class="sum-label">PERKS INCLUDED</span>
-          <strong class="sum-val">Free Lunch & Coffee • HackForge 2025 Swag Kit</strong>
+          <strong class="sum-val">{{ ev.perks!.join(' • ') }}</strong>
         </div>
       </div>
 
       <!-- Main 2-Column Layout -->
       <div class="detail-columns-grid">
         
-        <!-- Left Column: Overview, Agenda, Prerequisites, Speakers, Q&A (65%) -->
+        <!-- Left Column: Overview, Agenda, Prerequisites, Speakers (65%) -->
         <div class="left-content">
           
           <!-- Overview & Mission -->
@@ -87,53 +111,20 @@ import { Event } from '../../../core/models';
               <h2 class="card-heading">Overview & Mission</h2>
             </div>
             
-            <p class="overview-body">
-              The Episup Annual HackForge is the university's flagship intensive design sprint focused on state-of-the-art computational systems. This semester, teams will architect and deploy self-directed <strong>Autonomous AI Agents</strong> utilizing tool-calling, reflection loops, and persistent vector memories to automate real-world academic research and campus operations workflows.
-            </p>
-            <p class="overview-body">
-              Participants work in cohorts of 3 to 4 with hands-on architectural guidance from university machine learning labs, visiting research fellows, and industry collaborators from Anthropic, OpenAI, and DeepMind. Projects are evaluated on orchestration fidelity, safety guarantees, runtime autonomy, and interface usability.
-            </p>
-
-            <!-- 3 Highlight Pills -->
-            <div class="highlight-pills-row">
-              <div class="highlight-pill">
-                <mat-icon class="text-crimson">alt_route</mat-icon>
-                <div>
-                  <strong>Multi-Agent Loops</strong>
-                  <p>LangGraph & AutoGen multi-step task execution with human-in-the-loop validation.</p>
-                </div>
-              </div>
-
-              <div class="highlight-pill">
-                <mat-icon class="text-blue">build</mat-icon>
-                <div>
-                  <strong>Tool Retrieval</strong>
-                  <p>Hybrid vector-relational indexing and real-time execution sandboxes.</p>
-                </div>
-              </div>
-
-              <div class="highlight-pill">
-                <mat-icon class="text-secondary">verified_user</mat-icon>
-                <div>
-                  <strong>Safety & Alignment</strong>
-                  <p>Deterministic boundary validation, prompt injection defense, and audit trails.</p>
-                </div>
-              </div>
-            </div>
+            <p class="overview-body">{{ ev.description }}</p>
           </div>
 
           <!-- Sprint Agenda -->
-          <div class="episup-card content-card">
+          <div class="episup-card content-card" *ngIf="ev.agenda?.length">
             <div class="card-title-row">
               <div class="title-left">
                 <mat-icon class="card-icon text-crimson">timeline</mat-icon>
                 <h2 class="card-heading">Sprint Agenda</h2>
               </div>
-              <span class="badge-tag badge-neutral">Eastern Standard Time</span>
             </div>
 
             <div class="agenda-timeline">
-              <div class="agenda-item" *ngFor="let ag of agendaItems">
+              <div class="agenda-item" *ngFor="let ag of ev.agenda">
                 <div class="agenda-time-box">
                   <span class="ag-time">{{ ag.time }}</span>
                   <span class="ag-duration">{{ ag.duration }}</span>
@@ -143,132 +134,43 @@ import { Event } from '../../../core/models';
                     <strong class="ag-title">{{ ag.title }}</strong>
                     <span class="ag-badge">{{ ag.location }}</span>
                   </div>
-                  <p class="ag-desc">{{ ag.description }}</p>
+                  <p class="ag-desc" *ngIf="ag.description">{{ ag.description }}</p>
                 </div>
               </div>
             </div>
           </div>
 
           <!-- Prerequisites & Environment -->
-          <div class="episup-card content-card">
+          <div class="episup-card content-card" *ngIf="ev.prerequisites?.length">
             <div class="card-title-row">
               <mat-icon class="card-icon text-crimson">tune</mat-icon>
               <h2 class="card-heading">Prerequisites & Environment</h2>
             </div>
 
             <div class="prereqs-grid">
-              <div class="prereq-box">
+              <div class="prereq-box" *ngFor="let pre of ev.prerequisites">
                 <div class="prereq-top">
-                  <mat-icon class="text-crimson">laptop_mac</mat-icon>
-                  <strong>Hardware & Software</strong>
+                  <mat-icon class="text-crimson">{{ pre.icon }}</mat-icon>
+                  <strong>{{ pre.title }}</strong>
                 </div>
-                <p>Laptop with Wi-Fi 6 connectivity, local Python 3.11+ runtime, Docker Desktop (recommended), and Git configured.</p>
-              </div>
-
-              <div class="prereq-box">
-                <div class="prereq-top">
-                  <mat-icon class="text-blue">token</mat-icon>
-                  <strong>Sponsored API Credits</strong>
-                </div>
-                <p>Each participant receives $50 in sponsored compute credits for OpenAI, Anthropic Claude 3.5, and Pinecone vector instances.</p>
-              </div>
-
-              <div class="prereq-box">
-                <div class="prereq-top">
-                  <mat-icon class="text-purple">code</mat-icon>
-                  <strong>GitHub Starter Repos</strong>
-                </div>
-                <p>Boilerplate repos with FastAPI, LangGraph, and Discord agent skeletons will be shared 15 minutes before sprint kick-off.</p>
-              </div>
-
-              <div class="prereq-box">
-                <div class="prereq-top">
-                  <mat-icon class="text-amber">groups</mat-icon>
-                  <strong>Team Composition</strong>
-                </div>
-                <p>Teams of 2 to 4. You may enter with a pre-registered cohort or participate in the facilitated matching session at 10:00 AM.</p>
+                <p>{{ pre.desc }}</p>
               </div>
             </div>
           </div>
 
           <!-- Keynote Speakers & Lead Mentors -->
-          <div class="episup-card content-card">
+          <div class="episup-card content-card" *ngIf="ev.speakers?.length">
             <div class="card-title-row">
               <mat-icon class="card-icon text-crimson">record_voice_over</mat-icon>
               <h2 class="card-heading">Keynote Speakers & Lead Mentors</h2>
             </div>
 
             <div class="speakers-grid">
-              <div class="speaker-card" *ngFor="let spk of speakers">
+              <div class="speaker-card" *ngFor="let spk of ev.speakers">
                 <img [src]="spk.avatarUrl" [alt]="spk.name" class="speaker-avatar" />
                 <strong class="speaker-name">{{ spk.name }}</strong>
                 <span class="speaker-role">{{ spk.role }}</span>
                 <span class="speaker-org">{{ spk.org }}</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Community Q&A -->
-          <div class="episup-card content-card">
-            <div class="card-title-row">
-              <div class="title-left">
-                <mat-icon class="card-icon text-crimson">forum</mat-icon>
-                <h2 class="card-heading">Community Q&A</h2>
-              </div>
-              <span class="badge-tag badge-blue">2 Questions Answered</span>
-            </div>
-
-            <div class="qa-input-box">
-              <img [src]="auth.currentUser()?.avatarUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100'" class="user-mini-avatar" alt="" />
-              <input type="text" [(ngModel)]="newQuestion" placeholder="Have a question about required packages, remote streaming, or eligibility? Ask the organizers..." />
-              <button class="btn-primary btn-sm" (click)="submitQuestion()">Post Inquiry</button>
-            </div>
-
-            <div class="qa-thread-list">
-              <!-- Q1 -->
-              <div class="qa-thread-item">
-                <div class="qa-author-header">
-                  <span class="qa-author-name">Justin Liu</span>
-                  <span class="qa-meta">B.S. Senior • 4 hours ago</span>
-                  <span class="badge-tag badge-neutral">Answered</span>
-                </div>
-                <p class="qa-question-text">
-                  Will GPU compute nodes (e.g. A100 / H100 clusters) be provided through the university campus HPC, or should we rely purely on remote API-hosted endpoints?
-                </p>
-
-                <div class="qa-reply-box">
-                  <div class="reply-header">
-                    <mat-icon class="reply-icon text-crimson">verified</mat-icon>
-                    <strong>ACM Student Chapter (Organizer)</strong>
-                    <span class="reply-meta">2 hours ago</span>
-                  </div>
-                  <p class="reply-text">
-                    Hi Justin! We are providing student access to the Episup Theta-4 Cluster for open-weights quantization runs (Llama-3-70B). In addition, each student receives full API credits for managed inference.
-                  </p>
-                </div>
-              </div>
-
-              <!-- Q2 -->
-              <div class="qa-thread-item">
-                <div class="qa-author-header">
-                  <span class="qa-author-name">Amara Nwachukwu</span>
-                  <span class="qa-meta">Master's CS • 1 day ago</span>
-                  <span class="badge-tag badge-neutral">Answered</span>
-                </div>
-                <p class="qa-question-text">
-                  I am an undergraduate with strong Python skills but zero previous experience with LangGraph or AutoGen. Is this hackathon suitable for beginners?
-                </p>
-
-                <div class="qa-reply-box">
-                  <div class="reply-header">
-                    <mat-icon class="reply-icon text-crimson">verified</mat-icon>
-                    <strong>Priya Sharma (Sprint Lead)</strong>
-                    <span class="reply-meta">18 hours ago</span>
-                  </div>
-                  <p class="reply-text">
-                    Absolutely, Amara! We have starter templates specifically designed for newcomers, and mentors will be circulating throughout the entire 3.5-hour hacking block to help you debug and structure your workflows.
-                  </p>
-                </div>
               </div>
             </div>
           </div>
@@ -282,7 +184,6 @@ import { Event } from '../../../core/models';
           <div class="episup-card rsvp-widget">
             <div class="rsvp-top-row">
               <span class="rsvp-sublabel">REGISTRATION STATUS</span>
-              <span class="badge-tag badge-crimson">STUDENT / FACULTY</span>
             </div>
 
             <h3 class="admission-title">Free Admission</h3>
@@ -290,20 +191,34 @@ import { Event } from '../../../core/models';
             <div class="capacity-stat-box">
               <div class="cap-header">
                 <span>COMMUNITY</span>
-                <strong>48 / 60 Filled</strong>
+                <strong *ngIf="ev.maxCapacity; else unlimitedCap">{{ ev.currentRegistrations }} / {{ ev.maxCapacity }} Filled</strong>
+                <ng-template #unlimitedCap><strong>{{ ev.currentRegistrations }} registered</strong></ng-template>
               </div>
-              <div class="episup-progress-track">
-                <div class="episup-progress-fill" style="width: 80%"></div>
+              <div class="episup-progress-track" *ngIf="ev.maxCapacity">
+                <div class="episup-progress-fill" [style.width.%]="fillPercent(ev)"></div>
               </div>
               <div class="cap-footnote">
-                <span class="remaining-highlight">12 spots remaining</span>
-                <span class="waitlist-warning">Waitlist triggers automatically at 60 spots.</span>
+                <span class="remaining-highlight" *ngIf="spotsLeft(ev) !== null">{{ spotsLeft(ev) }} spots remaining</span>
+                <span class="waitlist-warning" *ngIf="ev.maxCapacity && ev.waitlistEnabled">Waitlist triggers automatically at {{ ev.maxCapacity }} spots.</span>
               </div>
             </div>
 
-            <button class="btn-primary w-full rsvp-confirm-btn" (click)="confirmRsvp()">
+            <div class="rsvp-result" *ngIf="registration() as reg" data-testid="rsvp-result">
+              <ng-container *ngIf="reg.status === 'waitlisted'; else confirmedTpl">
+                <strong>You are on the waitlist</strong>
+                <span *ngIf="reg.waitlistPosition">Position #{{ reg.waitlistPosition }}</span>
+              </ng-container>
+              <ng-template #confirmedTpl>
+                <strong>You are registered</strong>
+                <span *ngIf="reg.ticketCode">Ticket #{{ reg.ticketCode }}</span>
+              </ng-template>
+            </div>
+
+            <button class="btn-primary w-full rsvp-confirm-btn" data-testid="rsvp-button"
+                    [disabled]="submitting() || !!registration() || !auth.isAuthenticated()"
+                    (click)="confirmRsvp()">
               <mat-icon>confirmation_number</mat-icon>
-              <span>CONFIRM RSVP & CLAIM TICKET</span>
+              <span>{{ submitting() ? 'REGISTERING…' : (registration() ? 'ALREADY REGISTERED' : 'CONFIRM RSVP & CLAIM TICKET') }}</span>
             </button>
 
             <div class="quick-action-row">
@@ -319,79 +234,40 @@ import { Event } from '../../../core/models';
           </div>
 
           <!-- Included Attendee Perks -->
-          <div class="episup-card widget-box">
+          <div class="episup-card widget-box" *ngIf="ev.perks?.length">
             <h4 class="widget-heading">
               <mat-icon class="text-crimson">redeem</mat-icon>
               Included Attendee Perks
             </h4>
 
             <ul class="perks-list">
-              <li>
+              <li *ngFor="let perk of ev.perks">
                 <mat-icon class="perk-check">check_circle</mat-icon>
                 <div>
-                  <strong>4 CEU Academic Credits</strong>
-                  <p>Accredited professional development units credited to student portal.</p>
-                </div>
-              </li>
-              <li>
-                <mat-icon class="perk-check">check_circle</mat-icon>
-                <div>
-                  <strong>Catered Lunch & Specialty Espresso</strong>
-                  <p>Artisan dietary-friendly lunch buffet plus all-day barista stand.</p>
-                </div>
-              </li>
-              <li>
-                <mat-icon class="perk-check">check_circle</mat-icon>
-                <div>
-                  <strong>Cryptographic Credential</strong>
-                  <p>Verifiable digital hackathon completion badge for your LinkedIn & CV.</p>
-                </div>
-              </li>
-              <li>
-                <mat-icon class="perk-check">check_circle</mat-icon>
-                <div>
-                  <strong>Discord Incubator Access</strong>
-                  <p>Perpetual invitation to ACM private research sprints & job board channels.</p>
+                  <strong>{{ perk }}</strong>
                 </div>
               </li>
             </ul>
           </div>
 
           <!-- Organized by Club Card -->
-          <div class="episup-card widget-box">
+          <div class="episup-card widget-box" *ngIf="ev.clubName || ev.host">
             <div class="club-host-top">
-              <div class="club-crest-logo">ACM</div>
               <div>
-                <strong class="host-club-name">ACM Student Chapter</strong>
-                <span class="host-club-sub">Episup University Chapter #430</span>
-              </div>
-            </div>
-
-            <div class="host-club-details">
-              <div class="club-contact-line">
-                <mat-icon>email</mat-icon>
-                <span>acm&#64;episup.edu</span>
-              </div>
-              <div class="club-contact-line">
-                <mat-icon>forum</mat-icon>
-                <span>Join Episup ACM Discord</span>
-                <mat-icon class="ext-icon">open_in_new</mat-icon>
-              </div>
-              <div class="officer-line">
-                <span>Officer in Charge:</span>
-                <strong>Priya Sharma</strong>
+                <strong class="host-club-name">{{ ev.clubName || ev.host }}</strong>
+                <span class="host-club-sub">Organized by {{ ev.organizerName }}</span>
               </div>
             </div>
           </div>
 
           <!-- Host Administrative Console -->
-          <div class="episup-card widget-box admin-widget" *ngIf="auth.isAdmin() || auth.isClubAdmin() || auth.isFaculty() || true">
+          <div class="episup-card widget-box admin-widget" *ngIf="canManage()" data-testid="organizer-tools">
             <div class="admin-top-row">
               <span class="admin-title">HOST ADMINISTRATIVE CONSOLE</span>
-              <span class="badge-tag badge-neutral">Officer</span>
+              <span class="badge-tag badge-neutral">Organizer</span>
             </div>
             <div class="admin-btns-row">
-              <button class="btn-secondary btn-sm" routerLink="/events">
+              <button class="btn-secondary btn-sm" [routerLink]="['/events', ev.id, 'edit']">
                 <mat-icon>edit</mat-icon>
                 <span>Edit Event</span>
               </button>
@@ -1096,60 +972,193 @@ import { Event } from '../../../core/models';
   .text-purple { color: #7e22ce; }
   .text-amber { color: #d97706; }
   .text-secondary { color: var(--secondary); }
+
+  .state-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .rsvp-result {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin-bottom: 12px;
+    font-size: 0.875rem;
+    color: var(--secondary);
+  }
   `]
 })
 export class EventDetailComponent implements OnInit {
   private eventService = inject(EventService);
   private route = inject(ActivatedRoute);
+  private toast = inject(ToastService);
   auth = inject(AuthService);
 
   event = signal<Event | null>(null);
-  newQuestion = '';
+  /** `notFound` is a real answer from the server (or a route with no id); `error` is any other failure. */
+  view = signal<'loading' | 'ready' | 'notFound' | 'error'>('loading');
+  loadError = signal('');
+  /** True while the RSVP request is in flight; the button is disabled so a second click cannot double-register. */
+  submitting = signal(false);
 
-  agendaItems = [
-    { time: '09:00 AM', duration: '45 Min', title: 'Check-in, Warm Breakfast & Opening Keynote', location: 'Turing Auditorium', description: 'Badge collection, breakfast bar, and keynote lecture on "The Frontier of Agentic Reasoning Systems" by Dr. Marcus Vance.' },
-    { time: '10:00 AM', duration: '30 Min', title: 'Challenge Track Reveal & Team Formation', location: 'Center Arena', description: 'Three domain problem primers released. Solo attendees matched into cross-functional teams with assigned mentor pods.' },
-    { time: '10:30 AM', duration: '3.5 Hours', title: 'Intensive Hacking Sprint & Mentorship Office Hours', location: 'Active Sprint', description: 'Sprint window. Catered lunch served at 12:30 PM. Roaming mentors available for code review, architecture sanity, and deployment debugging.' },
-    { time: '02:00 PM', duration: '45 Min', title: 'Code Freeze, Submissions & Live Demos', location: 'Main Stage', description: 'Repository lock. Each team delivers a 3-minute technical pitch followed by a live technical run in UI simulation for judges.' },
-    { time: '03:00 PM', duration: '60 Min', title: 'Awards Ceremony & Research Mixer', location: 'Atrium', description: 'Announcement of track winners ($2,500 grand prize pool), CEU credential distribution, and networking with lab directors.' },
-  ];
+  /** The signed-in user's registration for this event, as the server last reported it. */
+  registration = computed(() => {
+    const ev = this.event();
+    return ev ? this.eventService.getUserRegistration(ev.id) : null;
+  });
 
-  speakers = [
-    { name: 'Dr. Marcus Vance', role: 'Associate Prof. of AI & Robotics', org: 'Episup University', avatarUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=120' },
-    { name: 'Elena Rostova', role: 'Principal Systems Architect', org: 'Anthropic Research', avatarUrl: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=120' },
-    { name: 'Priya Sharma', role: 'ACM President & B.S. Senior', org: 'EECS, Episup University', avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120' },
-  ];
+  /** Organizer tools: admins, the event's organizer, and officers of the hosting club. The server enforces the same. */
+  canManage = computed(() => {
+    const ev = this.event();
+    const user = this.auth.currentUser();
+    if (!ev || !user) return false;
+    return this.auth.isAdmin() || ev.organizerId === user.id || (!!ev.clubId && this.auth.canManageClub(ev.clubId));
+  });
 
-  async ngOnInit() {
-    const id = this.route.snapshot.paramMap.get('id') || 'evt-hackforge';
-    const evt = await this.eventService.getEvent(id);
-    this.event.set(evt);
+  private eventId: string | null = null;
+
+  async ngOnInit(): Promise<void> {
+    this.eventId = this.route.snapshot.paramMap.get('id');
+    await this.load();
   }
 
-  private toast = inject(ToastService);
+  retry(): Promise<void> {
+    this.view.set('loading');
+    return this.load();
+  }
 
-  confirmRsvp(): void {
-    this.toast.success('RSVP Confirmed!', 'Ticket pass #REG-8921 claimed for Episup Annual HackForge.');
+  private async load(): Promise<void> {
+    if (!this.eventId) {
+      this.view.set('notFound');
+      return;
+    }
+    try {
+      const evt = await this.eventService.getEvent(this.eventId);
+      if (!evt) {
+        this.event.set(null);
+        this.view.set('notFound');
+        return;
+      }
+      this.event.set(evt);
+      this.view.set('ready');
+    } catch (err) {
+      this.loadError.set(apiErrorMessage(err, 'The server could not be reached. Please try again.'));
+      this.view.set('error');
+      return;
+    }
+    if (this.auth.isAuthenticated()) {
+      // The register call is authoritative (it answers 409 when already registered); this only seeds the button state.
+      try {
+        await this.eventService.loadMyRegistrations();
+      } catch {
+        // Left as "not registered"; the server decides on click.
+      }
+    }
+  }
+
+  async confirmRsvp(): Promise<void> {
+    const ev = this.event();
+    if (!ev || this.submitting()) return;
+    this.submitting.set(true);
+    try {
+      const reg = await this.eventService.registerForEvent(ev.id);
+      if (reg.status === 'waitlisted') {
+        this.toast.info(
+          'Added to the waitlist',
+          reg.waitlistPosition ? `You are #${reg.waitlistPosition} on the waitlist for ${ev.title}.` : `You are on the waitlist for ${ev.title}.`,
+        );
+      } else {
+        this.toast.success('RSVP Confirmed!', `Ticket pass #${reg.ticketCode} claimed for ${ev.title}.`);
+      }
+      await this.refreshEvent(ev.id);
+    } catch (err) {
+      this.toast.error('Could not register', apiErrorMessage(err, 'Registration failed. Please try again.'));
+    } finally {
+      this.submitting.set(false);
+    }
+  }
+
+  /** The registration already succeeded; a failed re-read only leaves the counts one step behind. */
+  private async refreshEvent(id: string): Promise<void> {
+    try {
+      const fresh = await this.eventService.getEvent(id);
+      if (fresh) this.event.set(fresh);
+    } catch {
+      // Counts refresh on the next load.
+    }
+  }
+
+  categoryLabel(ev: Event): string {
+    return EventService.getCategoryLabel(ev.category).toUpperCase();
+  }
+
+  spotsLeft(ev: Event): number | null {
+    return ev.maxCapacity ? Math.max(ev.maxCapacity - ev.currentRegistrations, 0) : null;
+  }
+
+  fillPercent(ev: Event): number {
+    return ev.maxCapacity ? Math.min(100, Math.round((ev.currentRegistrations / ev.maxCapacity) * 100)) : 0;
   }
 
   addToCalendar(): void {
-    this.toast.info('Calendar Sync', 'Calendar invite (.ics) generated and added to your schedule.');
+    const ev = this.event();
+    if (!ev) return;
+    const stamp = (d: Date) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+    const text = (s: string) => s.replace(/[\\;,]/g, m => `\\${m}`).replace(/\r?\n/g, '\\n');
+    const ics = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//Campus Connect//EN',
+      'BEGIN:VEVENT',
+      `UID:${ev.id}@campus-connect`,
+      `DTSTAMP:${stamp(new Date())}`,
+      `DTSTART:${stamp(ev.startDate)}`,
+      `DTEND:${stamp(ev.endDate)}`,
+      `SUMMARY:${text(ev.title)}`,
+      `LOCATION:${text(ev.location)}`,
+      `DESCRIPTION:${text(ev.shortDescription ?? ev.description)}`,
+      'END:VEVENT',
+      'END:VCALENDAR',
+    ].join('\r\n');
+    this.download(`${ev.id}.ics`, 'text/calendar', ics);
+    this.toast.info('Calendar file ready', 'Open the downloaded .ics file to add this event to your calendar.');
   }
 
-  shareEvent(): void {
-    navigator.clipboard?.writeText(window.location.href);
-    this.toast.success('Link Copied', 'Direct event link copied to clipboard.');
-  }
-
-  exportCsv(): void {
-    this.toast.info('Export Started', 'Preparing and downloading verified attendee manifest CSV...');
-  }
-
-  submitQuestion(): void {
-    if (this.newQuestion.trim()) {
-      const q = this.newQuestion.trim();
-      this.toast.success('Question Posted', `Your question "${q}" was submitted to the organizers.`);
-      this.newQuestion = '';
+  async shareEvent(): Promise<void> {
+    try {
+      if (!navigator.clipboard) throw new Error('Clipboard unavailable');
+      await navigator.clipboard.writeText(window.location.href);
+      this.toast.success('Link Copied', 'Direct event link copied to clipboard.');
+    } catch {
+      this.toast.error('Could not copy link', 'Copy the address from your browser instead.');
     }
+  }
+
+  async exportCsv(): Promise<void> {
+    const ev = this.event();
+    if (!ev) return;
+    try {
+      const rows = await this.eventService.getEventRegistrations(ev.id);
+      const cell = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const csv = [
+        ['registrationId', 'userId', 'status', 'waitlistPosition', 'ticketCode', 'registeredAt', 'checkedInAt'].join(','),
+        ...rows.map(r => [r.id, r.userId, r.status, r.waitlistPosition, r.ticketCode, r.registeredAt.toISOString(), r.checkedInAt?.toISOString()].map(cell).join(',')),
+      ].join('\r\n');
+      this.download(`${ev.id}-registrations.csv`, 'text/csv', csv);
+      this.toast.success('Export Ready', `Downloaded ${rows.length} registrations.`);
+    } catch (err) {
+      this.toast.error('Export failed', apiErrorMessage(err, 'Could not load the attendee list.'));
+    }
+  }
+
+  private download(filename: string, mime: string, content: string): void {
+    const url = URL.createObjectURL(new Blob([content], { type: `${mime};charset=utf-8` }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
   }
 }

@@ -1,9 +1,11 @@
-import { Component, inject, signal, computed, OnInit } from '@angular/core';
+import { Component, inject, signal, computed, OnInit, DestroyRef } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { RouterModule, ActivatedRoute, Params } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { FormsModule } from '@angular/forms';
 import { EventService } from '../../core/services/event.service';
+import { apiErrorMessage } from '../../core/api/error-message';
 import { Event } from '../../core/models';
 
 @Component({
@@ -38,6 +40,11 @@ import { Event } from '../../core/models';
             <span>Create Event</span>
           </button>
         </div>
+      </div>
+
+      <div class="episup-card" role="alert" data-testid="events-load-error" *ngIf="loadError() as msg">
+        <strong>Could not load events.</strong> {{ msg }}
+        <button class="btn-ghost" (click)="load()">Try again</button>
       </div>
 
       <!-- Search & Filters Toolbar -->
@@ -770,8 +777,10 @@ import { Event } from '../../core/models';
 export class EventsComponent implements OnInit {
   private eventService = inject(EventService);
   private route = inject(ActivatedRoute);
+  private destroyRef = inject(DestroyRef);
 
   events = signal<Event[]>([]);
+  loadError = signal<string | null>(null);
   searchQuery = '';
   selectedCategory = '';
   selectedStatus = '';
@@ -791,15 +800,26 @@ export class EventsComponent implements OnInit {
   })();
 
   async ngOnInit() {
-    this.route.queryParams.subscribe((params: Params) => {
-      if (params['q']) {
-        this.searchQuery = params['q'];
-        this.applyFilters();
-      }
-    });
+    this.route.queryParams
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((params: Params) => {
+        if (params['q']) {
+          this.searchQuery = params['q'];
+          this.applyFilters();
+        }
+      });
 
-    const res = await this.eventService.getEvents();
-    this.events.set(res.data);
+    await this.load();
+  }
+
+  async load(): Promise<void> {
+    try {
+      const res = await this.eventService.getEvents();
+      this.events.set(res.data);
+      this.loadError.set(null);
+    } catch (err) {
+      this.loadError.set(apiErrorMessage(err, 'The server could not be reached.'));
+    }
     // The grid renders filteredEvents, so it must be seeded here; without
     // this the page loads events but always shows "0 Confirmed Events".
     this.applyFilters();
