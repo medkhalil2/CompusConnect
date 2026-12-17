@@ -2,6 +2,7 @@ import type { Types } from 'mongoose';
 import type { NotificationDto, NotificationPreferencesDto, NotificationType, PaginatedDto } from '@contract';
 import { ApiError } from '../../lib/api-error';
 import { Membership, Notification, Registration, User } from '../../models';
+import { emitToUser } from '../../realtime/socket';
 
 /** What a caller supplies; the service owns recipient, read state and timestamps. */
 export type NotificationInput = Omit<NotificationDto, 'id' | 'userId' | 'isRead' | 'readAt' | 'createdAt'>;
@@ -122,7 +123,16 @@ async function deliver(userIds: Iterable<string>, n: NotificationInput): Promise
       batch = users.filter((u) => u.preferences?.emailAll !== false && u.preferences?.[gate] !== false).map((u) => String(u._id));
     }
     if (batch.length === 0) continue;
-    await Notification.insertMany(batch.map((userId) => ({ userId, ...n })), { ordered: false });
+    const rows = await Notification.insertMany(batch.map((userId) => ({ userId, ...n })), { ordered: false });
+    // The rows are already persisted: a push that fails must never undo or fail the write.
+    try {
+      for (const row of rows) {
+        const dto = mapNotification(row.toObject() as unknown as NotificationRecord);
+        emitToUser(dto.userId, 'notification', dto);
+      }
+    } catch (err) {
+      console.error('notification push failed', err);
+    }
   }
 }
 
