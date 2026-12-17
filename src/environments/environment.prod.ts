@@ -1,7 +1,7 @@
 export const environment = {
   production: true,
-  apiBaseUrl: 'https://api.campusconnect.episup.edu/api',
-  wsUrl: 'wss://api.campusconnect.episup.edu/ws',
+  apiBaseUrl: '/api',
+  wsUrl: '/socket.io',
   features: {
     realtime: true,
     offline: true,

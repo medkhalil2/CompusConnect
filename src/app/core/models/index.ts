@@ -90,6 +90,8 @@ export interface EventRegistration {
   eventId: string;
   userId: string;
   status: 'confirmed' | 'waitlisted' | 'cancelled';
+  waitlistPosition?: number;
+  ticketCode?: string;
   registeredAt: Date;
   checkedInAt?: Date;
 }
@@ -116,6 +118,8 @@ export interface Club {
   meetingTime?: string;
   location?: string;
   isJoined?: boolean;
+  /** Viewer's membership role, when they are a member. */
+  myRole?: 'member' | 'officer' | 'president';
   researchFocusAreas?: { title: string; desc: string; icon: string }[];
   publications?: { title: string; badges: string[]; desc: string; linkText: string; icon: string }[];
   executiveBoard?: { name: string; role: string; yearMajor: string; avatarUrl: string }[];

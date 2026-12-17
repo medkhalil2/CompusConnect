@@ -65,8 +65,8 @@ export class RuntimeConfigService {
 
   private getDefaults(): AppConfig {
     return {
-      apiBaseUrl: 'http://localhost:3000/api',
-      wsUrl: 'ws://localhost:3000/ws',
+      apiBaseUrl: '/api',
+      wsUrl: '/socket.io',
       features: { realtime: false, offline: true },
       appName: 'CampusConnect',
       version: '0.1.0',

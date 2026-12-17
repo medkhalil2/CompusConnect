@@ -1,7 +1,7 @@
 export const environment = {
   production: false,
-  apiBaseUrl: 'https://api-staging.campusconnect.episup.edu/api',
-  wsUrl: 'wss://api-staging.campusconnect.episup.edu/ws',
+  apiBaseUrl: '/api',
+  wsUrl: '/socket.io',
   features: {
     realtime: true,
     offline: true,

@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, of, catchError, timeout } from 'rxjs';
+import { Observable, of, catchError, timeout, firstValueFrom } from 'rxjs';
 import { RuntimeConfigService } from '../config/runtime-config.service';
 
 export interface HealthCheckResult {
@@ -25,7 +25,7 @@ export class HealthCheckService {
   /** Perform comprehensive health check */
   async checkHealth(): Promise<HealthCheckResult> {
     const config = await this.runtimeConfig.load().toPromise();
-    const apiBaseUrl = config?.apiBaseUrl || 'http://localhost:3000/api';
+    const apiBaseUrl = config?.apiBaseUrl || '/api';
 
     const checks = await Promise.all([
       this.checkApi(apiBaseUrl),
@@ -53,13 +53,10 @@ export class HealthCheckService {
   /** Check API connectivity */
   private async checkApi(baseUrl: string): Promise<boolean> {
     try {
-      await this.http.get(`${baseUrl}/health`, { 
-        observe: 'response',
-        headers: { 'Cache-Control': 'no-cache' }
-      }).pipe(
-        timeout(5000),
-        catchError(() => of(null))
-      ).toPromise();
+      // A non-2xx status or a timeout rejects, so reaching the next line means the API answered.
+      await firstValueFrom(
+        this.http.get<unknown>(`${baseUrl}/health`, { headers: { 'Cache-Control': 'no-cache' } }).pipe(timeout(5000))
+      );
       return true;
     } catch {
       return false;
