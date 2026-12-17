@@ -18,8 +18,9 @@ RUN npm run build:prod
 # Production stage
 FROM nginx:alpine AS production
 
-# Copy nginx config
+# Copy nginx config. The header snippet lives outside conf.d, which nginx includes wholesale at http level.
 COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY nginx-security-headers.conf /etc/nginx/snippets/security-headers.conf
 
 # Copy built app from builder
 COPY --from=builder /app/dist/campus-connect-client/browser /usr/share/nginx/html

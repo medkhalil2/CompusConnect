@@ -150,6 +150,13 @@ jobs:
       packages: write
     steps:
       - uses: actions/checkout@v4
+      # nginx resolves the `api` upstream when it loads the config, hence --add-host; the mounts match the web image's COPYs.
+      - name: Check the nginx config with nginx itself
+        run: >-
+          docker run --rm --add-host api:127.0.0.1
+          -v "$PWD/nginx.conf:/etc/nginx/conf.d/default.conf:ro"
+          -v "$PWD/nginx-security-headers.conf:/etc/nginx/snippets/security-headers.conf:ro"
+          nginx:alpine nginx -t
       - uses: docker/setup-buildx-action@v3
       - name: Log in to the registry (push events only)
         if: github.event_name != 'pull_request'
