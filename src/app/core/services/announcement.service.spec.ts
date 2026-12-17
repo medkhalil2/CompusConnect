@@ -75,14 +75,15 @@ describe('AnnouncementService', () => {
 
   it('createAnnouncement posts ISO dates; updateAnnouncement sends null to clear an expiry; delete removes it', async () => {
     const created = service.createAnnouncement({
-      title: 'T', content: 'C', type: 'global', priority: 'normal',
-      authorId: 'x', authorName: 'x', authorRole: 'admin', isPinned: false,
+      title: 'T', content: 'C', type: 'global', priority: 'normal', isPinned: false,
       publishAt: new Date('2099-01-01T00:00:00.000Z'), expireAt: new Date('2099-02-01T00:00:00.000Z'),
     });
     const post = http.expectOne('/api/announcements');
     expect(post.request.method).toBe('POST');
-    expect(post.request.body.publishAt).toBe('2099-01-01T00:00:00.000Z');
-    expect(post.request.body.expireAt).toBe('2099-02-01T00:00:00.000Z');
+    expect(post.request.body).toEqual({
+      title: 'T', content: 'C', type: 'global', priority: 'normal', isPinned: false,
+      publishAt: '2099-01-01T00:00:00.000Z', expireAt: '2099-02-01T00:00:00.000Z',
+    });
     post.flush(annDto({ id: 'new' }));
     expect((await created).id).toBe('new');
 

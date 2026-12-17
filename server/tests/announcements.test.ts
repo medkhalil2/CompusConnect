@@ -210,4 +210,22 @@ describe('announcements', () => {
   it('requires authentication', async () => {
     expect((await testApp().get('/api/announcements')).status).toBe(401);
   });
+
+  it('accepts exactly the bodies the announcement form sends, and refuses the empty clubId it used to send', async () => {
+    const fac = await makeUser('faculty');
+    const officer = await makeUser();
+    const club = await makeClub(fac, [[officer, 'officer']]);
+    const event = await makeEvent(fac);
+    // The client's announcement-form spec pins these shapes: chosen fields only, ISO dates, ids only for their type.
+    const form = { title: 'Library hours', content: 'Open late', priority: 'normal', isPinned: false, publishAt: new Date().toISOString() };
+
+    const global = await post(fac.auth, { ...form, type: 'global' });
+    expect(global.status).toBe(201);
+    expect(global.body).not.toHaveProperty('clubId');
+    expect((await post(fac.auth, { ...form, type: 'event', eventId: event })).status).toBe(201);
+    expect((await post(officer.auth, { ...form, type: 'club', clubId: club })).status).toBe(201);
+
+    const legacy = await post(fac.auth, { ...form, type: 'global', clubId: '' });
+    expect(legacy.status).toBe(400);
+  });
 });

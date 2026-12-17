@@ -11,10 +11,20 @@ import { UserScoped, isNotFound, iso, seg, upsertById } from './service-support'
 const ALL = 100;
 
 /**
+ * What may be sent to create an announcement. The server sets the author; `clubId` belongs to a `club`
+ * announcement and `eventId` to an `event` one, and must be a real id when present.
+ */
+export type AnnouncementInput = Pick<Announcement, 'title' | 'content' | 'type' | 'priority' | 'isPinned' | 'publishAt'> &
+  Partial<Pick<Announcement, 'expireAt' | 'clubId' | 'eventId' | 'attachments'>>;
+
+/** What may change after publishing: the type, club and event are fixed at creation. */
+export type AnnouncementUpdate = Partial<Pick<Announcement, 'title' | 'content' | 'priority' | 'isPinned' | 'publishAt' | 'expireAt' | 'attachments'>>;
+
+/**
  * Dates become ISO strings. On update, an `expireAt` key holding no date clears the expiry, which is `null`
  * on the wire; on create the server accepts no null there, so an empty one is simply left out.
  */
-function toBody(data: Partial<Announcement>, clearable: boolean): Record<string, unknown> {
+function toBody(data: AnnouncementInput | AnnouncementUpdate, clearable: boolean): Record<string, unknown> {
   const { publishAt, expireAt, ...rest } = data;
   return {
     ...rest,
@@ -81,14 +91,14 @@ export class AnnouncementService {
     return items;
   }
 
-  async createAnnouncement(announcementData: Omit<Announcement, 'id' | 'createdAt' | 'updatedAt'>): Promise<Announcement> {
+  async createAnnouncement(input: AnnouncementInput): Promise<Announcement> {
     const uid = this.uid();
-    const item = toAnnouncement(await firstValueFrom(this.api.post<AnnouncementDto>('/announcements', toBody(announcementData, false))));
+    const item = toAnnouncement(await firstValueFrom(this.api.post<AnnouncementDto>('/announcements', toBody(input, false))));
     this.remember([item], uid);
     return item;
   }
 
-  async updateAnnouncement(id: string, updates: Partial<Announcement>): Promise<Announcement> {
+  async updateAnnouncement(id: string, updates: AnnouncementUpdate): Promise<Announcement> {
     const uid = this.uid();
     const item = toAnnouncement(await firstValueFrom(this.api.patch<AnnouncementDto>(`/announcements/${seg(id)}`, toBody(updates, true))));
     this.remember([item], uid);
