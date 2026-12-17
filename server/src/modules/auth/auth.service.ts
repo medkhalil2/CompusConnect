@@ -7,6 +7,7 @@ import { BCRYPT_COST } from '../../lib/password';
 import { issueTokenPair, revokeAllForUser } from '../../lib/tokens';
 import { getClubRoles } from '../../middleware/require-club-role';
 import { Club, Membership, Notification, RefreshToken, Registration, User } from '../../models';
+import { recordAudit } from '../audit/audit.service';
 import { cancelActive } from '../registrations/registrations.service';
 import type { LoginInput, PasswordInput, ProfileInput, RegisterInput } from './auth.schema';
 
@@ -94,9 +95,11 @@ export async function changePassword(userId: string, input: PasswordInput): Prom
  * No transactions, so the writes are ordered to fail safe: the sole-president check precedes every
  * write; registrations go through the same `cancelActive` as a user-initiated cancel, so seats are
  * released and waitlisters promoted by one implementation; the user row goes last so a retry can
- * finish the job.
+ * finish the job, and the `iam` audit entry follows only the request that actually removed it.
  */
 export async function deleteAccount(userId: string): Promise<void> {
+  // Read before anything is deleted: the audit entry written at the end must still name the account.
+  const self = await User.findById(userId).select('email firstName lastName').lean();
   const presidentships = await Membership.find({ userId, role: 'president', status: 'active' }).select('clubId').lean();
   const clubIds = new Set(presidentships.map((m) => String(m.clubId)));
   for (const c of await Club.find({ presidentId: userId }).select('_id').lean()) clubIds.add(String(c._id));
@@ -131,14 +134,25 @@ export async function deleteAccount(userId: string): Promise<void> {
     }
   }
 
-  for (const m of await Membership.find({ userId }).select('clubId status').lean()) {
-    const removed = await Membership.deleteOne({ _id: m._id });
-    if (removed.deletedCount === 1 && m.status === 'active') {
-      await Club.updateOne({ _id: m.clubId, memberCount: { $gt: 0 } }, { $inc: { memberCount: -1 } });
-    }
+  // One row per delete, and the counter follows the status the row had when it was removed, as `leave` does: a
+  // request approved after an earlier read would otherwise be deleted as active without lowering memberCount.
+  for (;;) {
+    const m = await Membership.findOneAndDelete({ userId }).select('clubId status').lean();
+    if (!m) break;
+    if (m.status === 'active') await Club.updateOne({ _id: m.clubId, memberCount: { $gt: 0 } }, { $inc: { memberCount: -1 } });
   }
 
   await RefreshToken.deleteMany({ userId });
   await Notification.deleteMany({ userId });
-  await User.deleteOne({ _id: userId });
+  const removed = await User.deleteOne({ _id: userId });
+  // `recordAuditAs` would look the actor up in the row just deleted, so the name read first is passed instead.
+  if (removed.deletedCount === 1 && self) {
+    await recordAudit(
+      { id: userId, name: `${self.firstName} ${self.lastName}` },
+      'user.delete',
+      { type: 'user', id: userId },
+      `Deleted own account ${self.email}`,
+      'iam',
+    );
+  }
 }

@@ -1,11 +1,11 @@
 import bcrypt from 'bcryptjs';
 import express from 'express';
 import request from 'supertest';
-import { Types } from 'mongoose';
+import mongoose, { Types } from 'mongoose';
 import { requireAuth } from '../src/middleware/auth';
 import { errorHandler } from '../src/middleware/error-handler';
 import { sha256, signAccessToken } from '../src/lib/tokens';
-import { Club, Event, Membership, Registration, RefreshToken, User } from '../src/models';
+import { AuditLog, Club, Event, Membership, Registration, RefreshToken, User } from '../src/models';
 import { BCRYPT_COST } from '../src/lib/password';
 import { loginLimiterStore, passwordLimiterStore } from '../src/modules/auth/auth.routes';
 import { testApp } from './helpers/app';
@@ -336,6 +336,55 @@ describe('auth', () => {
     expect(del.body.message).toContain('Robotics');
     expect(del.body.message).not.toContain('Chess');
     expect(await User.countDocuments({ _id: user._id })).toBe(1);
+    expect(await AuditLog.countDocuments()).toBe(0); // a refused deletion is not audited
+  });
+
+  it('DELETE /api/auth/account records an iam audit entry that still names the deleted account', async () => {
+    const user = await makeUser();
+    const { agent, res } = await login('someone@episup.edu');
+    const del = await agent.delete('/api/auth/account').set('Authorization', `Bearer ${res.body.accessToken}`);
+    expect(del.status).toBe(204);
+
+    const rows = await AuditLog.find({}).lean();
+    expect(rows.map((r) => [r.action, r.category, r.targetType, r.targetId, String(r.actorId), r.actorName])).toEqual([
+      ['user.delete', 'iam', 'user', String(user._id), String(user._id), 'Some One'],
+    ]);
+    expect(rows[0]!.summary).toContain('someone@episup.edu');
+  });
+
+  it('DELETE /api/auth/account lowers memberCount for a join request approved while the account is being deleted', async () => {
+    const user = await makeUser();
+    const owner = await makeUser({ email: 'owner@episup.edu' });
+    const club = await makeClub('Chess', owner._id);
+    await Club.updateOne({ _id: club._id }, { memberCount: 1 });
+    const pending = await Membership.create({ clubId: club._id, userId: user._id, role: 'member', status: 'pending' });
+    const { agent, res } = await login('someone@episup.edu');
+
+    // An officer's approval lands just before the row is deleted, written the way `decideMember` writes it:
+    // the seat is claimed in memberCount first, then the row turns active.
+    const exec = mongoose.Query.prototype.exec;
+    let approved = false;
+    const spy = jest.spyOn(mongoose.Query.prototype, 'exec').mockImplementation(async function (this: mongoose.Query<unknown, unknown>) {
+      // `op` is set on every query at runtime (deleteOne, findOneAndDelete...) but is not in Mongoose's typings.
+      const op = 'op' in this && typeof this.op === 'string' ? this.op : '';
+      if (!approved && this.model.modelName === 'Membership' && /delete/i.test(op)) {
+        approved = true;
+        await Club.updateOne({ _id: club._id }, { $inc: { memberCount: 1 } });
+        await Membership.updateOne({ _id: pending._id, status: 'pending' }, { $set: { status: 'active' } });
+      }
+      return exec.call(this);
+    });
+    try {
+      const del = await agent.delete('/api/auth/account').set('Authorization', `Bearer ${res.body.accessToken}`);
+      expect(del.status).toBe(204);
+    } finally {
+      spy.mockRestore();
+    }
+
+    expect(approved).toBe(true);
+    expect(await Membership.countDocuments({ userId: user._id })).toBe(0);
+    // Only the owner is left: the approved row was deleted as the active row it had become.
+    expect((await Club.findById(club._id).lean())!.memberCount).toBe(1);
   });
 
   it('DELETE /api/auth/account promotes the first waitlister into the seat the deleted user held on a full event', async () => {

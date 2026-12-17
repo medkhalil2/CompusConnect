@@ -134,6 +134,32 @@ describe('admin', () => {
     expect(await Membership.countDocuments({ clubId: pending })).toBe(1);
   });
 
+  it('leaves no president membership behind when the club is deleted while its approval is in flight', async () => {
+    const admin = await makeUser('admin');
+    const creator = await makeUser();
+    const pending = await makeClub(creator);
+    // The creator's deleteClub passed its checks while the club was pending; its writes land after the admin's
+    // claim and before the president row is inserted.
+    const create = Membership.create.bind(Membership) as (doc: object) => Promise<unknown>;
+    const spy = jest.spyOn(Membership, 'create').mockImplementationOnce((async (doc: object) => {
+      await Club.deleteOne({ _id: pending });
+      await Membership.deleteMany({ clubId: pending });
+      return create(doc);
+    }) as never);
+    try {
+      const res = await decide(admin.auth, pending, { status: 'approved' });
+      expect(res.status).toBe(404);
+    } finally {
+      spy.mockRestore();
+    }
+
+    expect(await Membership.countDocuments({ clubId: pending })).toBe(0);
+    expect(await Notification.countDocuments({ userId: creator.id })).toBe(0);
+    expect(await AuditLog.countDocuments()).toBe(0);
+    // The creator is not left "the only president of" a club that no longer exists.
+    expect((await testApp().delete('/api/auth/account').set('Authorization', creator.auth)).status).toBe(204);
+  });
+
   it('rejects a club with a reason, notifies the creator, and allows resubmission back to pending', async () => {
     const admin = await makeUser('admin');
     const creator = await makeUser();

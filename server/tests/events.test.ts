@@ -1,6 +1,6 @@
 import { Types } from 'mongoose';
 import { signAccessToken } from '../src/lib/tokens';
-import { Club, Event, Membership, Notification, Registration, User } from '../src/models';
+import { AuditLog, Club, Event, Membership, Notification, Registration, User } from '../src/models';
 import { testApp } from './helpers/app';
 import { withDb } from './helpers/db';
 import '../src/db/plugins';
@@ -283,6 +283,22 @@ describe('events', () => {
     expect(mine.body.ticketCode).toBe('T-A');
     const waiting = await testApp().get(`/api/events/${ev.id}`).set('Authorization', c.auth);
     expect(waiting.body.ticketCode).toBeUndefined();
+  });
+
+  it('records a governance audit entry when an admin deletes an event, and none when its organizer does', async () => {
+    const admin = await makeUser('admin');
+    const org = await makeUser('faculty');
+    const gala = await makeEvent(org.id, { title: 'Spring Gala' });
+    const own = await makeEvent(org.id);
+    expect((await testApp().delete(`/api/events/${own.id}`).set('Authorization', org.auth)).status).toBe(204);
+    expect((await testApp().delete(`/api/events/${gala.id}`).set('Authorization', admin.auth)).status).toBe(204);
+
+    const rows = await AuditLog.find({}).lean();
+    expect(rows.map((r) => [r.action, r.category, r.targetType, r.targetId, String(r.actorId)])).toEqual([
+      ['event.delete', 'governance', 'event', gala.id, admin.id],
+    ]);
+    expect(rows[0]!.summary).toContain('Spring Gala');
+    expect(await Event.countDocuments({ _id: { $in: [gala._id, own._id] } })).toBe(0);
   });
 
   it('returns dates as ISO strings in the response body', async () => {

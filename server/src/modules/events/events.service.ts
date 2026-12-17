@@ -3,6 +3,7 @@ import type { EventDto, EventStatusLabel, PaginatedDto } from '@contract';
 import { ApiError } from '../../lib/api-error';
 import { getClubRoles } from '../../middleware';
 import { Club, Event, Registration, User } from '../../models';
+import { recordAuditAs } from '../audit/audit.service';
 import { notify, notifyRegistrants } from '../notifications/notifications.service';
 import type { CreateEventInput, ListEventsQuery, UpdateEventInput } from './events.schema';
 
@@ -341,6 +342,10 @@ export async function promoteWaitlisted(event: Pick<EventRecord, '_id' | 'title'
 export async function deleteEvent(id: string, viewer: Viewer): Promise<void> {
   const { event } = await loadVisibleEvent(id, viewer);
   if (!(await canManage(event, viewer))) throw ApiError.forbidden('FORBIDDEN');
-  await Event.deleteOne({ _id: event._id });
+  const removed = await Event.deleteOne({ _id: event._id });
   await Registration.deleteMany({ eventId: event._id });
+  // An admin's deletion is a governance action; of two concurrent deletes, only the one that removed the row records it.
+  if (viewer.role === 'admin' && removed.deletedCount === 1) {
+    await recordAuditAs(viewer.id, 'event.delete', { type: 'event', id: String(event._id) }, `Deleted event "${event.title}"`, 'governance');
+  }
 }

@@ -156,12 +156,19 @@ export async function decideClub(id: string, input: ApprovalInput, admin: Admin)
     { new: true },
   ).lean<ClubRecord>();
   if (!club) return failedDecision(id);
+  let president;
   try {
-    await Membership.create({ clubId: club._id, userId: club.createdBy, role: 'president', status: 'active' });
+    president = await Membership.create({ clubId: club._id, userId: club.createdBy, role: 'president', status: 'active' });
   } catch (err) {
     // Return the claim: the club goes back to the queue rather than sitting approved with no president.
     await Club.updateOne({ _id: club._id, approvalStatus: 'approved' }, { $set: { approvalStatus: 'pending' }, $inc: { memberCount: -1 } });
     throw err;
+  }
+  // As in `join`: a delete landing between the claim and the insert has already swept the club's memberships, so
+  // this row would be an orphan presidency that blocks the creator's account deletion for good.
+  if (!(await Club.exists({ _id: club._id }))) {
+    await Membership.deleteOne({ _id: president._id });
+    throw ApiError.notFound('NOT_FOUND', 'Club not found');
   }
   await notify([String(club.createdBy)], {
     type: 'system',
