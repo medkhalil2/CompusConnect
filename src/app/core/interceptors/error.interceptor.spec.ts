@@ -105,18 +105,17 @@ describe('ErrorInterceptor', () => {
     );
   });
 
-  it('should logout and redirect on 401 for non-auth endpoints', () => {
-    httpClient.get('/api/test').subscribe({
-      error: (err) => {
-        expect(err.status).toBe(401);
-      },
-    });
+  it('leaves a 401 to the auth interceptor: no logout, no redirect, no toast', () => {
+    const error = jest.fn();
+    httpClient.get('/api/test').subscribe({ error });
 
     const req = httpTestingController.expectOne('/api/test');
     req.flush({ message: 'Unauthorized' }, { status: 401, statusText: 'Unauthorized' });
 
-    expect(authService.logout).toHaveBeenCalled();
-    expect(router.navigate).toHaveBeenCalledWith(['/auth/login']);
+    expect(error.mock.calls[0][0].status).toBe(401);
+    expect(authService.logout).not.toHaveBeenCalled();
+    expect(router.navigate).not.toHaveBeenCalled();
+    expect(snackBar.open).not.toHaveBeenCalled();
   });
 
   it('should not logout on 401 for auth endpoints', () => {
@@ -130,6 +129,7 @@ describe('ErrorInterceptor', () => {
     req.flush({ message: 'Invalid credentials' }, { status: 401, statusText: 'Unauthorized' });
 
     expect(authService.logout).not.toHaveBeenCalled();
+    expect(snackBar.open).not.toHaveBeenCalled();
   });
 
   it('should show permission denied message for 403', () => {

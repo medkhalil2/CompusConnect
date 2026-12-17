@@ -4,7 +4,7 @@ import { Router, RouterModule, ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { AuthService } from '../../../core/services/auth.service';
-import { MOCK_USERS } from '../../../core/services/mock-data';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { UserRole } from '../../../core/models';
 
 @Component({
@@ -871,6 +871,7 @@ export class LoginComponent {
   private auth = inject(AuthService);
   private router = inject(Router);
   private route = inject(ActivatedRoute);
+  private snackBar = inject(MatSnackBar);
 
   email = 'student@episup.edu';
   password = '••••••••';
@@ -899,18 +900,18 @@ export class LoginComponent {
   }
 
   async handleLogin(): Promise<void> {
-    this.signIn();
-  }
-
-  handleSso(): void {
-    this.signIn();
-  }
-
-  private signIn(): void {
-    const matchedUser = MOCK_USERS.find(u => u.email === this.email) || MOCK_USERS[0];
-    this.auth.selectPersona(matchedUser);
+    try {
+      await this.auth.login({ email: this.email, password: this.password, rememberMe: this.rememberMe });
+    } catch {
+      this.snackBar.open(this.auth.error() ?? 'Sign in failed', 'OK', { duration: 5000 });
+      return;
+    }
     // Return the user to whatever the auth guard interrupted, if anything.
     const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
     this.router.navigateByUrl(returnUrl || '/dashboard');
+  }
+
+  handleSso(): void {
+    this.snackBar.open('Single sign-on is not available.', 'OK', { duration: 5000 });
   }
 }

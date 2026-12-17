@@ -8,15 +8,11 @@ import {
 } from '@angular/common/http';
 import { Observable, throwError } from 'rxjs';
 import { catchError } from 'rxjs/operators';
-import { AuthService } from '../services/auth.service';
 import { LoggerService } from '../logging/logger.service';
-import { Router } from '@angular/router';
 import { MatSnackBar } from '@angular/material/snack-bar';
 @Injectable()
 export class ErrorInterceptor implements HttpInterceptor {
-  private auth = inject(AuthService);
   private logger = inject(LoggerService);
-  private router = inject(Router);
   private snackBar = inject(MatSnackBar);
 
   intercept(req: HttpRequest<unknown>, next: HttpHandler): Observable<HttpEvent<unknown>> {
@@ -40,12 +36,9 @@ export class ErrorInterceptor implements HttpInterceptor {
             userMessage = this.extractErrorMessage(error) || 'Invalid request';
             break;
           case 401:
-            if (!this.isAuthEndpoint(req.url)) {
-              this.auth.logout();
-              this.router.navigate(['/auth/login']);
-              userMessage = 'Session expired. Please sign in again.';
-            }
-            break;
+            // The auth interceptor owns 401: it refreshes and replays, and signs out if that fails.
+            // Anonymous bootstrap and a wrong password are expected answers, not toast-worthy errors.
+            return throwError(() => error);
           case 403:
             userMessage = 'You do not have permission to perform this action.';
             break;
@@ -80,10 +73,6 @@ export class ErrorInterceptor implements HttpInterceptor {
         return throwError(() => error);
       })
     );
-  }
-
-  private isAuthEndpoint(url: string): boolean {
-    return url.includes('/api/auth/');
   }
 
   private extractErrorMessage(error: HttpErrorResponse): string | null {

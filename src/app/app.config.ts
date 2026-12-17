@@ -1,18 +1,16 @@
 import { ApplicationConfig, provideZoneChangeDetection, ErrorHandler, APP_INITIALIZER } from '@angular/core';
 import { provideRouter } from '@angular/router';
-import { provideHttpClient, withInterceptorsFromDi, HTTP_INTERCEPTORS } from '@angular/common/http';
+import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { provideServiceWorker } from '@angular/service-worker';
 import { environment } from '../environments/environment';
 
 import { routes } from './app.routes';
 import { GlobalErrorHandler } from './core/error-handler/global-error-handler';
-import { AuthInterceptor } from './core/interceptors/auth.interceptor';
-import { LoadingInterceptor } from './core/interceptors/loading.interceptor';
-import { ErrorInterceptor } from './core/interceptors/error.interceptor';
-import { RetryTimeoutInterceptor } from './core/interceptors/retry-timeout.interceptor';
+import { httpInterceptorProviders } from './core/interceptors';
 import { RuntimeConfigService } from './core/config/runtime-config.service';
 import { BackgroundSyncService } from './core/services/background-sync.service';
+import { AuthService } from './core/services/auth.service';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -25,14 +23,18 @@ export const appConfig: ApplicationConfig = {
       registrationStrategy: 'registerWhenStable:30000'
     }),
     { provide: ErrorHandler, useClass: GlobalErrorHandler },
-    { provide: HTTP_INTERCEPTORS, useClass: AuthInterceptor, multi: true },
-    { provide: HTTP_INTERCEPTORS, useClass: LoadingInterceptor, multi: true },
-    { provide: HTTP_INTERCEPTORS, useClass: ErrorInterceptor, multi: true },
-    { provide: HTTP_INTERCEPTORS, useClass: RetryTimeoutInterceptor, multi: true },
+    ...httpInterceptorProviders,
     {
       provide: APP_INITIALIZER,
       useFactory: (config: RuntimeConfigService) => () => config.load().toPromise(),
       deps: [RuntimeConfigService],
+      multi: true
+    },
+    {
+      // Restores the session from the refresh cookie before the first route guard runs; never rejects.
+      provide: APP_INITIALIZER,
+      useFactory: (auth: AuthService) => () => auth.bootstrap(),
+      deps: [AuthService],
       multi: true
     },
     {

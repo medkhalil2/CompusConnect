@@ -497,9 +497,12 @@ export class SettingsComponent {
       this.accountForm.get('currentPassword')?.markAsTouched();
       return;
     }
+    if (newEmail) {
+      this.snackBar.open('Email address cannot be changed.', 'OK', { duration: 3000 });
+      return;
+    }
     try {
-      // Prototype: password is not stored; only the email change is persisted.
-      if (newEmail) await this.auth.updateProfile({ email: newEmail });
+      if (newPassword) await this.auth.changePassword(currentPassword, newPassword);
       this.accountForm.reset({
         currentEmail: this.auth.currentUser()?.email || '',
         newEmail: '',

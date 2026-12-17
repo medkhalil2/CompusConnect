@@ -2,6 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, of, catchError, timeout, firstValueFrom } from 'rxjs';
 import { RuntimeConfigService } from '../config/runtime-config.service';
+import { AuthService } from './auth.service';
 
 export interface HealthCheckResult {
   status: 'healthy' | 'degraded' | 'unhealthy';
@@ -19,7 +20,8 @@ export interface HealthCheckResult {
 export class HealthCheckService {
   constructor(
     private http: HttpClient,
-    private runtimeConfig: RuntimeConfigService
+    private runtimeConfig: RuntimeConfigService,
+    private auth: AuthService
   ) {}
 
   /** Perform comprehensive health check */
@@ -65,15 +67,7 @@ export class HealthCheckService {
 
   /** Check authentication status */
   private async checkAuth(): Promise<boolean> {
-    try {
-      const tokens = localStorage.getItem('cc_tokens');
-      if (!tokens) return false;
-      
-      const parsed = JSON.parse(tokens);
-      return !!parsed.accessToken && !!parsed.refreshToken;
-    } catch {
-      return false;
-    }
+    return this.auth.isAuthenticated();
   }
 
   /** Check localStorage availability */

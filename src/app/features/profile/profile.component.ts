@@ -762,8 +762,8 @@ export class ProfileComponent {
     if (this.profileForm.invalid) return;
     this.saving.set(true);
     try {
-      const { firstName, lastName, email, emailNotifications } = this.profileForm.value;
-      await this.auth.updateProfile({ firstName, lastName, email });
+      const { firstName, lastName, emailNotifications } = this.profileForm.value;
+      await this.auth.updateProfile({ firstName, lastName });
       localStorage.setItem(
         `cc_settings_${this.auth.currentUser()?.id}_emailNotifications`,
         emailNotifications,
