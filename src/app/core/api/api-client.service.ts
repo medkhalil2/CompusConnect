@@ -23,6 +23,11 @@ export class ApiClient {
     return this.http.patch<T>(BASE + path, body ?? {}, { withCredentials: true });
   }
 
+  /** A file the server streams (the CSV exports). The interceptors still attach the token. */
+  getBlob(path: string): Observable<Blob> {
+    return this.http.get(BASE + path, { responseType: 'blob', withCredentials: true });
+  }
+
   del<T>(path: string): Observable<T> {
     return this.http.delete<T>(BASE + path, { withCredentials: true });
   }

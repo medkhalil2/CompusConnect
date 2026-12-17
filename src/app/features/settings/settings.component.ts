@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
 import { MatCardModule } from '@angular/material/card';
@@ -7,11 +7,17 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
-import { MatSlideToggleModule, MatSlideToggleChange } from '@angular/material/slide-toggle';
+import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatTabsModule } from '@angular/material/tabs';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { AuthService } from '../../core/services/auth.service';
+import { EventService } from '../../core/services/event.service';
+import { ClubService } from '../../core/services/club.service';
+import { NotificationService } from '../../core/services/notification.service';
+import { downloadFile } from '../../core/services/download';
+import { apiErrorCode, apiErrorMessage } from '../../core/api/error-message';
+import { Notification } from '../../core/models';
 
 @Component({
   selector: 'app-settings',
@@ -40,13 +46,17 @@ import { AuthService } from '../../core/services/auth.service';
       <mat-tab label="Notifications">
         <div class="tab-content">
           <form [formGroup]="notificationForm" class="settings-form">
-            <h3>Email Notifications</h3>
+            <h3>Notification Preferences</h3>
+            <p class="setting-note">
+              Registration receipts, event changes and cancellations, club membership decisions, announcements and
+              emergency notices are always delivered. These switches control the three kinds below.
+            </p>
             <mat-card appearance="outlined" class="setting-card">
               <mat-card-content>
                 <div class="setting-row">
                   <div class="setting-info">
                     <h4>All Notifications</h4>
-                    <p>Receive email for every notification</p>
+                    <p>Master switch for event reminders, club announcements and waitlist promotions</p>
                   </div>
                   <mat-slide-toggle formControlName="emailAll" color="primary"></mat-slide-toggle>
                 </div>
@@ -58,7 +68,7 @@ import { AuthService } from '../../core/services/auth.service';
                 <div class="setting-row">
                   <div class="setting-info">
                     <h4>Event Reminders</h4>
-                    <p>Get reminded 1 hour before events you registered for</p>
+                    <p>Get reminded before events you registered for</p>
                   </div>
                   <mat-slide-toggle formControlName="emailEventReminders" color="primary"></mat-slide-toggle>
                 </div>
@@ -70,7 +80,7 @@ import { AuthService } from '../../core/services/auth.service';
                 <div class="setting-row">
                   <div class="setting-info">
                     <h4>Club Announcements</h4>
-                    <p>Email when clubs you joined post announcements</p>
+                    <p>Notify me when clubs I joined post announcements</p>
                   </div>
                   <mat-slide-toggle formControlName="emailClubAnnouncements" color="primary"></mat-slide-toggle>
                 </div>
@@ -82,40 +92,15 @@ import { AuthService } from '../../core/services/auth.service';
                 <div class="setting-row">
                   <div class="setting-info">
                     <h4>Waitlist Promotions</h4>
-                    <p>Email when you move off a waitlist</p>
+                    <p>Notify me when I move off a waitlist</p>
                   </div>
                   <mat-slide-toggle formControlName="emailWaitlist" color="primary"></mat-slide-toggle>
                 </div>
               </mat-card-content>
             </mat-card>
 
-            <mat-card appearance="outlined" class="setting-card">
-              <mat-card-content>
-                <div class="setting-row">
-                  <div class="setting-info">
-                    <h4>Weekly Digest</h4>
-                    <p>Summary of upcoming events every Monday</p>
-                  </div>
-                  <mat-slide-toggle formControlName="emailDigest" color="primary"></mat-slide-toggle>
-                </div>
-              </mat-card-content>
-            </mat-card>
-
-            <h3 style="margin-top: 24px;">Push Notifications</h3>
-            <mat-card appearance="outlined" class="setting-card">
-              <mat-card-content>
-                <div class="setting-row">
-                  <div class="setting-info">
-                    <h4>Enable Push</h4>
-                    <p>Receive real-time notifications in browser</p>
-                  </div>
-                  <mat-slide-toggle formControlName="pushEnabled" color="primary" (change)="togglePush($event)"></mat-slide-toggle>
-                </div>
-              </mat-card-content>
-            </mat-card>
-
             <div class="form-actions">
-              <button mat-raised-button color="primary" (click)="saveNotifications()">
+              <button mat-raised-button color="primary" type="button" (click)="saveNotifications()" [disabled]="savingNotifications">
                 Save Notification Settings
               </button>
             </div>
@@ -167,53 +152,16 @@ import { AuthService } from '../../core/services/auth.service';
         </div>
       </mat-tab>
 
-      <mat-tab label="Privacy">
+      <mat-tab label="Data">
         <div class="tab-content">
-          <form [formGroup]="privacyForm" class="settings-form">
-            <h3>Profile Visibility</h3>
-            <mat-card appearance="outlined" class="setting-card">
-              <mat-card-content>
-                <div class="setting-row">
-                  <div class="setting-info">
-                    <h4>Show Profile to Public</h4>
-                    <p>Allow others to view your profile and clubs</p>
-                  </div>
-                  <mat-slide-toggle formControlName="publicProfile" color="primary"></mat-slide-toggle>
-                </div>
-              </mat-card-content>
-            </mat-card>
-
-            <mat-card appearance="outlined" class="setting-card">
-              <mat-card-content>
-                <div class="setting-row">
-                  <div class="setting-info">
-                    <h4>Show Event Registrations</h4>
-                    <p>Display your registered events on your profile</p>
-                  </div>
-                  <mat-slide-toggle formControlName="showEvents" color="primary"></mat-slide-toggle>
-                </div>
-              </mat-card-content>
-            </mat-card>
-
-            <mat-card appearance="outlined" class="setting-card">
-              <mat-card-content>
-                <div class="setting-row">
-                  <div class="setting-info">
-                    <h4>Show Club Memberships</h4>
-                    <p>Display clubs you've joined on your profile</p>
-                  </div>
-                  <mat-slide-toggle formControlName="showClubs" color="primary"></mat-slide-toggle>
-                </div>
-              </mat-card-content>
-            </mat-card>
-
-            <h3 style="margin-top: 24px;">Data</h3>
+          <div class="settings-form">
+            <h3>Your Data</h3>
             <mat-card appearance="outlined" class="setting-card">
               <mat-card-content>
                 <div class="setting-actions">
                   <div>
                     <h4>Download Your Data</h4>
-                    <p>Export all your account data as JSON</p>
+                    <p>Download your profile, registrations, clubs and notifications as JSON</p>
                   </div>
                   <button mat-stroked-button (click)="exportData()">
                     <mat-icon>download</mat-icon>
@@ -238,12 +186,7 @@ import { AuthService } from '../../core/services/auth.service';
               </mat-card-content>
             </mat-card>
 
-            <div class="form-actions">
-              <button mat-raised-button color="primary" (click)="savePrivacy()">
-                Save Privacy Settings
-              </button>
-            </div>
-          </form>
+          </div>
         </div>
       </mat-tab>
 
@@ -256,20 +199,15 @@ import { AuthService } from '../../core/services/auth.service';
               <input matInput type="email" formControlName="currentEmail" readonly>
             </mat-form-field>
 
-            <mat-form-field appearance="outline" class="full-width">
-              <mat-label>New Email</mat-label>
-              <input matInput type="email" formControlName="newEmail">
-              @if (accountForm.get('newEmail')?.hasError('email')) {
-                <mat-error>Invalid email format</mat-error>
-              }
-            </mat-form-field>
-
             <mat-divider style="margin: 16px 0;"></mat-divider>
 
             <h3>Change Password</h3>
             <mat-form-field appearance="outline" class="full-width">
               <mat-label>Current Password</mat-label>
               <input matInput type="password" formControlName="currentPassword">
+              @if (accountForm.get('currentPassword')?.hasError('wrongPassword')) {
+                <mat-error>Current password is incorrect</mat-error>
+              }
             </mat-form-field>
 
             <mat-form-field appearance="outline" class="full-width">
@@ -289,8 +227,8 @@ import { AuthService } from '../../core/services/auth.service';
             </mat-form-field>
 
             <div class="form-actions">
-              <button mat-raised-button color="primary" (click)="saveAccount()" [disabled]="accountForm.invalid">
-                Save Account Changes
+              <button mat-raised-button color="primary" type="button" (click)="saveAccount()" [disabled]="accountForm.invalid">
+                Change Password
               </button>
             </div>
           </form>
@@ -353,6 +291,12 @@ import { AuthService } from '../../core/services/auth.service';
     font-size: 1.125rem;
     font-weight: 600;
     color: #1f2937;
+  }
+
+  .setting-note {
+    margin: 0 0 12px;
+    color: #6b7280;
+    font-size: 0.875rem;
   }
 
   .setting-card {
@@ -422,48 +366,46 @@ import { AuthService } from '../../core/services/auth.service';
   }
   `],
 })
-export class SettingsComponent {
+export class SettingsComponent implements OnInit {
   auth = inject(AuthService);
   fb = inject(FormBuilder);
   snackBar = inject(MatSnackBar);
+  private readonly notificationService = inject(NotificationService);
+  private readonly eventService = inject(EventService);
+  private readonly clubService = inject(ClubService);
 
   notificationForm: FormGroup;
   appearanceForm: FormGroup;
-  privacyForm: FormGroup;
   accountForm: FormGroup;
+  savingNotifications = false;
 
   constructor() {
+    // Mirrors the server's preference gates; the values are loaded from the server in `ngOnInit`.
     this.notificationForm = this.fb.group({
       emailAll: [true],
       emailEventReminders: [true],
       emailClubAnnouncements: [true],
       emailWaitlist: [true],
-      emailDigest: [false],
-      pushEnabled: [false],
     });
 
+    // Appearance is a property of this browser, not of the account, so it stays in local storage.
     this.appearanceForm = this.fb.group({
       theme: ['system'],
       compactMode: [false],
     });
 
-    this.privacyForm = this.fb.group({
-      publicProfile: [true],
-      showEvents: [true],
-      showClubs: [true],
-    });
-
     this.accountForm = this.fb.group({
       currentEmail: [this.auth.currentUser()?.email || ''],
-      newEmail: ['', Validators.email],
       currentPassword: [''],
       newPassword: ['', Validators.minLength(8)],
       confirmPassword: [''],
     }, { validators: this.passwordMatchValidator });
-    this.restore(this.notificationForm, 'notifications');
-    this.restore(this.appearanceForm, 'appearance');
+    this.restoreAppearance();
     this.applyAppearance(this.appearanceForm.value);
-    this.restore(this.privacyForm, 'privacy');
+  }
+
+  ngOnInit(): void {
+    void this.loadPreferences();
   }
 
   passwordMatchValidator(form: FormGroup) {
@@ -472,66 +414,70 @@ export class SettingsComponent {
     return newPass && confirmPass && newPass !== confirmPass ? { passwordMismatch: true } : null;
   }
 
+  private async loadPreferences(): Promise<void> {
+    try {
+      this.notificationForm.patchValue(await this.notificationService.getPreferences());
+    } catch (err) {
+      this.snackBar.open(apiErrorMessage(err, 'Could not load your notification settings'), 'OK', { duration: 5000 });
+    }
+  }
+
   async saveNotifications(): Promise<void> {
-    this.persist('notifications', this.notificationForm.value);
-    this.snackBar.open('Notification settings saved', 'OK', { duration: 3000 });
+    this.savingNotifications = true;
+    try {
+      const saved = await this.notificationService.updatePreferences(this.notificationForm.getRawValue());
+      this.notificationForm.patchValue(saved);
+      this.snackBar.open('Notification settings saved', 'OK', { duration: 3000 });
+    } catch (err) {
+      this.snackBar.open(apiErrorMessage(err, 'Could not save notification settings'), 'OK', { duration: 5000 });
+    } finally {
+      this.savingNotifications = false;
+    }
   }
 
   async saveAppearance(): Promise<void> {
-    this.persist('appearance', this.appearanceForm.value);
+    try {
+      localStorage.setItem(this.appearanceKey(), JSON.stringify(this.appearanceForm.value));
+    } catch {
+      this.snackBar.open('Could not save settings', 'OK', { duration: 3000 });
+      return;
+    }
     this.applyAppearance(this.appearanceForm.value);
     this.snackBar.open('Appearance settings saved', 'OK', { duration: 3000 });
   }
 
-  async savePrivacy(): Promise<void> {
-    this.persist('privacy', this.privacyForm.value);
-    this.snackBar.open('Privacy settings saved', 'OK', { duration: 3000 });
-  }
-
+  /** Changing the password signs every session out, this one included; the auth service routes to sign-in. */
   async saveAccount(): Promise<void> {
     if (this.accountForm.invalid) return;
-    const { newEmail, currentPassword, newPassword } = this.accountForm.value;
-    if (!newEmail && !newPassword) return;
+    const { currentPassword, newPassword } = this.accountForm.getRawValue();
+    if (!newPassword) return;
     if (!currentPassword) {
       this.accountForm.get('currentPassword')?.setErrors({ required: true });
       this.accountForm.get('currentPassword')?.markAsTouched();
       return;
     }
-    if (newEmail) {
-      this.snackBar.open('Email address cannot be changed.', 'OK', { duration: 3000 });
+    try {
+      await this.auth.changePassword(currentPassword, newPassword);
+    } catch (err) {
+      if (apiErrorCode(err) === 'INVALID_CURRENT_PASSWORD') {
+        this.accountForm.get('currentPassword')?.setErrors({ wrongPassword: true });
+        this.accountForm.get('currentPassword')?.markAsTouched();
+      }
+      this.snackBar.open(apiErrorMessage(err, 'Could not change your password'), 'OK', { duration: 5000 });
       return;
     }
-    try {
-      if (newPassword) await this.auth.changePassword(currentPassword, newPassword);
-      this.accountForm.reset({
-        currentEmail: this.auth.currentUser()?.email || '',
-        newEmail: '',
-        currentPassword: '',
-        newPassword: '',
-        confirmPassword: '',
-      });
-      this.snackBar.open('Account updated', 'OK', { duration: 3000 });
-    } catch {
-      this.snackBar.open('Could not update account', 'OK', { duration: 3000 });
-    }
+    this.accountForm.reset({ currentEmail: this.auth.currentUser()?.email || '' });
+    this.snackBar.open('Password changed. Sign in again with your new password.', 'OK', { duration: 5000 });
   }
 
-  private storageKey(section: string): string {
-    return `cc_settings_${this.auth.currentUser()?.id ?? 'anon'}_${section}`;
+  private appearanceKey(): string {
+    return `cc_settings_${this.auth.currentUser()?.id ?? 'anon'}_appearance`;
   }
 
-  private persist(section: string, value: unknown): void {
+  private restoreAppearance(): void {
     try {
-      localStorage.setItem(this.storageKey(section), JSON.stringify(value));
-    } catch {
-      this.snackBar.open('Could not save settings', 'OK', { duration: 3000 });
-    }
-  }
-
-  private restore(form: FormGroup, section: string): void {
-    try {
-      const raw = localStorage.getItem(this.storageKey(section));
-      if (raw) form.patchValue(JSON.parse(raw));
+      const raw = localStorage.getItem(this.appearanceKey());
+      if (raw) this.appearanceForm.patchValue(JSON.parse(raw));
     } catch {
       /* ignore corrupt stored settings */
     }
@@ -545,40 +491,47 @@ export class SettingsComponent {
     root.classList.toggle('compact', !!v.compactMode);
   }
 
-  togglePush(event: MatSlideToggleChange): void {
-    if (event.checked) {
-      // Request notification permission
-      if ('Notification' in window) {
-        Notification.requestPermission();
-      }
+  /** Every page of the user's notifications, not only the one the Notifications screen last loaded. */
+  private async allNotifications(): Promise<Notification[]> {
+    const all: Notification[] = [];
+    for (let page = 1, pages = 1; page <= pages; page++) {
+      const res = await this.notificationService.getNotifications(page, 100);
+      all.push(...res.data);
+      pages = res.totalPages;
+    }
+    return all;
+  }
+
+  async exportData(): Promise<void> {
+    try {
+      const registrations = await this.eventService.loadMyRegistrations();
+      const clubs = await this.clubService.getMyClubs();
+      const notifications = await this.allNotifications();
+      const data = {
+        user: this.auth.currentUser(),
+        events: this.eventService.myRegistrations(),
+        registrations,
+        clubs,
+        notifications,
+        settings: {
+          notifications: this.notificationForm.getRawValue(),
+          appearance: this.appearanceForm.value,
+        },
+        exportedAt: new Date().toISOString(),
+      };
+      downloadFile(JSON.stringify(data, null, 2), `campusconnect-data-${data.exportedAt.split('T')[0]}.json`, 'application/json');
+    } catch (err) {
+      this.snackBar.open(apiErrorMessage(err, 'Could not export your data'), 'OK', { duration: 5000 });
     }
   }
 
-  exportData(): void {
-    const data = {
-      user: this.auth.currentUser(),
-      events: [],
-      clubs: [],
-      notifications: [],
-      settings: {
-        notifications: this.notificationForm.value,
-        appearance: this.appearanceForm.value,
-        privacy: this.privacyForm.value,
-      },
-      exportedAt: new Date().toISOString(),
-    };
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `campusconnect-data-${new Date().toISOString().split('T')[0]}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-  }
-
-  confirmDelete(): void {
-    if (confirm('Are you sure you want to delete your account? This action cannot be undone.')) {
-      this.auth.deleteAccount();
+  async confirmDelete(): Promise<void> {
+    if (!confirm('Are you sure you want to delete your account? This action cannot be undone.')) return;
+    try {
+      await this.auth.deleteAccount();
+    } catch (err) {
+      // 409 SOLE_PRESIDENT names the clubs that still need a president.
+      this.snackBar.open(apiErrorMessage(err, 'Could not delete your account'), 'OK', { duration: 8000 });
     }
   }
 }

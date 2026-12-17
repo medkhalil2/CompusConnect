@@ -201,6 +201,19 @@ export interface Notification {
   createdAt: Date;
 }
 
+/** One entry of the platform audit log. */
+export interface AuditLog {
+  id: string;
+  actorId: string;
+  actorName: string;
+  action: string;
+  targetType: string;
+  targetId: string;
+  summary: string;
+  category: 'security' | 'governance' | 'broadcast' | 'iam';
+  createdAt: Date;
+}
+
 /** Pagination */
 export interface PaginatedResponse<T> {
   data: T[];

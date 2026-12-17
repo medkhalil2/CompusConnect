@@ -1,8 +1,8 @@
 import type {
-  AnnouncementDto, ClubDto, EventDto, IsoDate, MembershipDto, NotificationDto, PaginatedDto, RegistrationDto, UserDto,
+  AnnouncementDto, AuditLogDto, ClubDto, EventDto, IsoDate, MembershipDto, NotificationDto, PaginatedDto, RegistrationDto, UserDto,
 } from './dto';
 import type {
-  Announcement, Club, ClubMembership, Event, EventRegistration, Notification, PaginatedResponse, User,
+  Announcement, AuditLog, Club, ClubMembership, Event, EventRegistration, Notification, PaginatedResponse, User,
 } from '../models';
 
 /**
@@ -58,6 +58,11 @@ export const toAnnouncement = (dto: AnnouncementDto): Announcement => ({
 export const toNotification = (dto: NotificationDto): Notification => ({
   ...dto,
   readAt: date(dto.readAt),
+  createdAt: date(dto.createdAt),
+});
+
+export const toAuditLog = (dto: AuditLogDto): AuditLog => ({
+  ...dto,
   createdAt: date(dto.createdAt),
 });
 

@@ -55,6 +55,9 @@ export class LayoutComponent implements OnInit, OnDestroy {
   /** The shell only renders for signed-in users, so this is the one place realtime is opened. */
   ngOnInit(): void {
     this.notifications.connectRealtime();
+    // The header badge reads this count. Realtime re-reads it on connect; this covers a socket that never connects.
+    // A failure leaves the badge at zero, which the next successful connect corrects.
+    this.notifications.refreshUnreadCount().catch(() => undefined);
   }
 
   ngOnDestroy(): void {

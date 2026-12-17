@@ -1,23 +1,45 @@
-import { Component, inject } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
-import { FormsModule } from '@angular/forms';
 import { ToastService } from '../../core/services/toast.service';
+import { EventService } from '../../core/services/event.service';
+import { apiErrorMessage } from '../../core/api/error-message';
+import { Event } from '../../core/models';
 
 interface CalendarEventChip {
+  id: string;
   title: string;
-  time?: string;
-  type: 'academic' | 'workshop' | 'club' | 'deadline' | 'sports';
+  start: Date;
+  type: 'academic' | 'workshop' | 'club' | 'sports';
+  registered: boolean;
 }
 
 interface CalendarDay {
+  date: Date;
   dayNum: number;
   isCurrentMonth: boolean;
-  isToday?: boolean;
-  isSelected?: boolean;
+  isToday: boolean;
+  isSelected: boolean;
   events: CalendarEventChip[];
 }
+
+/** Local-time calendar arithmetic: a day is the user's day, not UTC's. */
+const startOfDay = (d: Date): Date => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+const startOfMonth = (d: Date): Date => new Date(d.getFullYear(), d.getMonth(), 1);
+const endOfMonth = (d: Date): Date => new Date(d.getFullYear(), d.getMonth() + 1, 0, 23, 59, 59, 999);
+const addDays = (d: Date, n: number): Date => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+const dayKey = (d: Date): string => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+
+const CHIP_TYPE: Record<Event['category'], CalendarEventChip['type']> = {
+  academic: 'academic',
+  career: 'academic',
+  workshop: 'workshop',
+  sports: 'sports',
+  social: 'club',
+  cultural: 'club',
+  other: 'club',
+};
 
 @Component({
   selector: 'app-calendar',
@@ -26,39 +48,20 @@ interface CalendarDay {
     CommonModule,
     RouterModule,
     MatIconModule,
-    FormsModule,
   ],
   template: `
   <div class="calendar-page">
     <div class="page-container">
-      
-      <!-- Top Header & View Tabs -->
+
       <div class="calendar-header-row">
         <div>
-          <span class="sub-breadcrumb">AY 2025-2026 • Fall Semester Quarter II</span>
           <h1 class="page-title">University Master Calendar & Schedules</h1>
           <p class="page-subtitle">
-            Centralized schedule of lectures, club meetings, exam periods, workshops, and campus activities for Episup University.
+            Campus events by month. The ones you have registered for are marked.
           </p>
-        </div>
-        
-        <div class="view-mode-tabs">
-          <button class="mode-tab active">
-            <mat-icon>calendar_view_month</mat-icon>
-            <span>Month Grid View</span>
-          </button>
-          <button class="mode-tab">
-            <mat-icon>view_agenda</mat-icon>
-            <span>Upcoming Agenda</span>
-          </button>
-          <button class="mode-tab">
-            <mat-icon>groups</mat-icon>
-            <span>My Clubs Schedule</span>
-          </button>
         </div>
       </div>
 
-      <!-- Controls & Filters Toolbar -->
       <div class="episup-card calendar-toolbar">
         <div class="month-controls">
           <button class="btn-icon" (click)="prevMonth()" aria-label="Previous month">
@@ -69,67 +72,21 @@ interface CalendarDay {
             <mat-icon>chevron_right</mat-icon>
           </button>
 
-          <h2 class="current-month-label">
-            October 2025
-            <span class="week-pill">Week 7</span>
-          </h2>
+          <h2 class="current-month-label">{{ currentMonth() | date: 'MMMM yyyy' }}</h2>
         </div>
 
         <div class="toolbar-actions">
-          <button class="btn-ghost" (click)="subscribeFeed()">
-            <mat-icon>rss_feed</mat-icon>
-            <span>Subscribe / iCal Feed</span>
-          </button>
-          <button class="btn-primary" (click)="addSchedule()">
-            <mat-icon>add</mat-icon>
-            <span>+ Add to My Schedule</span>
-          </button>
+          <a class="btn-primary" routerLink="/events">
+            <mat-icon>search</mat-icon>
+            <span>Browse Events</span>
+          </a>
         </div>
       </div>
 
-      <!-- Filter Pills Row with Colored Dots -->
-      <div class="filter-pills-row">
-        <div class="pills-scroll">
-          <span class="filter-prefix">FILTER BY:</span>
-          
-          <button class="filter-pill active">
-            All Types (38)
-          </button>
-
-          <button class="filter-pill">
-            <span class="dot-indicator blue"></span>
-            <span>Academic</span>
-          </button>
-
-          <button class="filter-pill">
-            <span class="dot-indicator red"></span>
-            <span>Workshops</span>
-          </button>
-
-          <button class="filter-pill">
-            <span class="dot-indicator dark-blue"></span>
-            <span>Club Meetings</span>
-          </button>
-
-          <button class="filter-pill">
-            <span class="dot-indicator cyan"></span>
-            <span>Sports & Social</span>
-          </button>
-
-          <button class="filter-pill">
-            <span class="dot-indicator crimson"></span>
-            <span>Deadlines</span>
-          </button>
-        </div>
-      </div>
-
-      <!-- Calendar Layout (Month Grid on left + Day Inspector on right) -->
       <div class="calendar-workspace-grid">
-        
-        <!-- Left: Month Grid (65%) -->
+
         <div class="episup-card month-grid-card">
-          
-          <!-- Days of Week Header -->
+
           <div class="days-of-week-row">
             <div class="dow-col">SUN</div>
             <div class="dow-col">MON</div>
@@ -140,11 +97,10 @@ interface CalendarDay {
             <div class="dow-col">SAT</div>
           </div>
 
-          <!-- Calendar Days Matrix -->
           <div class="calendar-days-matrix">
+            @for (day of calendarDays(); track day.date.getTime()) {
             <div
               class="calendar-cell"
-              *ngFor="let day of calendarDays"
               [class.not-current]="!day.isCurrentMonth"
               [class.is-today]="day.isToday"
               [class.is-selected]="day.isSelected"
@@ -154,146 +110,77 @@ interface CalendarDay {
               role="button"
               tabindex="0"
               [attr.aria-pressed]="day.isSelected"
+              [attr.aria-label]="(day.date | date: 'fullDate') + ', ' + day.events.length + ' events'"
             >
               <div class="cell-top">
-                <span class="day-number" *ngIf="!day.isToday">{{ day.dayNum }}</span>
-                <span class="today-badge" *ngIf="day.isToday">15 TODAY</span>
-                <span class="priority-dot" *ngIf="day.dayNum === 25 || day.dayNum === 9 || day.dayNum === 18"></span>
+                @if (day.isToday) {
+                  <span class="today-badge">{{ day.dayNum }} TODAY</span>
+                } @else {
+                  <span class="day-number">{{ day.dayNum }}</span>
+                }
               </div>
 
-              <!-- Event Chips inside cell -->
               <div class="cell-events-list">
-                <div 
-                  class="event-chip" 
-                  *ngFor="let evt of day.events"
-                  [ngClass]="evt.type"
-                >
+                @for (evt of day.events; track evt.id) {
+                <div class="event-chip" [ngClass]="evt.type" [class.registered]="evt.registered">
                   <span class="chip-title">{{ evt.title }}</span>
-                  <span class="chip-time" *ngIf="evt.time">{{ evt.time }}</span>
+                  <span class="chip-time">{{ evt.start | date: 'h:mm a' }}</span>
                 </div>
+                }
               </div>
             </div>
-          </div>
-
-          <!-- Calendar Footer Legend -->
-          <div class="calendar-footer-legend">
-            <div class="legend-dots">
-              <span class="legend-item"><span class="dot-indicator red"></span> Workshops</span>
-              <span class="legend-item"><span class="dot-indicator blue"></span> Academic</span>
-              <span class="legend-item"><span class="dot-indicator dark-blue"></span> Clubs</span>
-              <span class="legend-item"><span class="dot-indicator crimson"></span> Deadlines</span>
-            </div>
-            <div class="tz-notice">
-              <mat-icon>schedule</mat-icon>
-              <span>All times EDT (UTC-4)</span>
-            </div>
+            }
           </div>
 
         </div>
 
-        <!-- Right: Inspector View (35%) -->
         <div class="inspector-sidebar">
-          
+
           <div class="episup-card inspector-card">
-            
+
             <div class="inspector-header">
               <div>
                 <span class="inspector-sub">INSPECTOR VIEW</span>
-                <h3 class="inspector-date">Wednesday, October 15, 2025</h3>
-                <span class="inspector-loc">Episup Main Campus • Turing Quadrangle Hub</span>
+                <h3 class="inspector-date">{{ selectedDate() | date: 'fullDate' }}</h3>
               </div>
-              <span class="badge-tag badge-crimson">3 Events Scheduled</span>
+              <span class="badge-tag badge-crimson">{{ selectedEvents().length }} {{ selectedEvents().length === 1 ? 'Event' : 'Events' }}</span>
             </div>
 
             <div class="filter-registered-row">
               <label class="custom-checkbox">
-                <input type="checkbox" [(ngModel)]="onlyRegistered" />
+                <input type="checkbox" #registeredOnly [checked]="onlyRegistered()" (change)="onlyRegistered.set(registeredOnly.checked)" />
                 <span>Show only registered</span>
               </label>
             </div>
 
-            <!-- Inspector Event List -->
             <div class="inspector-events-list">
-              
-              <!-- Event 1 -->
+              @for (e of selectedEvents(); track e.id) {
               <div class="insp-event-card">
                 <div class="insp-top">
-                  <span class="insp-time">10:00 AM - 4:00 PM</span>
-                  <span class="badge-tag badge-blue">● Registered</span>
+                  <span class="insp-time">{{ e.startDate | date: 'h:mm a' }} - {{ e.endDate | date: 'h:mm a' }}</span>
+                  @if (isRegistered(e.id)) {
+                    <span class="badge-tag badge-blue">● Registered</span>
+                  }
                 </div>
                 <h4 class="insp-title">
-                  <a routerLink="/events/evt-hackforge">Episup Annual HackForge</a>
+                  <a [routerLink]="['/events', e.id]">{{ e.title }}</a>
                 </h4>
-                <div class="insp-type">Workshop • Turing Hall 402B</div>
-                <p class="insp-desc">
-                  Join 300+ builders, engineers, and designers for 24 hours of cutting-edge algorithmic prototyping...
-                </p>
+                <div class="insp-type">{{ categoryLabel(e) }} • {{ e.isOnline ? 'Online' : e.location }}</div>
+                <p class="insp-desc">{{ e.shortDescription || (e.description | slice: 0 : 140) }}</p>
                 <div class="insp-footer">
-                  <span class="attendee-count">PS MC +42</span>
-                  <a routerLink="/events/evt-hackforge" class="btn-ghost btn-sm text-crimson">View Details</a>
+                  <span class="attendee-count">{{ e.currentRegistrations }} registered</span>
+                  @if (canRsvp(e)) {
+                    <button class="btn-primary btn-sm" (click)="rsvp(e)" [disabled]="rsvping() === e.id">RSVP</button>
+                  } @else {
+                    <a [routerLink]="['/events', e.id]" class="btn-ghost btn-sm text-crimson">View Details</a>
+                  }
                 </div>
               </div>
-
-              <!-- Event 2 -->
-              <div class="insp-event-card">
-                <div class="insp-top">
-                  <span class="insp-time">04:30 PM - 05:30 PM</span>
-                  <span class="badge-tag badge-neutral">Drop-in</span>
-                </div>
-                <h4 class="insp-title">Peer Tutoring Open Clinic</h4>
-                <div class="insp-type">Academic • Library Learning Hub</div>
-                <p class="insp-desc">
-                  Upper-division mentors available for Advanced Linear Algebra, Discrete Math, and Systems...
-                </p>
-                <div class="insp-footer">
-                  <button class="btn-ghost btn-sm" (click)="addSchedule()">Add to Calendar</button>
-                </div>
-              </div>
-
-              <!-- Event 3 -->
-              <div class="insp-event-card">
-                <div class="insp-top">
-                  <span class="insp-time">06:00 PM - 07:30 PM</span>
-                  <span class="badge-tag badge-neutral">All Welcome</span>
-                </div>
-                <h4 class="insp-title">AI Society General Body Meeting</h4>
-                <div class="insp-type">Club • Turing 304</div>
-                <p class="insp-desc">
-                  Quarterly executive board elections, sub-team project reviews, and project demonstration...
-                </p>
-                <div class="insp-footer">
-                  <button class="btn-primary btn-sm" (click)="rsvpEvent()">RSVP</button>
-                </div>
-              </div>
-
+              } @empty {
+                <p class="insp-desc">{{ onlyRegistered() ? 'You have no registered events on this day.' : 'Nothing is scheduled for this day.' }}</p>
+              }
             </div>
 
-            <!-- Export Day -->
-            <div class="export-day-row">
-              <span class="export-label">Export Day:</span>
-              <div class="export-icons">
-                <button class="icon-btn" aria-label="Calendar sync"><mat-icon>calendar_month</mat-icon></button>
-                <button class="icon-btn" aria-label="Share day"><mat-icon>share</mat-icon></button>
-                <button class="icon-btn" aria-label="Print schedule"><mat-icon>print</mat-icon></button>
-              </div>
-            </div>
-
-          </div>
-
-          <!-- Campus Highlight Card -->
-          <div class="episup-card highlight-card">
-            <div class="hl-top">
-              <span class="hl-tag">CAMPUS HIGHLIGHT</span>
-              <span class="hl-date">Oct 28</span>
-            </div>
-            <div class="hl-body">
-              <img src="https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=120" alt="Global Mosaic" class="hl-thumb" />
-              <div>
-                <strong class="hl-title">Global Mosaic '25</strong>
-                <p class="hl-sub">60+ Country Booths</p>
-                <a routerLink="/events" class="hl-link">Learn more →</a>
-              </div>
-            </div>
           </div>
 
         </div>
@@ -846,97 +733,151 @@ interface CalendarDay {
   }
 
   .text-crimson { color: var(--primary) !important; }
+
+  .event-chip.registered { box-shadow: inset 3px 0 0 var(--primary); }
   `]
 })
-export class CalendarComponent {
-  onlyRegistered = false;
 
-  calendarDays: CalendarDay[] = [
-    // Week 1
-    { dayNum: 28, isCurrentMonth: false, events: [] },
-    { dayNum: 29, isCurrentMonth: false, events: [] },
-    { dayNum: 30, isCurrentMonth: false, events: [] },
-    { dayNum: 1, isCurrentMonth: true, events: [{ title: 'Office Hours...', type: 'academic' }] },
-    { dayNum: 2, isCurrentMonth: true, events: [] },
-    { dayNum: 3, isCurrentMonth: true, events: [{ title: 'CS Colloquium', type: 'academic' }] },
-    { dayNum: 4, isCurrentMonth: true, events: [] },
+export class CalendarComponent implements OnInit {
+  private readonly eventService = inject(EventService);
+  private readonly toast = inject(ToastService);
 
-    // Week 2
-    { dayNum: 5, isCurrentMonth: true, events: [] },
-    { dayNum: 6, isCurrentMonth: true, events: [] },
-    { dayNum: 7, isCurrentMonth: true, events: [] },
-    { dayNum: 8, isCurrentMonth: true, events: [{ title: 'AI Lab Paper...', time: '6:00 PM', type: 'workshop' }] },
-    { dayNum: 9, isCurrentMonth: true, events: [] },
-    { dayNum: 10, isCurrentMonth: true, events: [] },
-    { dayNum: 11, isCurrentMonth: true, events: [] },
+  private readonly today = startOfDay(new Date());
 
-    // Week 3
-    { dayNum: 12, isCurrentMonth: true, events: [{ title: 'Debate Union...', time: '5:00 PM', type: 'club' }] },
-    { dayNum: 13, isCurrentMonth: true, events: [] },
-    { dayNum: 14, isCurrentMonth: true, events: [] },
-    { 
-      dayNum: 15, 
-      isCurrentMonth: true, 
-      isToday: true, 
-      isSelected: true,
-      events: [
-        { title: 'HackForge 20...', time: '10:00 AM', type: 'workshop' },
-        { title: 'Rowing Practice', type: 'sports' }
-      ] 
-    },
-    { dayNum: 16, isCurrentMonth: true, events: [] },
-    { dayNum: 17, isCurrentMonth: true, events: [{ title: 'Quant & Tech...', time: '5:30 PM', type: 'academic' }] },
-    { dayNum: 18, isCurrentMonth: true, events: [] },
+  readonly currentMonth = signal(startOfMonth(this.today));
+  readonly selectedDate = signal(this.today);
+  readonly onlyRegistered = signal(false);
+  /** The event an RSVP is in flight for. */
+  readonly rsvping = signal<string | null>(null);
 
-    // Week 4
-    { dayNum: 19, isCurrentMonth: true, events: [] },
-    { dayNum: 20, isCurrentMonth: true, events: [] },
-    { dayNum: 21, isCurrentMonth: true, events: [{ title: 'Solar Wind Tu...', time: '2:00 PM', type: 'club' }] },
-    { dayNum: 22, isCurrentMonth: true, events: [] },
-    { dayNum: 23, isCurrentMonth: true, events: [] },
-    { dayNum: 24, isCurrentMonth: true, events: [{ title: 'Midterm Drop...', time: '11:59 PM EST', type: 'deadline' }] },
-    { dayNum: 25, isCurrentMonth: true, events: [] },
+  /** Published events, and anything the user registered for, in start order, grouped by local day. */
+  private readonly byDay = computed(() => {
+    const groups = new Map<string, Event[]>();
+    const shown = this.eventService
+      .events()
+      .filter(e => (e.status === 'published' || this.isRegistered(e.id)) && (!this.onlyRegistered() || this.isRegistered(e.id)))
+      .sort((a, b) => a.startDate.getTime() - b.startDate.getTime());
+    for (const e of shown) {
+      const key = dayKey(e.startDate);
+      groups.set(key, [...(groups.get(key) ?? []), e]);
+    }
+    return groups;
+  });
 
-    // Week 5
-    { dayNum: 26, isCurrentMonth: true, events: [] },
-    { dayNum: 27, isCurrentMonth: true, events: [] },
-    { dayNum: 28, isCurrentMonth: true, events: [{ title: 'Global Mosai...', time: '7:00 PM', type: 'club' }] },
-    { dayNum: 29, isCurrentMonth: true, events: [] },
-    { dayNum: 30, isCurrentMonth: true, events: [] },
-    { dayNum: 31, isCurrentMonth: true, events: [{ title: 'Campus Fall S...', type: 'academic' }] },
-    { dayNum: 1, isCurrentMonth: false, events: [] },
-  ];
+  /** Whole weeks, Sunday first, from the week holding the 1st to the week holding the last day. */
+  readonly calendarDays = computed<CalendarDay[]>(() => {
+    const month = this.currentMonth();
+    const first = startOfMonth(month);
+    const weeks = Math.ceil((first.getDay() + endOfMonth(month).getDate()) / 7);
+    const gridStart = addDays(first, -first.getDay());
+    const selected = dayKey(this.selectedDate());
+    const groups = this.byDay();
+    return Array.from({ length: weeks * 7 }, (_, i) => {
+      const date = addDays(gridStart, i);
+      return {
+        date,
+        dayNum: date.getDate(),
+        isCurrentMonth: date.getMonth() === month.getMonth(),
+        isToday: dayKey(date) === dayKey(this.today),
+        isSelected: dayKey(date) === selected,
+        events: (groups.get(dayKey(date)) ?? []).map(e => ({
+          id: e.id,
+          title: e.title,
+          start: e.startDate,
+          type: CHIP_TYPE[e.category],
+          registered: this.isRegistered(e.id),
+        })),
+      };
+    });
+  });
 
-  selectDay(day: CalendarDay): void {
-    this.calendarDays.forEach(d => d.isSelected = false);
-    day.isSelected = true;
+  readonly selectedEvents = computed(() => this.byDay().get(dayKey(this.selectedDate())) ?? []);
+
+  ngOnInit(): void {
+    void this.loadRegistrations();
+    void this.loadMonth();
   }
 
-  private toast = inject(ToastService);
+  isRegistered(eventId: string): boolean {
+    return this.eventService.isRegistered(eventId);
+  }
+
+  /** Whether to offer an RSVP. The server still decides capacity and the waitlist. */
+  canRsvp(event: Event): boolean {
+    return event.status === 'published' && event.endDate.getTime() > Date.now() && !this.isRegistered(event.id);
+  }
+
+  categoryLabel(event: Event): string {
+    return EventService.getCategoryLabel(event.category);
+  }
+
+  private async loadRegistrations(): Promise<void> {
+    try {
+      await this.eventService.loadMyRegistrations();
+    } catch (err) {
+      this.toast.error('Could not load your registrations', apiErrorMessage(err, 'Your registered events may be missing.'));
+    }
+  }
+
+  /** Reads every page of the visible grid's date range, so a busy month is not silently cut off. */
+  private async loadMonth(): Promise<void> {
+    const days = this.calendarDays();
+    const dateFrom = days[0]!.date;
+    const last = days[days.length - 1]!.date;
+    const dateTo = new Date(last.getFullYear(), last.getMonth(), last.getDate(), 23, 59, 59, 999);
+    try {
+      for (let page = 1, pages = 1; page <= pages; page++) {
+        pages = (await this.eventService.getEvents({ dateFrom, dateTo, page, limit: 100, sortBy: 'startDate' })).totalPages;
+      }
+    } catch (err) {
+      this.toast.error('Could not load events', apiErrorMessage(err, 'This month may be incomplete.'));
+    }
+  }
+
+  private showMonth(month: Date, selected: Date): void {
+    this.currentMonth.set(month);
+    this.selectedDate.set(selected);
+    void this.loadMonth();
+  }
 
   prevMonth(): void {
-    this.toast.info('Calendar View', 'Switched to September 2025');
+    const m = this.currentMonth();
+    const prev = new Date(m.getFullYear(), m.getMonth() - 1, 1);
+    this.showMonth(prev, prev);
   }
 
   nextMonth(): void {
-    this.toast.info('Calendar View', 'Switched to November 2025');
+    const m = this.currentMonth();
+    const next = new Date(m.getFullYear(), m.getMonth() + 1, 1);
+    this.showMonth(next, next);
   }
 
   goToToday(): void {
-    this.calendarDays.forEach(d => d.isSelected = d.isToday);
-    this.toast.info('Current Day', 'Jumped to today (Wednesday, October 15, 2025)');
+    this.showMonth(startOfMonth(this.today), this.today);
   }
 
-  subscribeFeed(): void {
-    navigator.clipboard?.writeText('webcal://campusconnect.episup.edu/feed/ical');
-    this.toast.success('iCal Feed URL Copied', 'Direct sync link webcal://campusconnect.episup.edu/feed/ical copied to clipboard.');
+  selectDay(day: CalendarDay): void {
+    if (day.isCurrentMonth) {
+      this.selectedDate.set(day.date);
+    } else {
+      this.showMonth(startOfMonth(day.date), day.date);
+    }
   }
 
-  addSchedule(): void {
-    this.toast.success('Schedule Builder', 'Drafting personal schedule event for Oct 15, 2025.');
-  }
-
-  rsvpEvent(): void {
-    this.toast.success('RSVP Confirmed', 'Seat reserved for AI Society General Body Meeting.');
+  async rsvp(event: Event): Promise<void> {
+    if (this.rsvping()) return;
+    this.rsvping.set(event.id);
+    try {
+      const registration = await this.eventService.registerForEvent(event.id);
+      if (registration.status === 'waitlisted') {
+        this.toast.info('Added to the waitlist', `${event.title} is full. You will be notified if a seat opens.`);
+      } else {
+        this.toast.success('RSVP confirmed', `You are registered for ${event.title}.`);
+      }
+    } catch (err) {
+      this.toast.error('Could not RSVP', apiErrorMessage(err));
+    } finally {
+      this.rsvping.set(null);
+    }
   }
 }

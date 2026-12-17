@@ -1,32 +1,35 @@
-import { Component } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { RouterModule } from '@angular/router';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
-import { MOCK_ADMIN_CLUB_APPROVALS, MOCK_ADMIN_AUDIT_LOGS, AdminClubApproval, AdminAuditLog } from '../../core/services/mock-data';
+import { AdminService, StoredRole } from '../../core/services/admin.service';
+import { AuthService } from '../../core/services/auth.service';
+import { ToastService } from '../../core/services/toast.service';
+import { downloadFile } from '../../core/services/download';
+import { apiErrorMessage } from '../../core/api/error-message';
+import type { AdminStatsDto } from '../../core/api/dto';
+import { AuditLog, Club, User } from '../../core/models';
 
 @Component({
   selector: 'app-admin',
   standalone: true,
   imports: [
     CommonModule,
-    RouterModule,
+    ReactiveFormsModule,
     MatIconModule,
   ],
   template: `
   <div class="admin-page">
     <div class="page-container">
-      
-      <!-- Top Institutional Governance Header -->
+
       <div class="admin-header-row">
         <div>
           <div class="governance-pills">
             <span class="badge-tag badge-blue">INSTITUTIONAL GOVERNANCE</span>
-            <span class="badge-tag badge-neutral">Node: campus-core-ap1</span>
-            <span class="badge-tag badge-crimson">LEVEL-4 CLEARANCE</span>
           </div>
           <h1 class="page-title">University Administration & Moderation Console</h1>
           <p class="page-subtitle">
-            Comprehensive surveillance, authorization governance, and academic safety workflows for Episup University campus nodes.
+            Club approvals, role management, campus announcements, data exports and the audit trail for Episup University.
           </p>
         </div>
 
@@ -35,69 +38,50 @@ import { MOCK_ADMIN_CLUB_APPROVALS, MOCK_ADMIN_AUDIT_LOGS, AdminClubApproval, Ad
             <mat-icon>shield</mat-icon>
             <div>
               <span class="pill-lbl">System Administrator</span>
-              <strong>ID: #EP-AD-0922</strong>
+              <strong>{{ auth.currentUser()?.firstName }} {{ auth.currentUser()?.lastName }}</strong>
             </div>
           </div>
           <div class="sync-status-pill">
             <span class="dot-indicator green"></span>
             <div>
-              <span class="pill-lbl">REGISTRY SYNC</span>
-              <strong>Today, 14:38:12 UTC</strong>
+              <span class="pill-lbl">LAST REFRESHED</span>
+              <strong>{{ refreshedAt() ? (refreshedAt() | date: 'mediumTime') : 'Not yet' }}</strong>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- Admin Subnav Tabs Bar -->
       <div class="episup-card admin-tabs-toolbar">
-        <div class="tabs-group">
-          <button class="admin-tab active">
+        <div class="tabs-group" role="tablist">
+          <button class="admin-tab" role="tab" [class.active]="tab() === 'overview'" [attr.aria-selected]="tab() === 'overview'" (click)="tab.set('overview')">
             <mat-icon>dashboard</mat-icon>
             <span>Overview</span>
-            <span class="tab-state-pill">Active</span>
           </button>
-          <button class="admin-tab">
-            <mat-icon>event_note</mat-icon>
-            <span>Events Moderation</span>
-            <span class="tab-count-pill">7</span>
-          </button>
-          <button class="admin-tab">
-            <mat-icon>verified</mat-icon>
-            <span>Club Approvals</span>
-            <span class="tab-count-pill">6</span>
-          </button>
-          <button class="admin-tab">
+          <button class="admin-tab" role="tab" [class.active]="tab() === 'users'" [attr.aria-selected]="tab() === 'users'" (click)="openUsers()">
             <mat-icon>manage_accounts</mat-icon>
             <span>User Management</span>
-          </button>
-          <button class="admin-tab">
-            <mat-icon>campaign</mat-icon>
-            <span>Announcer</span>
           </button>
         </div>
 
         <div class="feed-controls">
-          <button class="btn-ghost btn-sm">
-            <mat-icon>filter_list</mat-icon>
-            <span>Filter View</span>
-          </button>
-          <button class="btn-ghost btn-sm" (click)="refreshFeed()">
+          <button class="btn-ghost btn-sm" (click)="refresh()">
             <mat-icon>sync</mat-icon>
-            <span>Refresh Feed</span>
+            <span>Refresh</span>
           </button>
         </div>
       </div>
 
-      <!-- Top 4 KPI Metrics -->
+      @if (tab() === 'overview') {
       <section class="admin-kpi-grid">
-        <!-- KPI 1 -->
         <div class="kpi-metric-card">
           <div class="kpi-main">
-            <span class="kpi-sub">ACTIVE LIFECYCLE</span>
-            <strong class="kpi-title">Total Active Events</strong>
+            <span class="kpi-sub">EVENTS</span>
+            <strong class="kpi-title">Total Events</strong>
             <div class="kpi-val-row">
-              <span class="kpi-huge">48</span>
-              <span class="trend-badge positive">+12% this month</span>
+              <span class="kpi-huge">{{ stats()?.totalEvents ?? '—' }}</span>
+              @if (stats(); as s) {
+                <span class="active-rate">{{ s.upcomingEvents }} upcoming</span>
+              }
             </div>
           </div>
           <div class="kpi-icon-pill blue">
@@ -105,29 +89,31 @@ import { MOCK_ADMIN_CLUB_APPROVALS, MOCK_ADMIN_AUDIT_LOGS, AdminClubApproval, Ad
           </div>
         </div>
 
-        <!-- KPI 2 -->
         <div class="kpi-metric-card">
           <div class="kpi-main">
-            <span class="kpi-sub">CHARTER ORGANIZATIONS</span>
+            <span class="kpi-sub">CLUBS</span>
             <strong class="kpi-title">Registered Student Clubs</strong>
             <div class="kpi-val-row">
-              <span class="kpi-huge">124</span>
-              <span class="pending-hint">6 pending review</span>
+              <span class="kpi-huge">{{ stats()?.totalClubs ?? '—' }}</span>
+              @if (stats(); as s) {
+                <span class="pending-hint">{{ s.pendingClubs }} pending review</span>
+              }
             </div>
           </div>
-          <div class="kpi-progress-circle">
-            <span>95%</span>
+          <div class="kpi-icon-pill coral">
+            <mat-icon>groups</mat-icon>
           </div>
         </div>
 
-        <!-- KPI 3 -->
         <div class="kpi-metric-card">
           <div class="kpi-main">
-            <span class="kpi-sub">CREDENTIAL POOL</span>
-            <strong class="kpi-title">Verified Campus Users</strong>
+            <span class="kpi-sub">USERS</span>
+            <strong class="kpi-title">Registered Campus Users</strong>
             <div class="kpi-val-row">
-              <span class="kpi-huge">8,420</span>
-              <span class="active-rate">94% active student rate</span>
+              <span class="kpi-huge">{{ stats()?.totalUsers ?? '—' }}</span>
+              @if (stats(); as s) {
+                <span class="active-rate">{{ s.totalRegistrations }} event registrations</span>
+              }
             </div>
           </div>
           <div class="kpi-icon-pill purple">
@@ -135,92 +121,113 @@ import { MOCK_ADMIN_CLUB_APPROVALS, MOCK_ADMIN_AUDIT_LOGS, AdminClubApproval, Ad
           </div>
         </div>
 
-        <!-- KPI 4 -->
         <div class="kpi-metric-card">
           <div class="kpi-main">
-            <span class="kpi-sub">DISPATCH FEEDS</span>
-            <strong class="kpi-title">Broadcast Alerts</strong>
+            <span class="kpi-sub">ANNOUNCEMENTS</span>
+            <strong class="kpi-title">Announcements Published</strong>
             <div class="kpi-val-row">
-              <span class="kpi-huge">32</span>
-              <span class="emergency-badge">3 emergency pinned</span>
+              <span class="kpi-huge">{{ stats()?.totalAnnouncements ?? '—' }}</span>
             </div>
           </div>
           <div class="kpi-icon-pill coral">
-            <mat-icon>warning</mat-icon>
+            <mat-icon>campaign</mat-icon>
           </div>
         </div>
       </section>
 
-      <!-- Quick Administrative Action Triggers -->
       <section class="quick-actions-bar">
-        <button type="button" class="trigger-card" (click)="triggerAction('broadcast')">
+        <button type="button" class="trigger-card" (click)="toggleBroadcast()">
           <div class="trigger-icon red">
             <mat-icon>campaign</mat-icon>
           </div>
           <div class="trigger-text">
             <strong>Broadcast Campus Alert</strong>
-            <span>SMS, Push & Email...</span>
+            <span>In-app notice to every user</span>
           </div>
           <mat-icon class="trigger-arrow">arrow_forward</mat-icon>
         </button>
 
-        <button type="button" class="trigger-card" (click)="triggerAction('charters')">
-          <div class="trigger-icon blue">
-            <mat-icon>verified</mat-icon>
-          </div>
-          <div class="trigger-text">
-            <div class="title-with-badge">
-              <strong>Approve Pending Charters</strong>
-              <span class="badge-count">6</span>
-            </div>
-            <span>Batch validate statutory...</span>
-          </div>
-          <mat-icon class="trigger-arrow">arrow_forward</mat-icon>
-        </button>
-
-        <button type="button" class="trigger-card" (click)="triggerAction('export')">
+        <button type="button" class="trigger-card" (click)="exportCsv('users')">
           <div class="trigger-icon green">
             <mat-icon>download</mat-icon>
           </div>
           <div class="trigger-text">
-            <strong>Export Event Attendance</strong>
-            <span>CSV/XLSX compilations...</span>
+            <strong>Export Users</strong>
+            <span>CSV of every account</span>
           </div>
           <mat-icon class="trigger-arrow">arrow_forward</mat-icon>
         </button>
 
-        <button type="button" class="trigger-card" (click)="triggerAction('audit')">
+        <button type="button" class="trigger-card" (click)="exportCsv('events')">
+          <div class="trigger-icon blue">
+            <mat-icon>download</mat-icon>
+          </div>
+          <div class="trigger-text">
+            <strong>Export Events</strong>
+            <span>CSV of every event</span>
+          </div>
+          <mat-icon class="trigger-arrow">arrow_forward</mat-icon>
+        </button>
+
+        <button type="button" class="trigger-card" (click)="openUsers()">
           <div class="trigger-icon purple">
             <mat-icon>security</mat-icon>
           </div>
           <div class="trigger-text">
-            <strong>Audit Permissions</strong>
-            <span>Verify 2FA & roles...</span>
+            <strong>Manage Roles</strong>
+            <span>Grant or revoke access</span>
           </div>
           <mat-icon class="trigger-arrow">arrow_forward</mat-icon>
         </button>
       </section>
 
-      <!-- Main Two Panels (60% Approvals Table, 40% Platform Audit Log) -->
+      @if (showBroadcast()) {
+      <form class="episup-card broadcast-panel" [formGroup]="broadcastForm" (ngSubmit)="sendBroadcast()">
+        <div class="panel-title-row">
+          <mat-icon class="panel-icon text-crimson">campaign</mat-icon>
+          <h3 class="panel-title">Broadcast Campus Alert</h3>
+        </div>
+        <p class="panel-subtitle">Published as a campus-wide announcement and delivered to every user as an in-app notification.</p>
+
+        <label class="field">
+          <span class="field-label">Type</span>
+          <select formControlName="type">
+            <option value="global">Announcement</option>
+            <option value="emergency">Emergency</option>
+          </select>
+        </label>
+        <label class="field">
+          <span class="field-label">Title</span>
+          <input type="text" formControlName="title" maxlength="200" />
+        </label>
+        <label class="field">
+          <span class="field-label">Message</span>
+          <textarea formControlName="content" rows="4" maxlength="10000"></textarea>
+        </label>
+
+        <div class="broadcast-actions">
+          <button type="button" class="btn-ghost btn-sm" (click)="toggleBroadcast()">Cancel</button>
+          <button type="submit" class="btn-primary btn-sm" [disabled]="broadcastForm.invalid || broadcasting()">
+            {{ broadcasting() ? 'Sending…' : 'Send to all users' }}
+          </button>
+        </div>
+      </form>
+      }
+
       <div class="admin-panels-grid">
-        
-        <!-- Left: Recent Club Applications & Approvals -->
+
         <div class="episup-card table-panel">
           <div class="panel-header">
             <div>
               <div class="panel-title-row">
                 <mat-icon class="panel-icon text-crimson">fact_check</mat-icon>
-                <h3 class="panel-title">Recent Club Applications & Approvals</h3>
-                <span class="badge-tag badge-crimson">6 PENDING REVIEW</span>
+                <h3 class="panel-title">Club Applications</h3>
+                <span class="badge-tag badge-crimson">{{ pendingTotal() }} PENDING REVIEW</span>
               </div>
-              <p class="panel-subtitle">Reviewing statutory filings, charter criteria, and faculty sponsor endorsements for 2024-2025.</p>
+              <p class="panel-subtitle">A rejected club keeps its record: the creator can edit it and submit it again.</p>
             </div>
-            <button class="btn-ghost btn-sm" aria-label="Filter approvals">
-              <mat-icon>filter_list</mat-icon>
-            </button>
           </div>
 
-          <!-- Table -->
           <div class="table-responsive">
             <table class="approvals-table">
               <thead>
@@ -228,121 +235,177 @@ import { MOCK_ADMIN_CLUB_APPROVALS, MOCK_ADMIN_AUDIT_LOGS, AdminClubApproval, Ad
                   <th>CLUB NAME</th>
                   <th>PROPOSED PRESIDENT</th>
                   <th>CATEGORY</th>
-                  <th>SUBMISSION DATE</th>
-                  <th>CONSTITUTION</th>
+                  <th>SUBMITTED</th>
                   <th>ACTIONS</th>
                 </tr>
               </thead>
               <tbody>
-                <tr *ngFor="let item of approvalsList">
+                @for (item of pending(); track item.id) {
+                <tr>
                   <td class="club-cell">
                     <div class="club-icon-sq">
                       <mat-icon>groups</mat-icon>
                     </div>
                     <div>
                       <strong class="c-name">{{ item.name }}</strong>
-                      <span class="c-code">{{ item.regCode }}</span>
+                      @if (item.code) {
+                        <span class="c-code">{{ item.code }}</span>
+                      }
                     </div>
                   </td>
                   <td class="pres-cell">
-                    <img [src]="item.presidentAvatar" [alt]="item.presidentName" class="pres-avatar" />
-                    <div>
-                      <strong>{{ item.presidentName }}</strong>
-                      <span class="pres-dept">{{ item.presidentDept }}</span>
-                    </div>
+                    <strong>{{ item.presidentName }}</strong>
                   </td>
                   <td>
                     <span class="cat-pill">{{ item.category }}</span>
                   </td>
-                  <td class="date-cell">{{ item.submissionDate }}</td>
-                  <td>
-                    <a href="javascript:void(0)" class="file-link">
-                      <mat-icon>description</mat-icon>
-                      <span>{{ item.constitutionFile }}</span>
-                    </a>
-                  </td>
+                  <td class="date-cell">{{ item.createdAt | date: 'mediumDate' }}</td>
                   <td class="actions-cell">
-                    <button class="btn-approve" (click)="approveClub(item)" title="Approve">
+                    <button class="btn-approve" (click)="approveClub(item)" [disabled]="acting() === item.id" title="Approve" aria-label="Approve club">
                       <mat-icon>check</mat-icon>
                     </button>
-                    <button class="btn-reject" (click)="rejectClub(item)" title="Reject">
+                    <button class="btn-reject" (click)="startReject(item)" [disabled]="acting() === item.id" title="Reject" aria-label="Reject club">
                       <mat-icon>close</mat-icon>
                     </button>
                   </td>
                 </tr>
+                @if (rejecting()?.id === item.id) {
+                <tr class="reject-row">
+                  <td colspan="5">
+                    <div class="reject-form">
+                      <label class="field-label" [attr.for]="'reason-' + item.id">Reason for rejecting {{ item.name }} (shown to its creator)</label>
+                      <input [id]="'reason-' + item.id" #reason type="text" maxlength="500" [value]="rejectReason()" (input)="rejectReason.set(reason.value)" />
+                      <button class="btn-ghost btn-sm" (click)="cancelReject()">Cancel</button>
+                      <button class="btn-primary btn-sm" (click)="confirmReject()" [disabled]="!rejectReason().trim() || acting() === item.id">Reject club</button>
+                    </div>
+                  </td>
+                </tr>
+                }
+                } @empty {
+                <tr>
+                  <td colspan="5" class="empty-cell">No clubs are waiting for review.</td>
+                </tr>
+                }
               </tbody>
             </table>
           </div>
 
-          <!-- Table Pagination Footer -->
           <div class="table-pagination">
-            <span class="pag-records">Showing 4 of 6 pending charter records</span>
+            <span class="pag-records">Showing {{ pending().length }} of {{ pendingTotal() }} pending clubs</span>
             <div class="pag-buttons">
-              <button class="btn-ghost btn-sm">Previous</button>
-              <span class="page-num-pill">Page 1 of 2</span>
-              <button class="btn-ghost btn-sm">Next</button>
+              <button class="btn-ghost btn-sm" [disabled]="pendingPage() <= 1" (click)="goPending(pendingPage() - 1)">Previous</button>
+              <span class="page-num-pill">Page {{ pendingPage() }} of {{ pendingPages() }}</span>
+              <button class="btn-ghost btn-sm" [disabled]="pendingPage() >= pendingPages()" (click)="goPending(pendingPage() + 1)">Next</button>
             </div>
           </div>
         </div>
 
-        <!-- Right: Platform Audit Log Live Stream -->
         <div class="episup-card log-panel">
           <div class="panel-header">
             <div>
               <div class="panel-title-row">
                 <mat-icon class="panel-icon text-crimson">sensors</mat-icon>
                 <h3 class="panel-title">Platform Audit Log</h3>
-                <span class="badge-tag badge-blue">LIVE STREAM</span>
               </div>
-              <p class="panel-subtitle">Real-time tamper-proof trail of access grants, moderation penalties, and node configurations.</p>
+              <p class="panel-subtitle">Privileged actions: club decisions, role changes, campus announcements and deletions.</p>
             </div>
           </div>
 
           <div class="audit-stream-list">
-            <div class="audit-item" *ngFor="let log of auditLogs">
-              <div class="audit-icon-col" [ngClass]="log.type">
-                <mat-icon *ngIf="log.type === 'security'">gpp_bad</mat-icon>
-                <mat-icon *ngIf="log.type === 'governance'">task_alt</mat-icon>
-                <mat-icon *ngIf="log.type === 'broadcast'">campaign</mat-icon>
-                <mat-icon *ngIf="log.type === 'iam'">vpn_key</mat-icon>
+            @for (log of audit(); track log.id) {
+            <div class="audit-item">
+              <div class="audit-icon-col" [ngClass]="log.category">
+                @switch (log.category) {
+                  @case ('security') { <mat-icon>gpp_bad</mat-icon> }
+                  @case ('governance') { <mat-icon>task_alt</mat-icon> }
+                  @case ('broadcast') { <mat-icon>campaign</mat-icon> }
+                  @case ('iam') { <mat-icon>vpn_key</mat-icon> }
+                }
               </div>
               <div class="audit-content">
                 <div class="audit-top-line">
-                  <strong class="audit-title">{{ log.title }}</strong>
-                  <span class="audit-time">{{ log.timeAgo }}</span>
+                  <strong class="audit-title">{{ log.action }}</strong>
+                  <span class="audit-time">{{ log.createdAt | date: 'MMM d, h:mm a' }}</span>
                 </div>
-                <p class="audit-detail">{{ log.detail }}</p>
+                <p class="audit-detail">{{ log.summary }}</p>
                 <div class="audit-meta-row">
-                  <span class="audit-badge" [ngClass]="log.type">{{ log.badge }}</span>
-                  <span class="audit-actor">{{ log.actor }}</span>
+                  <span class="audit-badge" [ngClass]="log.category">{{ log.category | uppercase }}</span>
+                  <span class="audit-actor">{{ log.actorName }}</span>
                 </div>
               </div>
             </div>
+            } @empty {
+              <p class="panel-subtitle">Nothing has been recorded yet.</p>
+            }
           </div>
 
+          @if (auditPage() < auditPages()) {
           <div class="log-footer">
-            <button class="btn-secondary w-full" (click)="viewFullAudit()">
+            <button class="btn-secondary w-full" (click)="loadMoreAudit()">
               <mat-icon>history</mat-icon>
-              <span>View Detailed Audit Journal</span>
+              <span>Load older entries</span>
             </button>
           </div>
+          }
         </div>
 
       </div>
+      } @else {
+      <div class="episup-card table-panel">
+        <div class="panel-header">
+          <div>
+            <div class="panel-title-row">
+              <mat-icon class="panel-icon text-crimson">manage_accounts</mat-icon>
+              <h3 class="panel-title">User Management</h3>
+              <span class="badge-tag badge-neutral">{{ usersTotal() }} USERS</span>
+            </div>
+            <p class="panel-subtitle">The platform always keeps at least one administrator; revoking the last one is refused.</p>
+          </div>
+        </div>
 
-      <!-- Bottom Database & Microservices Status Bar -->
-      <section class="system-status-bar">
-        <div class="status-left">
-          <span class="status-dot green"></span>
-          <strong class="status-title">Institutional Database & Microservices Integrity</strong>
-          <span class="status-meta">PostgreSQL Cluster v16.4 | Redis Cache Hit 99.8% | LDAP Synchronizer Active</span>
+        <div class="table-responsive">
+          <table class="approvals-table">
+            <thead>
+              <tr>
+                <th>NAME</th>
+                <th>EMAIL</th>
+                <th>ROLE</th>
+                <th>JOINED</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (u of users(); track u.id) {
+              <tr>
+                <td><strong class="c-name">{{ u.firstName }} {{ u.lastName }}</strong></td>
+                <td>{{ u.email }}</td>
+                <td>
+                  <select #roleSelect class="role-select" [attr.aria-label]="'Role of ' + u.firstName + ' ' + u.lastName" [value]="u.role" (change)="changeRole(u, roleSelect)">
+                    <option value="student">Student</option>
+                    <option value="faculty">Faculty</option>
+                    <option value="admin">Administrator</option>
+                  </select>
+                </td>
+                <td class="date-cell">{{ u.createdAt | date: 'mediumDate' }}</td>
+              </tr>
+              } @empty {
+              <tr>
+                <td colspan="4" class="empty-cell">No users to show.</td>
+              </tr>
+              }
+            </tbody>
+          </table>
         </div>
-        <div class="status-right">
-          <span class="metric-item">Server Latency: <strong>18ms</strong></span>
-          <span class="metric-item">Up-time: <strong>99.98%</strong></span>
-          <button class="btn-ghost btn-sm" (click)="openDiagnostics()">Diagnostics</button>
+
+        <div class="table-pagination">
+          <span class="pag-records">Showing {{ users().length }} of {{ usersTotal() }} users</span>
+          <div class="pag-buttons">
+            <button class="btn-ghost btn-sm" [disabled]="usersPage() <= 1" (click)="goUsers(usersPage() - 1)">Previous</button>
+            <span class="page-num-pill">Page {{ usersPage() }} of {{ usersPages() }}</span>
+            <button class="btn-ghost btn-sm" [disabled]="usersPage() >= usersPages()" (click)="goUsers(usersPage() + 1)">Next</button>
+          </div>
         </div>
-      </section>
+      </div>
+      }
 
     </div>
   </div>
@@ -969,88 +1032,273 @@ import { MOCK_ADMIN_CLUB_APPROVALS, MOCK_ADMIN_AUDIT_LOGS, AdminClubApproval, Ad
     .w-full { width: 100%; }
   }
 
-  /* Status Bar */
-  .system-status-bar {
-    background: #ffffff;
-    border: 1px solid #e2e8f0;
-    border-radius: 8px;
-    padding: 12px 18px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    font-size: 0.75rem;
-    color: var(--neutral-600);
+  .empty-cell {
+    text-align: center;
+    color: var(--neutral-500);
+    padding: 24px 12px;
+  }
 
-    @media (max-width: 800px) {
-      flex-direction: column;
-      gap: 10px;
-      align-items: flex-start;
+  .broadcast-panel {
+    padding: 20px 24px;
+    margin-bottom: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+
+    input, select, textarea {
+      font: inherit;
+      padding: 8px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      background: #ffffff;
     }
   }
 
-  .status-left {
+  .field-label {
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    color: var(--neutral-500);
+  }
+
+  .broadcast-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  .reject-row td { background: #fef2f2; }
+
+  .reject-form {
     display: flex;
     align-items: center;
     gap: 8px;
     flex-wrap: wrap;
 
-    .status-dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background-color: #10b981;
-    }
-
-    .status-title { color: var(--secondary); }
-    .status-meta { font-family: var(--font-mono); color: var(--neutral-500); }
-  }
-
-  .status-right {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-
-    .metric-item {
-      font-family: var(--font-mono);
-      strong { color: var(--secondary); }
+    input {
+      flex: 1;
+      min-width: 220px;
+      font: inherit;
+      padding: 6px 10px;
+      border: 1px solid #fecaca;
+      border-radius: 6px;
     }
   }
+
+  .role-select {
+    font: inherit;
+    padding: 4px 8px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    background: #ffffff;
+  }
+
+  .btn-approve:disabled, .btn-reject:disabled { opacity: 0.5; cursor: not-allowed; }
 
   .text-crimson { color: var(--primary); }
   `]
 })
-export class AdminComponent {
-  approvalsList: AdminClubApproval[] = MOCK_ADMIN_CLUB_APPROVALS;
-  auditLogs: AdminAuditLog[] = MOCK_ADMIN_AUDIT_LOGS;
 
-  approveClub(item: AdminClubApproval): void {
-    item.status = 'approved';
-    alert(`Charter ratified for ${item.name}!`);
-    this.approvalsList = this.approvalsList.filter(a => a.id !== item.id);
+export class AdminComponent implements OnInit {
+  readonly auth = inject(AuthService);
+  private readonly admin = inject(AdminService);
+  private readonly toast = inject(ToastService);
+  private readonly fb = inject(FormBuilder);
+
+  readonly tab = signal<'overview' | 'users'>('overview');
+  readonly stats = signal<AdminStatsDto | null>(null);
+  readonly refreshedAt = signal<Date | null>(null);
+
+  readonly pending = signal<Club[]>([]);
+  readonly pendingTotal = signal(0);
+  readonly pendingPage = signal(1);
+  readonly pendingPages = signal(1);
+  /** The club whose rejection reason is being typed, and the club a decision is in flight for. */
+  readonly rejecting = signal<Club | null>(null);
+  readonly rejectReason = signal('');
+  readonly acting = signal<string | null>(null);
+
+  readonly audit = signal<AuditLog[]>([]);
+  readonly auditPage = signal(1);
+  readonly auditPages = signal(1);
+
+  readonly users = signal<User[]>([]);
+  readonly usersTotal = signal(0);
+  readonly usersPage = signal(1);
+  readonly usersPages = signal(1);
+
+  readonly showBroadcast = signal(false);
+  readonly broadcasting = signal(false);
+  readonly broadcastForm = this.fb.nonNullable.group({
+    title: ['', [Validators.required, Validators.maxLength(200)]],
+    content: ['', [Validators.required, Validators.maxLength(10000)]],
+    type: this.fb.nonNullable.control<'global' | 'emergency'>('global'),
+  });
+
+  ngOnInit(): void {
+    void this.refresh();
   }
 
-  rejectClub(item: AdminClubApproval): void {
-    item.status = 'rejected';
-    alert(`Charter filing for ${item.name} rejected.`);
-    this.approvalsList = this.approvalsList.filter(a => a.id !== item.id);
+  /** Re-reads everything on screen. Each failure is reported once; nothing is shown as current that was not read. */
+  async refresh(): Promise<void> {
+    const reads: Promise<void>[] = [this.loadStats(), this.loadPending(this.pendingPage()), this.loadAudit(1)];
+    if (this.tab() === 'users') reads.push(this.loadUsers(this.usersPage()));
+    const failed = (await Promise.allSettled(reads)).filter((r): r is PromiseRejectedResult => r.status === 'rejected');
+    if (failed.length > 0) {
+      this.toast.error('Could not refresh the console', apiErrorMessage(failed[0]!.reason, 'The server could not be reached.'));
+      return;
+    }
+    this.refreshedAt.set(new Date());
   }
 
-  triggerAction(type: string): void {
-    if (type === 'broadcast') alert('Emergency broadcast dispatcher opened.');
-    if (type === 'charters') alert('Batch charter approval modal opened.');
-    if (type === 'export') alert('Exporting event attendance reports in XLSX format...');
-    if (type === 'audit') alert('Running automated 2FA & IAM privilege audit scan...');
+  private async loadStats(): Promise<void> {
+    this.stats.set(await this.admin.getStats());
   }
 
-  refreshFeed(): void {
-    alert('Platform feed refreshed. All node telemetry current.');
+  private async loadPending(page: number): Promise<void> {
+    const res = await this.admin.getPendingClubs(page);
+    this.pending.set(res.data);
+    this.pendingTotal.set(res.total);
+    this.pendingPage.set(res.page);
+    this.pendingPages.set(Math.max(1, res.totalPages));
   }
 
-  viewFullAudit(): void {
-    alert('Opening tamper-proof system audit journal...');
+  private async loadAudit(page: number): Promise<void> {
+    const res = await this.admin.getAudit(page);
+    this.audit.update(current => (page === 1 ? res.data : [...current, ...res.data]));
+    this.auditPage.set(res.page);
+    this.auditPages.set(Math.max(1, res.totalPages));
   }
 
-  openDiagnostics(): void {
-    alert('System Diagnostics: Latency 18ms, DB Read/Write IOPS nominal, Zero errors in trailing 1,000 requests.');
+  private async loadUsers(page: number): Promise<void> {
+    const res = await this.admin.getUsers(page);
+    this.users.set(res.data);
+    this.usersTotal.set(res.total);
+    this.usersPage.set(res.page);
+    this.usersPages.set(Math.max(1, res.totalPages));
+  }
+
+  /** Runs a read the user asked for; a failure is a toast, never an unhandled rejection. */
+  private async read(load: () => Promise<void>, what: string): Promise<void> {
+    try {
+      await load();
+    } catch (err) {
+      this.toast.error(`Could not load ${what}`, apiErrorMessage(err, 'The server could not be reached.'));
+    }
+  }
+
+  goPending(page: number): Promise<void> {
+    return this.read(() => this.loadPending(page), 'club applications');
+  }
+
+  goUsers(page: number): Promise<void> {
+    return this.read(() => this.loadUsers(page), 'users');
+  }
+
+  loadMoreAudit(): Promise<void> {
+    return this.read(() => this.loadAudit(this.auditPage() + 1), 'the audit log');
+  }
+
+  async openUsers(): Promise<void> {
+    this.tab.set('users');
+    await this.goUsers(this.usersPage());
+  }
+
+  approveClub(club: Club): Promise<void> {
+    return this.decide(club, 'approved');
+  }
+
+  startReject(club: Club): void {
+    this.rejecting.set(club);
+    this.rejectReason.set('');
+  }
+
+  cancelReject(): void {
+    this.rejecting.set(null);
+  }
+
+  /** The server refuses a rejection without a reason, so the UI does not send one. */
+  async confirmReject(): Promise<void> {
+    const club = this.rejecting();
+    const reason = this.rejectReason().trim();
+    if (!club || !reason) return;
+    await this.decide(club, 'rejected', reason);
+  }
+
+  private async decide(club: Club, status: 'approved' | 'rejected', reason?: string): Promise<void> {
+    if (this.acting()) return;
+    this.acting.set(club.id);
+    try {
+      await this.admin.decideClub(club.id, status, reason);
+    } catch (err) {
+      this.toast.error(`Could not ${status === 'approved' ? 'approve' : 'reject'} ${club.name}`, apiErrorMessage(err));
+      return;
+    } finally {
+      this.acting.set(null);
+    }
+    this.pending.update(list => list.filter(c => c.id !== club.id));
+    this.pendingTotal.update(n => Math.max(0, n - 1));
+    this.stats.update(s => (s ? { ...s, pendingClubs: Math.max(0, s.pendingClubs - 1) } : s));
+    if (this.rejecting()?.id === club.id) this.rejecting.set(null);
+    this.toast.success(
+      status === 'approved' ? 'Club approved' : 'Club rejected',
+      status === 'approved' ? `${club.name} is live and its creator is now its president.` : `${club.name} was returned to its creator with your reason.`,
+    );
+    // The decision wrote an audit entry. The decision itself already succeeded, so a failed re-read is not reported.
+    await this.loadAudit(1).catch(() => undefined);
+  }
+
+  async changeRole(user: User, select: HTMLSelectElement): Promise<void> {
+    const role = select.value as StoredRole;
+    if (role === user.role) return;
+    try {
+      const updated = await this.admin.setUserRole(user.id, role);
+      this.users.update(list => list.map(u => (u.id === updated.id ? updated : u)));
+      this.toast.success('Role updated', `${updated.firstName} ${updated.lastName} is now ${role}.`);
+      await this.loadAudit(1).catch(() => undefined);
+    } catch (err) {
+      select.value = user.role; // the control returns to what the server still holds
+      this.toast.error('Could not change the role', apiErrorMessage(err));
+    }
+  }
+
+  toggleBroadcast(): void {
+    this.showBroadcast.update(open => !open);
+  }
+
+  async sendBroadcast(): Promise<void> {
+    if (this.broadcastForm.invalid || this.broadcasting()) {
+      this.broadcastForm.markAllAsTouched();
+      return;
+    }
+    this.broadcasting.set(true);
+    try {
+      await this.admin.broadcast(this.broadcastForm.getRawValue());
+    } catch (err) {
+      this.toast.error('Could not send the broadcast', apiErrorMessage(err));
+      return;
+    } finally {
+      this.broadcasting.set(false);
+    }
+    this.broadcastForm.reset();
+    this.showBroadcast.set(false);
+    this.toast.success('Broadcast sent', 'Published as an announcement and delivered to every user in-app.');
+    await this.loadAudit(1).catch(() => undefined);
+  }
+
+  async exportCsv(kind: 'users' | 'events'): Promise<void> {
+    try {
+      downloadFile(await this.admin.exportCsv(kind), `${kind}.csv`, 'text/csv');
+    } catch (err) {
+      this.toast.error(`Could not export ${kind}`, apiErrorMessage(err));
+      return;
+    }
+    this.toast.success('Export ready', `${kind}.csv was downloaded.`);
   }
 }

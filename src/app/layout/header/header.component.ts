@@ -7,6 +7,7 @@ import { MatBadgeModule } from '@angular/material/badge';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { FormsModule } from '@angular/forms';
+import { NotificationService } from '../../core/services/notification.service';
 import { AuthService } from '../../core/services/auth.service';
 
 @Component({
@@ -97,32 +98,20 @@ import { AuthService } from '../../core/services/auth.service';
         <!-- Notifications Bell -->
         <button class="icon-action-btn" [matMenuTriggerFor]="notifMenu" aria-label="View notifications">
           <mat-icon>notifications_none</mat-icon>
-          <span class="bell-badge">3</span>
+          @if (notificationService.unreadCount() > 0) {
+            <span class="bell-badge">{{ notificationService.unreadCount() }}</span>
+          }
         </button>
         <mat-menu #notifMenu="matMenu" xPosition="before" class="episup-menu notif-menu">
           <div class="menu-header">
-            <strong>Notifications (3 new)</strong>
+            <strong>Notifications ({{ notificationService.unreadCount() }} unread)</strong>
             <a routerLink="/notifications" class="view-all-link">View all</a>
           </div>
-          <a mat-menu-item routerLink="/events/evt-hackforge">
-            <mat-icon class="text-crimson">confirmation_number</mat-icon>
+          <a mat-menu-item routerLink="/notifications">
+            <mat-icon class="text-crimson">notifications</mat-icon>
             <div class="notif-line">
-              <span class="notif-title">Registration Confirmed #REG-8921</span>
-              <span class="notif-meta">HackForge: AI Agents in Autonomous Workflows</span>
-            </div>
-          </a>
-          <a mat-menu-item routerLink="/announcements">
-            <mat-icon class="text-amber">warning</mat-icon>
-            <div class="notif-line">
-              <span class="notif-title">West Campus Water Main Notice</span>
-              <span class="notif-meta">Euler Hall loop maintenance today</span>
-            </div>
-          </a>
-          <a mat-menu-item routerLink="/clubs/club-aiml">
-            <mat-icon class="text-blue">verified</mat-icon>
-            <div class="notif-line">
-              <span class="notif-title">Club Milestone Approved</span>
-              <span class="notif-meta">Design Guild Portfolio Review</span>
+              <span class="notif-title">{{ notificationService.unreadCount() > 0 ? 'You have unread notifications' : 'You are all caught up' }}</span>
+              <span class="notif-meta">Open your notification inbox</span>
             </div>
           </a>
         </mat-menu>
@@ -558,6 +547,7 @@ import { AuthService } from '../../core/services/auth.service';
 })
 export class HeaderComponent {
   auth = inject(AuthService);
+  notificationService = inject(NotificationService);
   private router = inject(Router);
 
   currentUser = this.auth.currentUser;

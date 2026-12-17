@@ -1,9 +1,19 @@
-import { Component, inject } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { RouterModule, Router } from '@angular/router';
+import { RouterModule } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { AuthService } from '../../core/services/auth.service';
 import { ToastService } from '../../core/services/toast.service';
+import { EventService } from '../../core/services/event.service';
+import { ClubService } from '../../core/services/club.service';
+import { NotificationService } from '../../core/services/notification.service';
+import { AnnouncementService } from '../../core/services/announcement.service';
+import { apiErrorMessage } from '../../core/api/error-message';
+import { Announcement, Club, Event } from '../../core/models';
+
+const DAY = 86_400_000;
+/** Accent colours the badges rotate through; they carry no meaning. */
+const TONES = ['blue', 'purple', 'cyan'] as const;
 
 @Component({
   selector: 'app-dashboard',
@@ -16,26 +26,23 @@ import { ToastService } from '../../core/services/toast.service';
   template: `
   <div class="dashboard-page">
     <div class="page-container">
-      
+
       <!-- Gradient Hero Banner -->
       <section class="hero-banner" role="region" aria-label="Welcome banner">
         <div class="hero-content">
           <div class="term-pill">
             <span class="dot"></span>
-            <span>FALL 2025 • SEMESTER 1 • Week 6 of 16</span>
+            <span>{{ today | date: 'EEEE, MMMM d' }}</span>
           </div>
-          <h1 class="hero-title">Welcome back, {{ auth.currentUser()?.firstName || 'Priya' }}!</h1>
-          <p class="hero-subtitle">
-            You have 2 events scheduled this week and 1 club milestone pending review. Keep your academic momentum soaring.
-          </p>
+          <h1 class="hero-title">Welcome back, {{ auth.currentUser()?.firstName }}!</h1>
+          <p class="hero-subtitle">{{ summary() }}</p>
         </div>
         <div class="hero-actions">
           <button class="hero-btn-primary" routerLink="/events">
             <mat-icon>event</mat-icon>
             <span>Browse Events</span>
-            <kbd class="key-hint">E</kbd>
           </button>
-          <button class="hero-btn-ghost" routerLink="/events">
+          <button class="hero-btn-ghost" routerLink="/profile">
             <mat-icon>confirmation_number</mat-icon>
             <span>My Registrations</span>
           </button>
@@ -52,12 +59,16 @@ import { ToastService } from '../../core/services/toast.service';
           <div class="stat-main">
             <span class="stat-meta">UPCOMING EVENTS</span>
             <div class="stat-value-row">
-              <span class="stat-number">4</span>
+              <span class="stat-number">{{ registered().length }}</span>
               <span class="stat-unit">registered</span>
             </div>
             <div class="stat-subtext">
               <span class="dot-indicator blue"></span>
-              <span>Next: Tomorrow at 10 AM</span>
+              @if (registered()[0]; as next) {
+                <span>Next: {{ next.startDate | date: 'EEE, MMM d • h:mm a' }}</span>
+              } @else {
+                <span>Nothing scheduled</span>
+              }
             </div>
           </div>
           <div class="stat-icon-badge blue">
@@ -69,12 +80,12 @@ import { ToastService } from '../../core/services/toast.service';
           <div class="stat-main">
             <span class="stat-meta">MY CLUBS</span>
             <div class="stat-value-row">
-              <span class="stat-number">3</span>
+              <span class="stat-number">{{ clubService.myMemberships().length }}</span>
               <span class="stat-unit">active joined</span>
             </div>
             <div class="stat-subtext">
               <span class="dot-indicator purple"></span>
-              <span>1 leadership office</span>
+              <span>{{ leadershipCount() }} leadership {{ leadershipCount() === 1 ? 'office' : 'offices' }}</span>
             </div>
           </div>
           <div class="stat-icon-badge purple">
@@ -86,12 +97,12 @@ import { ToastService } from '../../core/services/toast.service';
           <div class="stat-main">
             <span class="stat-meta">NOTIFICATIONS</span>
             <div class="stat-value-row">
-              <span class="stat-number">5</span>
-              <span class="stat-unit">new updates</span>
+              <span class="stat-number">{{ notificationService.unreadCount() }}</span>
+              <span class="stat-unit">unread</span>
             </div>
             <div class="stat-subtext">
               <span class="dot-indicator amber"></span>
-              <span>2 high urgency alerts</span>
+              <span>{{ notificationService.unreadCount() > 0 ? 'Waiting in your inbox' : 'All caught up' }}</span>
             </div>
           </div>
           <div class="stat-icon-badge amber">
@@ -101,14 +112,14 @@ import { ToastService } from '../../core/services/toast.service';
 
         <div class="stat-card">
           <div class="stat-main">
-            <span class="stat-meta">PENDING REGISTRATIONS</span>
+            <span class="stat-meta">WAITLISTED</span>
             <div class="stat-value-row">
-              <span class="stat-number">1</span>
-              <span class="stat-unit">in review</span>
+              <span class="stat-number">{{ waitlistedCount() }}</span>
+              <span class="stat-unit">on waitlists</span>
             </div>
             <div class="stat-subtext">
               <span class="dot-indicator gray"></span>
-              <span>Faculty advisor check</span>
+              <span>You are notified if a seat opens</span>
             </div>
           </div>
           <div class="stat-icon-badge gray">
@@ -119,10 +130,10 @@ import { ToastService } from '../../core/services/toast.service';
 
       <!-- Main 2-Column Content Grid -->
       <div class="dashboard-grid">
-        
+
         <!-- Left Column: Registered Events & Featured Events (65%) -->
         <div class="left-col">
-          
+
           <!-- Registered Events Section -->
           <div class="episup-card section-card">
             <div class="section-header">
@@ -130,82 +141,50 @@ import { ToastService } from '../../core/services/toast.service';
                 <mat-icon class="section-icon text-crimson">event_available</mat-icon>
                 <h2 class="section-title">My Registered Events</h2>
               </div>
-              <a routerLink="/events" class="action-link">View All Registrations →</a>
+              <a routerLink="/profile" class="action-link">View All Registrations →</a>
             </div>
 
             <div class="registered-events-list">
-              <!-- Event 1 -->
+              @for (e of registered(); track e.id) {
               <div class="registered-event-item">
                 <div class="date-badge">
-                  <span class="date-month">OCT</span>
-                  <span class="date-day">24</span>
+                  <span class="date-month">{{ e.startDate | date: 'MMM' | uppercase }}</span>
+                  <span class="date-day">{{ e.startDate | date: 'dd' }}</span>
                 </div>
                 <div class="event-info-col">
                   <div class="meta-line">
-                    <span class="tag-chip chip-confirmed">Confirmed #REG-8921</span>
+                    <span class="tag-chip chip-confirmed">{{ registrationLabel(e) }}</span>
                     <span class="meta-dot">•</span>
-                    <span class="meta-time-hint">In 3 Days</span>
+                    <span class="meta-time-hint">{{ startsIn(e) }}</span>
                   </div>
                   <h3 class="event-heading">
-                    <a routerLink="/events/evt-hackforge">Episup Annual Hackathon 2025: Autonomous Systems</a>
+                    <a [routerLink]="['/events', e.id]">{{ e.title }}</a>
                   </h3>
                   <div class="event-details-row">
                     <span class="detail-item">
                       <mat-icon>schedule</mat-icon>
-                      10:00 AM - 4:00 PM EST
+                      {{ e.startDate | date: 'h:mm a' }} - {{ e.endDate | date: 'h:mm a' }}
                     </span>
                     <span class="detail-item">
-                      <mat-icon>place</mat-icon>
-                      Science Hall 301 (Robotics Lab)
+                      <mat-icon>{{ e.isOnline ? 'videocam' : 'place' }}</mat-icon>
+                      {{ e.isOnline ? 'Online' : e.location }}
                     </span>
                   </div>
                   <div class="pill-tags-row">
-                    <span class="event-subpill">Hackathon</span>
-                    <span class="event-subpill">Tech</span>
-                    <span class="event-subpill">Lunch Provided</span>
+                    <span class="event-subpill">{{ categoryLabel(e) }}</span>
+                    @for (tag of e.tags.slice(0, 2); track tag) {
+                      <span class="event-subpill">{{ tag }}</span>
+                    }
                   </div>
                 </div>
                 <div class="event-actions-col">
-                  <a routerLink="/events/evt-hackforge" class="btn-primary btn-sm">View Ticket</a>
-                  <button class="btn-ghost btn-sm" (click)="cancelRegistration('REG-8921')">Cancel</button>
+                  <a [routerLink]="['/events', e.id]" class="btn-primary btn-sm">View Ticket</a>
+                  <button class="btn-ghost btn-sm" (click)="cancelRegistration(e)">Cancel</button>
                 </div>
               </div>
-
-              <!-- Event 2 -->
-              <div class="registered-event-item">
-                <div class="date-badge">
-                  <span class="date-month">NOV</span>
-                  <span class="date-day">02</span>
-                </div>
-                <div class="event-info-col">
-                  <div class="meta-line">
-                    <span class="tag-chip chip-confirmed">Confirmed #REG-9104</span>
-                    <span class="meta-online-check">Online Webinar Link Verified</span>
-                  </div>
-                  <h3 class="event-heading">
-                    <a routerLink="/events/evt-hackforge">AI in Robotics Symposium: Ethics & Hardware Frontiers</a>
-                  </h3>
-                  <div class="event-details-row">
-                    <span class="detail-item">
-                      <mat-icon>schedule</mat-icon>
-                      01:30 PM - 03:30 PM EST
-                    </span>
-                    <span class="detail-item">
-                      <mat-icon>videocam</mat-icon>
-                      Main Auditorium & Virtual Stream
-                    </span>
-                  </div>
-                  <div class="pill-tags-row">
-                    <span class="event-subpill">Symposium</span>
-                    <span class="event-subpill">AI Ethics</span>
-                    <span class="event-subpill">Keynote</span>
-                  </div>
-                </div>
-                <div class="event-actions-col">
-                  <a routerLink="/events/evt-hackforge" class="btn-primary btn-sm">View Ticket</a>
-                  <button class="btn-ghost btn-sm" (click)="cancelRegistration('REG-9104')">Cancel</button>
-                </div>
-              </div>
+              } @empty {
+                <p class="empty-note">You have no upcoming registrations. <a routerLink="/events" class="action-link">Browse events →</a></p>
+              }
             </div>
           </div>
 
@@ -213,102 +192,74 @@ import { ToastService } from '../../core/services/toast.service';
           <div class="featured-events-block">
             <div class="featured-header">
               <div>
-                <h2 class="featured-title">Upcoming Featured Events</h2>
-                <p class="featured-subtitle">High-demand campus seminars, networking nights, and symposia</p>
+                <h2 class="featured-title">Upcoming Events</h2>
+                <p class="featured-subtitle">What is coming up on campus that you have not registered for</p>
               </div>
               <div class="filter-pills">
                 <span class="filter-label">Filter:</span>
-                <button class="filter-btn active">All</button>
-                <button class="filter-btn">Academic</button>
-                <button class="filter-btn">Career</button>
+                <button class="filter-btn" [class.active]="featuredFilter() === 'all'" (click)="featuredFilter.set('all')">All</button>
+                <button class="filter-btn" [class.active]="featuredFilter() === 'academic'" (click)="featuredFilter.set('academic')">Academic</button>
+                <button class="filter-btn" [class.active]="featuredFilter() === 'career'" (click)="featuredFilter.set('career')">Career</button>
               </div>
             </div>
 
             <div class="featured-grid">
-              <!-- Card 1 -->
+              @for (e of featured(); track e.id) {
               <div class="episup-card featured-card">
                 <div class="card-img-wrapper">
-                  <img src="https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?w=600" alt="Quantum Computing" />
-                  <span class="category-chip academic">ACADEMIC</span>
-                  <span class="date-overlay-chip">Nov 14 • 02:00 PM EST</span>
+                  @if (e.coverImageUrl) {
+                    <img [src]="e.coverImageUrl" [alt]="e.title" />
+                  }
+                  <span class="category-chip" [ngClass]="e.category">{{ categoryLabel(e) | uppercase }}</span>
+                  <span class="date-overlay-chip">{{ e.startDate | date: 'MMM d • h:mm a' }}</span>
                 </div>
                 <div class="card-body">
                   <div class="host-line">
-                    <span class="host-name">Organized by Quantum Lab</span>
-                    <span class="high-demand-badge">⚡ High Demand</span>
+                    <span class="host-name">Organized by {{ e.clubName || e.organizerName }}</span>
+                    @if (fillPercent(e) >= 90) {
+                      <span class="high-demand-badge">Filling fast</span>
+                    }
                   </div>
                   <h3 class="card-title">
-                    <a routerLink="/events/evt-quantum">Quantum Computing & Post-Silicon...</a>
+                    <a [routerLink]="['/events', e.id]">{{ e.title }}</a>
                   </h3>
-                  <p class="card-desc">
-                    Join Distinguished Professor Dr. Marcus Vance for an open laboratory exhibition and lecture on error...
-                  </p>
-                  
+                  <p class="card-desc">{{ e.shortDescription || (e.description | slice: 0 : 120) }}</p>
+
                   <div class="capacity-block">
                     <div class="capacity-labels">
-                      <span>Capacity: 184/200 spots filled</span>
-                      <span class="pct">92%</span>
+                      @if (e.maxCapacity) {
+                        <span>Capacity: {{ e.currentRegistrations }}/{{ e.maxCapacity }} spots filled</span>
+                        <span class="pct">{{ fillPercent(e) }}%</span>
+                      } @else {
+                        <span>{{ e.currentRegistrations }} registered</span>
+                      }
                     </div>
-                    <div class="episup-progress-track">
-                      <div class="episup-progress-fill" style="width: 92%"></div>
-                    </div>
+                    @if (e.maxCapacity) {
+                      <div class="episup-progress-track">
+                        <div class="episup-progress-fill" [style.width.%]="fillPercent(e)"></div>
+                      </div>
+                    }
                   </div>
 
                   <div class="card-footer-row">
                     <div class="loc-text">
                       <mat-icon>place</mat-icon>
-                      <span>Bell Hall 104</span>
+                      <span>{{ e.isOnline ? 'Online' : e.location }}</span>
                     </div>
-                    <button class="btn-primary btn-sm" routerLink="/events/evt-hackforge">Register Now</button>
+                    <a class="btn-primary btn-sm" [routerLink]="['/events', e.id]">View Event</a>
                   </div>
                 </div>
               </div>
-
-              <!-- Card 2 -->
-              <div class="episup-card featured-card">
-                <div class="card-img-wrapper">
-                  <img src="https://images.unsplash.com/photo-1511578314322-379afb476865?w=600" alt="Tech Career" />
-                  <span class="category-chip career">CAREER</span>
-                  <span class="date-overlay-chip">Nov 18 • 09:30 AM EST</span>
-                </div>
-                <div class="card-body">
-                  <div class="host-line">
-                    <span class="host-name">Episup Career Development Center</span>
-                    <span class="recruiters-badge">40+ Recruiters</span>
-                  </div>
-                  <h3 class="card-title">
-                    <a routerLink="/events/evt-career-exec">Fall Tech & Engineering Executive...</a>
-                  </h3>
-                  <p class="card-desc">
-                    Direct on-campus interviews with Fortune 100 technology leads, federal labs, and venture-backed...
-                  </p>
-
-                  <div class="capacity-block">
-                    <div class="capacity-labels">
-                      <span>Capacity: 340/500 registered</span>
-                      <span class="pct">68%</span>
-                    </div>
-                    <div class="episup-progress-track">
-                      <div class="episup-progress-fill" style="width: 68%"></div>
-                    </div>
-                  </div>
-
-                  <div class="card-footer-row">
-                    <div class="loc-text">
-                      <mat-icon>place</mat-icon>
-                      <span>University Fieldhouse</span>
-                    </div>
-                    <button class="btn-primary btn-sm" routerLink="/events/evt-hackforge">Register Now</button>
-                  </div>
-                </div>
-              </div>
+              } @empty {
+                <p class="empty-note">No upcoming events to show right now.</p>
+              }
             </div>
           </div>
         </div>
 
         <!-- Right Column: Pinned Announcements, My Clubs, Recommended Clubs (35%) -->
         <div class="right-col">
-          
+
           <!-- Pinned Announcements -->
           <div class="episup-card widget-card">
             <div class="widget-header">
@@ -316,51 +267,26 @@ import { ToastService } from '../../core/services/toast.service';
                 <mat-icon class="widget-icon text-crimson">push_pin</mat-icon>
                 <h3 class="widget-title">Pinned Announcements</h3>
               </div>
-              <span class="badge-tag badge-crimson">3 ACTIVE</span>
+              <span class="badge-tag badge-crimson">{{ pinned().length }} PINNED</span>
             </div>
 
             <div class="announcements-mini-list">
-              <!-- Item 1 -->
+              @for (a of pinned(); track a.id) {
               <div class="announcement-mini-item">
                 <div class="ann-top">
-                  <span class="ann-label red">ACADEMIC DEADLINE</span>
-                  <span class="ann-expiry">Expires in 2d</span>
+                  <span class="ann-label" [ngClass]="announcementTone(a)">{{ typeLabel(a) | uppercase }}</span>
+                  <span class="ann-expiry">{{ a.expireAt ? 'Expires ' + (a.expireAt | date: 'MMM d') : (a.publishAt | date: 'MMM d') }}</span>
                 </div>
-                <h4 class="ann-heading">Midterm Course Drop without Penalty (W-Grade)</h4>
-                <p class="ann-snippet">Office of the University Registrar confirms the portal closes strictly at 11:59 PM Friday. Advisor sign-off...</p>
+                <h4 class="ann-heading">{{ a.title }}</h4>
+                <p class="ann-snippet">{{ a.content | slice: 0 : 110 }}{{ a.content.length > 110 ? '…' : '' }}</p>
                 <div class="ann-footer">
-                  <span class="ann-author">By: Registrar Bureau</span>
-                  <a routerLink="/announcements" class="ann-link">Guidelines →</a>
+                  <span class="ann-author">By: {{ a.authorName }}</span>
+                  <a [routerLink]="['/announcements', a.id]" class="ann-link">Read →</a>
                 </div>
               </div>
-
-              <!-- Item 2 -->
-              <div class="announcement-mini-item">
-                <div class="ann-top">
-                  <span class="ann-label amber">EMERGENCY NOTICE</span>
-                  <span class="ann-expiry">Today, 08:15 AM</span>
-                </div>
-                <h4 class="ann-heading">West Campus Water Main Maintenance</h4>
-                <p class="ann-snippet">Hydration stations and laboratory chilled loops in Euler Hall operate at reduced pressure until 4:00...</p>
-                <div class="ann-footer">
-                  <span class="ann-author">By: Campus Facilities</span>
-                  <a routerLink="/announcements" class="ann-link">Map details →</a>
-                </div>
-              </div>
-
-              <!-- Item 3 -->
-              <div class="announcement-mini-item">
-                <div class="ann-top">
-                  <span class="ann-label blue">GLOBAL FELLOWSHIP</span>
-                  <span class="ann-expiry">Oct 28</span>
-                </div>
-                <h4 class="ann-heading">Rhodes & Marshall Scholar Mentorship Open Call</h4>
-                <p class="ann-snippet">Provost Office hosts mandatory orientation seminar for honors juniors and seniors pursuing...</p>
-                <div class="ann-footer">
-                  <span class="ann-author">By: Dean of Honors</span>
-                  <a routerLink="/announcements" class="ann-link">RSVP →</a>
-                </div>
-              </div>
+              } @empty {
+                <p class="empty-note">Nothing is pinned right now.</p>
+              }
             </div>
           </div>
 
@@ -375,32 +301,18 @@ import { ToastService } from '../../core/services/toast.service';
             </div>
 
             <div class="my-clubs-list">
-              <div class="club-row-item" routerLink="/clubs/club-aiml">
-                <div class="club-short-badge blue">ECC</div>
+              @for (c of myClubs(); track c.id; let i = $index) {
+              <div class="club-row-item" [routerLink]="['/clubs', c.id]">
+                <div class="club-short-badge" [ngClass]="tone(i)">{{ initials(c.name) }}</div>
                 <div class="club-details">
-                  <strong class="club-name">Episup Coding Club</strong>
-                  <span class="club-members">324 members</span>
+                  <strong class="club-name">{{ c.name }}</strong>
+                  <span class="club-members">{{ c.memberCount }} members</span>
                 </div>
-                <span class="membership-pill member">Member</span>
+                <span class="membership-pill" [ngClass]="roleClass(c.id)">{{ roleLabel(c.id) }}</span>
               </div>
-
-              <div class="club-row-item" routerLink="/clubs/club-chronicle">
-                <div class="club-short-badge purple">DG</div>
-                <div class="club-details">
-                  <strong class="club-name">Design Guild</strong>
-                  <span class="club-members">158 members</span>
-                </div>
-                <span class="membership-pill lead">Lead Designer</span>
-              </div>
-
-              <div class="club-row-item" routerLink="/clubs/club-aiml">
-                <div class="club-short-badge cyan">AIR</div>
-                <div class="club-details">
-                  <strong class="club-name">AI & Robotics Research</strong>
-                  <span class="club-members">86 members</span>
-                </div>
-                <span class="membership-pill member">Member</span>
-              </div>
+              } @empty {
+                <p class="empty-note">You have not joined a club yet.</p>
+              }
             </div>
           </div>
 
@@ -415,60 +327,25 @@ import { ToastService } from '../../core/services/toast.service';
             </div>
 
             <div class="recommended-clubs-list">
+              @for (c of recommended(); track c.id; let i = $index) {
               <div class="rec-club-item">
-                <div class="rec-icon-box purple">
-                  <mat-icon>biotech</mat-icon>
+                <div class="rec-icon-box" [ngClass]="tone(i)">
+                  <mat-icon>groups</mat-icon>
                 </div>
                 <div class="rec-info">
-                  <strong class="rec-name">BioTech Innovation Lab</strong>
-                  <span class="rec-sub">94 members • 12 mutual</span>
+                  <strong class="rec-name">{{ c.name }}</strong>
+                  <span class="rec-sub">{{ c.memberCount }} members • {{ c.category }}</span>
                 </div>
-                <button class="btn-join" (click)="joinClub('BioTech Innovation Lab')">+ Join</button>
+                <button class="btn-join" (click)="joinClub(c)">{{ c.requiresApproval ? '+ Request' : '+ Join' }}</button>
               </div>
-
-              <div class="rec-club-item">
-                <div class="rec-icon-box blue">
-                  <mat-icon>trending_up</mat-icon>
-                </div>
-                <div class="rec-info">
-                  <strong class="rec-name">Quant Trading Society</strong>
-                  <span class="rec-sub">218 members • CS focused</span>
-                </div>
-                <button class="btn-join" (click)="joinClub('Quant Trading Society')">+ Join</button>
-              </div>
-
-              <div class="rec-club-item">
-                <div class="rec-icon-box cyan">
-                  <mat-icon>public</mat-icon>
-                </div>
-                <div class="rec-info">
-                  <strong class="rec-name">Collegiate Model UN</strong>
-                  <span class="rec-sub">112 members • Global travel</span>
-                </div>
-                <button class="btn-join" (click)="joinClub('Collegiate Model UN')">+ Join</button>
-              </div>
+              } @empty {
+                <p class="empty-note">No clubs to recommend right now.</p>
+              }
             </div>
           </div>
 
         </div>
       </div>
-
-      <!-- Bottom Academic Shortcuts & System Sync Bar -->
-      <section class="shortcuts-sync-bar" aria-label="Shortcuts and system status">
-        <div class="shortcuts-left">
-          <span class="shortcut-title">
-            <mat-icon class="shortcut-icon">keyboard</mat-icon>
-            Academic Shortcuts:
-          </span>
-          <span class="shortcut-pill"><kbd>?</kbd> Open command palette</span>
-          <span class="shortcut-pill"><kbd>G</kbd> + <kbd>E</kbd> Jump to Events</span>
-          <span class="shortcut-pill"><kbd>G</kbd> + <kbd>C</kbd> Jump to Clubs</span>
-        </div>
-        <div class="sync-right">
-          <span class="sync-dot"></span>
-          <span>Episup Central Sync: Online</span>
-        </div>
-      </section>
 
     </div>
   </div>
@@ -979,6 +856,8 @@ import { ToastService } from '../../core/services/toast.service';
       font-weight: 700;
       padding: 3px 8px;
       border-radius: 4px;
+      background: #475569;
+      color: #ffffff;
 
       &.academic { background: #0284c7; color: #ffffff; }
       &.career { background: #d97706; color: #ffffff; }
@@ -1327,86 +1206,157 @@ import { ToastService } from '../../core/services/toast.service';
     }
   }
 
-  /* Bottom Shortcuts & Sync Bar */
-  .shortcuts-sync-bar {
-    margin-top: 28px;
-    background: #ffffff;
-    border: 1px solid #e2e8f0;
-    border-radius: 8px;
-    padding: 10px 16px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    font-size: 0.75rem;
+  .empty-note {
+    margin: 0;
+    padding: 8px 0;
+    font-size: 0.8125rem;
     color: var(--neutral-500);
-
-    @media (max-width: 768px) {
-      flex-direction: column;
-      gap: 10px;
-      align-items: flex-start;
-    }
-  }
-
-  .shortcuts-left {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    flex-wrap: wrap;
-  }
-
-  .shortcut-title {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    font-weight: 600;
-    color: var(--neutral-700);
-
-    .shortcut-icon { font-size: 16px; width: 16px; height: 16px; }
-  }
-
-  .shortcut-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-
-    kbd {
-      background: #f1f5f9;
-      border: 1px solid #cbd5e1;
-      border-radius: 3px;
-      padding: 1px 4px;
-      font-family: var(--font-mono);
-      font-size: 0.6875rem;
-      color: var(--neutral-700);
-    }
-  }
-
-  .sync-right {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-family: var(--font-mono);
-    font-size: 0.725rem;
-    color: var(--neutral-600);
-  }
-
-  .sync-dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background-color: #10b981;
   }
   `]
 })
-export class DashboardComponent {
-  auth = inject(AuthService);
-  private router = inject(Router);
-  private toast = inject(ToastService);
 
-  cancelRegistration(regCode: string): void {
-    this.toast.info('Registration Cancelled', `Your ticket pass ${regCode} has been withdrawn.`);
+export class DashboardComponent implements OnInit {
+  auth = inject(AuthService);
+  readonly eventService = inject(EventService);
+  readonly clubService = inject(ClubService);
+  readonly notificationService = inject(NotificationService);
+  private readonly announcementService = inject(AnnouncementService);
+  private readonly toast = inject(ToastService);
+
+  readonly today = new Date();
+  readonly featuredFilter = signal<'all' | 'academic' | 'career'>('all');
+
+  /** The user's registrations that have not ended, soonest first. */
+  readonly registered = computed(() =>
+    this.eventService
+      .myRegistrations()
+      .filter(e => e.endDate.getTime() >= Date.now())
+      .sort((a, b) => a.startDate.getTime() - b.startDate.getTime()),
+  );
+
+  readonly waitlistedCount = computed(() => this.registered().filter(e => this.eventService.getUserRegistration(e.id)?.status === 'waitlisted').length);
+
+  readonly leadershipCount = computed(() => {
+    const roles = this.auth.clubRoles();
+    return this.clubService.myMemberships().filter(c => roles[c.id] === 'officer' || roles[c.id] === 'president').length;
+  });
+
+  readonly summary = computed(() => {
+    const weekEnd = Date.now() + 7 * DAY;
+    const thisWeek = this.registered().filter(e => e.startDate.getTime() <= weekEnd).length;
+    return thisWeek === 0
+      ? 'You have nothing scheduled this week. Browse events to find something to attend.'
+      : `You have ${thisWeek} ${thisWeek === 1 ? 'event' : 'events'} scheduled this week.`;
+  });
+
+  readonly featured = computed(() => {
+    const registeredIds = new Set(this.registered().map(e => e.id));
+    const filter = this.featuredFilter();
+    return this.eventService
+      .upcomingEvents()
+      .filter(e => !registeredIds.has(e.id) && (filter === 'all' || e.category === filter))
+      .slice(0, 2);
+  });
+
+  readonly pinned = computed(() => this.announcementService.pinnedAnnouncements().slice(0, 3));
+
+  readonly myClubs = computed(() => this.clubService.myMemberships().slice(0, 5));
+
+  readonly recommended = computed(() => {
+    const mine = new Set(this.clubService.myMemberships().map(c => c.id));
+    return this.clubService
+      .clubs()
+      .filter(c => c.isPublic && !c.isJoined && !mine.has(c.id) && !this.clubService.isPending(c.id))
+      .sort((a, b) => b.memberCount - a.memberCount)
+      .slice(0, 3);
+  });
+
+  ngOnInit(): void {
+    void this.load();
   }
 
-  joinClub(clubName: string): void {
-    this.toast.success('Membership Requested', `Your application to join ${clubName} has been submitted.`);
+  /** Reads every section independently; one failing section does not blank the others, and is reported once. */
+  async load(): Promise<void> {
+    const results = await Promise.allSettled([
+      this.eventService.loadMyRegistrations(),
+      this.eventService.getEvents({ dateFrom: new Date(), sortBy: 'startDate', sortOrder: 'asc', limit: 12 }),
+      this.clubService.getMyClubs(),
+      this.clubService.getClubs({ limit: 12, sortBy: 'members', sortOrder: 'desc' }),
+      this.announcementService.getAnnouncements({ isPinned: true, limit: 5 }),
+      this.notificationService.refreshUnreadCount(),
+    ]);
+    const failed = results.find((r): r is PromiseRejectedResult => r.status === 'rejected');
+    if (failed) this.toast.error('Some dashboard data could not be loaded', apiErrorMessage(failed.reason, 'Try refreshing the page.'));
+  }
+
+  categoryLabel(event: Event): string {
+    return EventService.getCategoryLabel(event.category);
+  }
+
+  typeLabel(a: Announcement): string {
+    return AnnouncementService.getTypeLabel(a.type);
+  }
+
+  announcementTone(a: Announcement): 'red' | 'amber' | 'blue' {
+    if (a.type === 'emergency') return 'red';
+    return a.type === 'academic' ? 'amber' : 'blue';
+  }
+
+  fillPercent(event: Event): number {
+    return event.maxCapacity ? Math.min(100, Math.round((event.currentRegistrations / event.maxCapacity) * 100)) : 0;
+  }
+
+  registrationLabel(event: Event): string {
+    const reg = this.eventService.getUserRegistration(event.id);
+    if (reg?.status === 'waitlisted') return `Waitlisted${reg.waitlistPosition ? ` #${reg.waitlistPosition}` : ''}`;
+    return `Confirmed${reg?.ticketCode ? ` #${reg.ticketCode}` : ''}`;
+  }
+
+  startsIn(event: Event): string {
+    const now = Date.now();
+    if (event.startDate.getTime() <= now) return 'Happening now';
+    const days = Math.ceil((event.startDate.getTime() - now) / DAY);
+    if (days <= 1) return 'Within a day';
+    return `In ${days} days`;
+  }
+
+  tone(index: number): string {
+    return TONES[index % TONES.length]!;
+  }
+
+  initials(name: string): string {
+    return name.split(/\s+/).filter(Boolean).slice(0, 3).map(w => w[0]!.toUpperCase()).join('');
+  }
+
+  roleLabel(clubId: string): string {
+    const role = this.auth.clubRoles()[clubId];
+    return role === 'president' ? 'President' : role === 'officer' ? 'Officer' : 'Member';
+  }
+
+  roleClass(clubId: string): 'lead' | 'member' {
+    return this.auth.clubRoles()[clubId] === 'member' || !this.auth.clubRoles()[clubId] ? 'member' : 'lead';
+  }
+
+  async cancelRegistration(event: Event): Promise<void> {
+    try {
+      await this.eventService.cancelRegistration(event.id);
+    } catch (err) {
+      this.toast.error('Could not cancel your registration', apiErrorMessage(err));
+      return;
+    }
+    this.toast.success('Registration Cancelled', `Your registration for ${event.title} has been withdrawn.`);
+  }
+
+  async joinClub(club: Club): Promise<void> {
+    try {
+      const membership = await this.clubService.joinClub(club.id);
+      if (membership.status === 'pending') {
+        this.toast.info('Membership Requested', `Your request to join ${club.name} is waiting for an officer to approve it.`);
+      } else {
+        this.toast.success('Membership Enrolled', `You have joined ${club.name}.`);
+      }
+    } catch (err) {
+      this.toast.error('Could not join club', apiErrorMessage(err, 'Joining failed. Please try again.'));
+    }
   }
 }

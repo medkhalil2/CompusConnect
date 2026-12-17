@@ -11,6 +11,7 @@ import { httpInterceptorProviders } from './core/interceptors';
 import { RuntimeConfigService } from './core/config/runtime-config.service';
 import { BackgroundSyncService } from './core/services/background-sync.service';
 import { AuthService } from './core/services/auth.service';
+import { LoggerService } from './core/logging/logger.service';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -39,12 +40,17 @@ export const appConfig: ApplicationConfig = {
     },
     {
       provide: APP_INITIALIZER,
-      useFactory: (sync: BackgroundSyncService) => () => {
-        sync.init();
+      // The offline queue is a convenience: a browser without IndexedDB must still boot, so a failed open is
+      // logged, not thrown, but it is awaited so that it is never an unhandled rejection.
+      useFactory: (sync: BackgroundSyncService, logger: LoggerService) => async () => {
+        try {
+          await sync.init();
+        } catch (err) {
+          logger.warn('Offline queue unavailable; changes made offline will not be retried', { error: String(err) });
+        }
         sync.setupOnlineListener();
-        return Promise.resolve();
       },
-      deps: [BackgroundSyncService],
+      deps: [BackgroundSyncService, LoggerService],
       multi: true
     }
   ]

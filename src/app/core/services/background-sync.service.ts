@@ -1,5 +1,8 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { openDB, DBSchema, IDBPDatabase } from 'idb';
+import { AuthService } from './auth.service';
+import { ToastService } from './toast.service';
+import { RuntimeConfigService } from '../config/runtime-config.service';
 
 /** Arbitrary JSON payload for a queued mutation. */
 type SyncPayload = unknown;
@@ -7,11 +10,17 @@ type SyncPayload = unknown;
 interface SyncOperation {
   id: string;
   type: 'create' | 'update' | 'delete';
+  /** Relative to the API base, e.g. `/events/42/register`. */
   endpoint: string;
   data: SyncPayload;
   timestamp: number;
   retries: number;
+  /** Who queued it. A queued change is replayed with whoever's token is live, so it must never cross users. */
+  userId: string | null;
 }
+
+/** Answers that will not change on a retry: the change is refused, so it is dropped and the user is told. */
+const TERMINAL_STATUSES = new Set([401, 403, 404, 409]);
 
 interface SyncDBSchema extends DBSchema {
   syncOperations: {
@@ -23,6 +32,9 @@ interface SyncDBSchema extends DBSchema {
 
 @Injectable({ providedIn: 'root' })
 export class BackgroundSyncService {
+  private readonly auth = inject(AuthService);
+  private readonly toast = inject(ToastService);
+  private readonly config = inject(RuntimeConfigService);
   private db: IDBPDatabase<SyncDBSchema> | null = null;
   private readonly DB_NAME = 'campus-connect-sync';
   private readonly STORE_NAME = 'syncOperations';
@@ -40,7 +52,7 @@ export class BackgroundSyncService {
     });
   }
 
-  /** Queue an operation for background sync */
+  /** Queue an operation for background sync. `endpoint` is relative to the API base. */
   async queueOperation(type: SyncOperation['type'], endpoint: string, data: SyncPayload): Promise<void> {
     await this.init();
     
@@ -51,6 +63,7 @@ export class BackgroundSyncService {
       data,
       timestamp: Date.now(),
       retries: 0,
+      userId: this.auth.currentUser()?.id ?? null,
     };
 
     await this.db!.add(this.STORE_NAME, operation);
@@ -81,17 +94,25 @@ export class BackgroundSyncService {
 
   /** Process a single operation */
   private async processOperation(operation: SyncOperation): Promise<void> {
+    const token = await this.liveToken();
+    // Signed out: the change stays queued for whoever signs in next, if it is theirs.
+    if (!token) return;
+
+    const userId = this.auth.currentUser()?.id ?? null;
+    if (operation.userId !== userId) {
+      await this.drop(operation, 'it was made by a different account');
+      return;
+    }
+
     try {
-      const response = await this.sendRequest(operation);
-      
+      const response = await this.sendRequest(operation, token);
+
       if (response.ok) {
         // Remove successful operation
         await this.db!.delete(this.STORE_NAME, operation.id);
         console.info('[BackgroundSync] Operation synced:', operation.id);
-      } else if (response.status === 409 || response.status === 404) {
-        // Conflict or not found - remove without retry
-        await this.db!.delete(this.STORE_NAME, operation.id);
-        console.warn('[BackgroundSync] Operation failed permanently:', operation.id, response.status);
+      } else if (TERMINAL_STATUSES.has(response.status)) {
+        await this.drop(operation, `the server refused it (${response.status})`);
       } else {
         // Retryable error
         await this.retryOperation(operation);
@@ -102,12 +123,26 @@ export class BackgroundSyncService {
     }
   }
 
+  /** The access token, refreshed first when it has expired: a replay may run long after the page was opened. */
+  private async liveToken(): Promise<string | null> {
+    if (this.auth.isTokenExpired()) await this.auth.refreshToken();
+    return this.auth.accessToken();
+  }
+
+  /** Removes a change that can no longer be applied, and says so: a dropped mutation is never silent. */
+  private async drop(operation: SyncOperation, why: string): Promise<void> {
+    await this.db!.delete(this.STORE_NAME, operation.id);
+    console.warn('[BackgroundSync] Operation dropped:', operation.id, why);
+    this.toast.warning('A queued change was not saved', `The change to ${operation.endpoint} was discarded because ${why}.`);
+  }
+
   /** Send HTTP request based on operation type */
-  private async sendRequest(operation: SyncOperation): Promise<Response> {
+  private async sendRequest(operation: SyncOperation, token: string): Promise<Response> {
     const options: RequestInit = {
       method: this.getMethod(operation.type),
       headers: {
         'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`,
       },
     };
 
@@ -115,19 +150,12 @@ export class BackgroundSyncService {
       options.body = JSON.stringify(operation.data);
     }
 
-    // Add auth token if available
-    const token = localStorage.getItem('cc_tokens');
-    if (token) {
-      const tokens = JSON.parse(token);
-      if (tokens.accessToken) {
-        options.headers = {
-          ...options.headers,
-          'Authorization': `Bearer ${tokens.accessToken}`,
-        };
-      }
-    }
+    return fetch(this.url(operation.endpoint), options);
+  }
 
-    return fetch(operation.endpoint, options);
+  private url(endpoint: string): string {
+    const base = (this.config.get('apiBaseUrl', '/api') ?? '/api').replace(/\/+$/, '');
+    return `${base}/${endpoint.replace(/^\/+/, '')}`;
   }
 
   /** Get HTTP method for operation type */
@@ -143,8 +171,7 @@ export class BackgroundSyncService {
   /** Retry operation with incremented counter */
   private async retryOperation(operation: SyncOperation): Promise<void> {
     if (operation.retries >= this.MAX_RETRIES) {
-      console.error('[BackgroundSync] Max retries exceeded:', operation.id);
-      await this.db!.delete(this.STORE_NAME, operation.id);
+      await this.drop(operation, `the server could not be reached after ${this.MAX_RETRIES} retries`);
       return;
     }
 

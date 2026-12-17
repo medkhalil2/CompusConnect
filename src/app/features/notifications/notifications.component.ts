@@ -1,6 +1,6 @@
 import { Component, inject, OnInit, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { RouterModule } from '@angular/router';
+import { Router, RouterModule } from '@angular/router';
 import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -12,6 +12,8 @@ import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatTabsModule } from '@angular/material/tabs';
 import { AuthService } from '../../core/services/auth.service';
 import { NotificationService } from '../../core/services/notification.service';
+import { ToastService } from '../../core/services/toast.service';
+import { apiErrorMessage } from '../../core/api/error-message';
 import { Notification, NotificationType } from '../../core/models';
 
 @Component({
@@ -90,10 +92,12 @@ import { Notification, NotificationType } from '../../core/models';
                       <mat-icon>more_vert</mat-icon>
                     </button>
                     <mat-menu #actionMenu="matMenu">
-                      <button mat-menu-item (click)="toggleRead(notif)">
-                        <mat-icon>{{ notif.isRead ? 'mark_email_unread' : 'mark_email_read' }}</mat-icon>
-                        <span>{{ notif.isRead ? 'Mark as unread' : 'Mark as read' }}</span>
-                      </button>
+                      @if (!notif.isRead) {
+                        <button mat-menu-item (click)="toggleRead(notif)">
+                          <mat-icon>mark_email_read</mat-icon>
+                          <span>Mark as read</span>
+                        </button>
+                      }
                       <button mat-menu-item (click)="deleteNotification(notif)">
                         <mat-icon>delete</mat-icon>
                         <span>Delete</span>
@@ -396,6 +400,8 @@ import { Notification, NotificationType } from '../../core/models';
 export class NotificationsComponent implements OnInit {
   auth = inject(AuthService);
   notificationService = inject(NotificationService);
+  private readonly router = inject(Router);
+  private readonly toast = inject(ToastService);
 
   currentPage = signal(1);
   pageSize = signal(20);
@@ -414,6 +420,8 @@ export class NotificationsComponent implements OnInit {
       // The service holds exactly the server's page; nothing is sliced client-side.
       this.totalCount.set(response.total);
       this.totalPages.set(response.totalPages);
+    } catch (err) {
+      this.toast.error('Could not load notifications', apiErrorMessage(err, 'The server could not be reached.'));
     } finally {
       this.isLoading.set(false);
     }
@@ -422,7 +430,7 @@ export class NotificationsComponent implements OnInit {
   onPageChange(event: PageEvent): void {
     this.currentPage.set(event.pageIndex + 1);
     this.pageSize.set(event.pageSize);
-    this.loadNotifications();
+    void this.loadNotifications();
   }
 
   paginatedNotifications = computed(() => this.notificationService.notifications());
@@ -430,32 +438,52 @@ export class NotificationsComponent implements OnInit {
   unreadNotifications = computed(() => this.notificationService.unreadNotifications());
 
   async markAllRead(): Promise<void> {
-    await this.notificationService.markAllAsRead();
+    try {
+      await this.notificationService.markAllAsRead();
+    } catch (err) {
+      this.toast.error('Could not mark notifications as read', apiErrorMessage(err));
+    }
   }
 
+  /** Marks one notification read. Reading is one-way: the server has no "unread" operation. */
   async toggleRead(notif: Notification): Promise<void> {
-    if (notif.isRead) {
-      // For demo, we don't have unread API, but we could add it
-      return;
+    if (notif.isRead) return;
+    try {
+      await this.notificationService.markAsRead(notif.id);
+    } catch (err) {
+      this.toast.error('Could not mark the notification as read', apiErrorMessage(err));
     }
-    await this.notificationService.markAsRead(notif.id);
   }
 
   async deleteNotification(notif: Notification): Promise<void> {
-    await this.notificationService.deleteNotification(notif.id);
+    try {
+      await this.notificationService.deleteNotification(notif.id);
+    } catch (err) {
+      this.toast.error('Could not delete the notification', apiErrorMessage(err));
+    }
   }
 
-  handleClick(notif: Notification): void {
-    if (!notif.isRead) {
-      this.notificationService.markAsRead(notif.id);
-    }
-    if (notif.data?.['action'] === 'view_event' && notif.data?.['eventId']) {
-      // Router navigation handled by routerLink in parent
-    } else if (notif.data?.['action'] === 'view_announcement' && notif.data?.['announcementId']) {
-      // Router navigation
-    } else if (notif.data?.['action'] === 'view_announcements') {
-      // Router navigation
-    }
+  /** Opens what the notification is about. The server attaches `eventId`, `announcementId` or `clubId`. */
+  async handleClick(notif: Notification): Promise<void> {
+    const marked = this.toggleRead(notif);
+    const route = this.linkFor(notif);
+    if (route) await this.router.navigate(route);
+    await marked;
+  }
+
+  /** An announcement that belongs to a club carries both ids; the announcement is the more specific target. */
+  private linkFor(notif: Notification): string[] | null {
+    const id = (key: string): string | null => {
+      const value = notif.data?.[key];
+      return typeof value === 'string' && value ? value : null;
+    };
+    const eventId = id('eventId');
+    if (eventId) return ['/events', eventId];
+    const announcementId = id('announcementId');
+    if (announcementId) return ['/announcements', announcementId];
+    const clubId = id('clubId');
+    if (clubId) return ['/clubs', clubId];
+    return null;
   }
 
   formatTime(date: Date): string {

@@ -17,6 +17,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { EventService } from '../../core/services/event.service';
 import { ClubService } from '../../core/services/club.service';
 import { NotificationService } from '../../core/services/notification.service';
+import { apiErrorMessage } from '../../core/api/error-message';
 import { Event as EventModel } from '../../core/models';
 @Component({
   selector: 'app-profile',
@@ -52,7 +53,7 @@ import { Event as EventModel } from '../../core/models';
                 @if (!auth.currentUser()?.avatarUrl) { <mat-icon>person</mat-icon> }
               </div>
               <div class="avatar-actions">
-                <button mat-stroked-button (click)="triggerFileInput()">
+                <button mat-stroked-button (click)="fileInput.click()">
                   <mat-icon>camera_alt</mat-icon>
                   Change Photo
                 </button>
@@ -118,7 +119,7 @@ import { Event as EventModel } from '../../core/models';
                       @for (tag of event.tags.slice(0, 3); track tag) { <mat-chip>{{ tag }}</mat-chip> }
                     </div>
                   </div>
-                  <button mat-icon-button (click)="$event.stopPropagation(); cancelRegistration(event)" matTooltip="Cancel registration">
+                  <button mat-icon-button (click)="$event.preventDefault(); $event.stopPropagation(); cancelRegistration(event)" matTooltip="Cancel registration">
                     <mat-icon>cancel</mat-icon>
                   </button>
                 </a>
@@ -184,23 +185,8 @@ import { Event as EventModel } from '../../core/models';
             </div>
             <mat-form-field appearance="outline" class="full-width">
               <mat-label>Email</mat-label>
-              <input matInput type="email" formControlName="email" required>
-              @if (profileForm.get('email')?.hasError('required')) {
-                <mat-error>Email is required</mat-error>
-              }
-              @if (profileForm.get('email')?.hasError('email')) {
-                <mat-error>Invalid email format</mat-error>
-              }
-            </mat-form-field>
-            
-            <h3 style="margin-top: 24px;">Notifications</h3>
-            <mat-form-field appearance="outline" class="full-width">
-              <mat-label>Email Notifications</mat-label>
-              <mat-select formControlName="emailNotifications">
-                <mat-option value="all">All notifications</mat-option>
-                <mat-option value="important">Important only</mat-option>
-                <mat-option value="none">None</mat-option>
-              </mat-select>
+              <input matInput type="email" formControlName="email" readonly>
+              <mat-hint>Your email is your sign-in and cannot be changed here.</mat-hint>
             </mat-form-field>
 
             <div class="form-actions">
@@ -675,16 +661,10 @@ export class ProfileComponent {
     this.eventService.loadMyRegistrations().catch(() => this.snackBar.open('Could not load your events', 'OK', { duration: 3000 }));
     this.clubService.getMyClubs().catch(() => this.snackBar.open('Could not load your clubs', 'OK', { duration: 3000 }));
     const user = this.auth.currentUser();
-    let emailNotifications = 'all';
-    try {
-      emailNotifications =
-        localStorage.getItem(`cc_settings_${user?.id}_emailNotifications`) || 'all';
-    } catch { /* storage unavailable */ }
     this.profileForm = this.fb.group({
       firstName: [user?.firstName || '', Validators.required],
       lastName: [user?.lastName || '', Validators.required],
-      email: [user?.email || '', [Validators.required, Validators.email]],
-      emailNotifications: [emailNotifications],
+      email: [user?.email || ''],
     });
   }
 
@@ -735,10 +715,6 @@ export class ProfileComponent {
     return `${startTime} - ${endTime}`;
   }
 
-  triggerFileInput(): void {
-    // File input triggered via template reference
-  }
-
   onAvatarChange($event: Event): void {
     const input = $event.target as HTMLInputElement;
     const file = input.files?.[0];
@@ -765,15 +741,11 @@ export class ProfileComponent {
     if (this.profileForm.invalid) return;
     this.saving.set(true);
     try {
-      const { firstName, lastName, emailNotifications } = this.profileForm.value;
+      const { firstName, lastName } = this.profileForm.value;
       await this.auth.updateProfile({ firstName, lastName });
-      localStorage.setItem(
-        `cc_settings_${this.auth.currentUser()?.id}_emailNotifications`,
-        emailNotifications,
-      );
       this.snackBar.open('Profile saved', 'OK', { duration: 3000 });
-    } catch {
-      this.snackBar.open('Could not save profile', 'OK', { duration: 3000 });
+    } catch (err) {
+      this.snackBar.open(apiErrorMessage(err, 'Could not save profile'), 'OK', { duration: 5000 });
     } finally {
       this.saving.set(false);
     }
@@ -796,8 +768,12 @@ export class ProfileComponent {
     }
   }
   async deleteAccount(): Promise<void> {
-    if (confirm('Are you sure you want to delete your account? This cannot be undone.')) {
+    if (!confirm('Are you sure you want to delete your account? This cannot be undone.')) return;
+    try {
       await this.auth.deleteAccount();
+    } catch (err) {
+      // 409 SOLE_PRESIDENT names the clubs that still need a president.
+      this.snackBar.open(apiErrorMessage(err, 'Could not delete your account'), 'OK', { duration: 8000 });
     }
   }
 

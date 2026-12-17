@@ -57,11 +57,9 @@ export class GlobalErrorHandler implements ErrorHandler {
   }
 
   private isCriticalError(error: unknown): boolean {
-    if (error instanceof Error) {
-      // Navigation errors, chunk load errors, etc. are not critical
-      if (error.name === 'ChunkLoadError') return false;
-      if (error.message.includes('Navigation')) return false;
-    }
+    // A canceled or superseded router navigation is not a failure. The router brands those errors.
+    if (error && typeof error === 'object' && 'ngNavigationCancelingError' in error) return false;
+    if (error instanceof Error && error.name === 'ChunkLoadError') return false;
     if (error && typeof error === 'object' && 'status' in error) {
       const status = (error as { status: number }).status;
       // 4xx errors are not critical (handled by interceptor)
