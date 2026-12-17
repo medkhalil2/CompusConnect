@@ -4,6 +4,8 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { Router } from '@angular/router';
 import { AuthService } from './auth.service';
 import type { AuthResponseDto, MeDto, UserDto } from '../api/dto';
+import { toUser } from '../api/mappers';
+import type { Club, RegisterData } from '../models';
 
 const userDto = (over: Partial<UserDto> = {}): UserDto => ({
   id: 'u1',
@@ -117,12 +119,14 @@ describe('AuthService', () => {
     expect(service.error()).toBe('Invalid email or password');
   });
 
-  it('register() never sends a role', async () => {
+  it('register() never sends a role, even when a caller smuggles one in', async () => {
+    // RegisterData has no role; a caller bypassing the type must still not get one onto the wire.
     const promise = service.register({
       email: 'new@episup.edu', password: 'Secret123!', firstName: 'N', lastName: 'U', role: 'admin',
-    });
+    } as unknown as RegisterData);
     const req = http.expectOne('/api/auth/register');
     expect(req.request.body).not.toHaveProperty('role');
+    expect(req.request.body).toEqual({ email: 'new@episup.edu', password: 'Secret123!', firstName: 'N', lastName: 'U' });
     req.flush(authBody());
     await promise;
   });
@@ -165,6 +169,76 @@ describe('AuthService', () => {
     expect(service.isAuthenticated()).toBe(false);
   });
 
+  describe('refresh across tabs', () => {
+    const tick = () => new Promise<void>(r => setTimeout(r));
+    let granted: string[];
+
+    /** A FIFO Web Locks stand-in: one holder per name, the rest wait their turn, as tabs do. */
+    function installLocks(): void {
+      granted = [];
+      const tails = new Map<string, Promise<unknown>>();
+      const locks = {
+        request: (name: string, callback: () => unknown) => {
+          const run = (tails.get(name) ?? Promise.resolve()).then(() => {
+            granted.push(name);
+            return callback();
+          });
+          tails.set(name, run.catch(() => undefined));
+          return run;
+        },
+      };
+      Object.defineProperty(navigator, 'locks', { value: locks, configurable: true });
+    }
+
+    /** Another tab takes the lock and keeps it until the returned function is called. */
+    function otherTabHoldsLock(): () => void {
+      let release!: () => void;
+      void navigator.locks.request('cc-auth-refresh', () => new Promise<void>(r => (release = r)));
+      return () => release();
+    }
+
+    afterEach(() => Reflect.deleteProperty(navigator, 'locks'));
+
+    it('does not rotate the shared refresh cookie while another tab is rotating it', async () => {
+      installLocks();
+      const releaseOtherTab = otherTabHoldsLock();
+
+      const result = service.refreshToken();
+      await tick();
+      http.expectNone('/api/auth/refresh');
+
+      releaseOtherTab();
+      await tick();
+      http.expectOne('/api/auth/refresh').flush(authBody({ accessToken: 'access-2' }));
+
+      await expect(result).resolves.toBe('access-2');
+      expect(granted).toEqual(['cc-auth-refresh', 'cc-auth-refresh']);
+    });
+
+    it('uses a token that arrived while it waited for the lock instead of rotating again', async () => {
+      installLocks();
+      const releaseOtherTab = otherTabHoldsLock();
+      const result = service.refreshToken();
+
+      // This tab signs in while the refresh is queued behind the other tab.
+      const login = service.login({ email: 'a@b.c', password: 'x' });
+      http.expectOne('/api/auth/login').flush(authBody({ accessToken: 'fresh' }));
+      await login;
+
+      releaseOtherTab();
+      await expect(result).resolves.toBe('fresh');
+      http.expectNone('/api/auth/refresh');
+    });
+
+    it('still refreshes once at a time where the Web Locks API is unavailable', async () => {
+      expect('locks' in navigator).toBe(false);
+      const a = service.refreshToken();
+      const b = service.refreshToken();
+      http.expectOne('/api/auth/refresh').flush(authBody({ accessToken: 'access-3' }));
+      await expect(Promise.all([a, b])).resolves.toEqual(['access-3', 'access-3']);
+    });
+  });
+
   it('treats the token as expired once expiresIn has elapsed', async () => {
     const now = jest.spyOn(Date, 'now').mockReturnValue(1_000_000);
     const login = service.login({ email: 'a@b.c', password: 'x' });
@@ -186,6 +260,23 @@ describe('AuthService', () => {
     expect(service.isClubAdmin()).toBe(true);
     expect(service.canManageClub('c2')).toBe(true);
     expect(service.canManageClub('c1')).toBe(false);
+  });
+
+  it("canEditClub() mirrors the server's rule: an admin, the club's president, or its creator until approval", async () => {
+    const login = service.login({ email: 'a@b.c', password: 'x' });
+    http.expectOne('/api/auth/login').flush(authBody({ clubRoles: { p: 'president', o: 'officer' } }));
+    await login;
+    const club = (over: Partial<Club>) => ({ id: 'x', approvalStatus: 'approved', createdBy: 'someone-else', ...over }) as Club;
+
+    expect(service.canEditClub(club({ id: 'p' }))).toBe(true);
+    expect(service.canEditClub(club({ id: 'o' }))).toBe(false);
+    expect(service.canEditClub(club({ approvalStatus: 'pending', createdBy: 'u1' }))).toBe(true);
+    expect(service.canEditClub(club({ approvalStatus: 'rejected', createdBy: 'u1' }))).toBe(true);
+    expect(service.canEditClub(club({ createdBy: 'u1' }))).toBe(false);
+    expect(service.canEditClub(club({ approvalStatus: 'pending' }))).toBe(false);
+
+    service.currentUser.set(toUser(userDto({ role: 'admin' })));
+    expect(service.canEditClub(club({}))).toBe(true);
   });
 
   it('changePassword() signs out locally after the server revokes every session', async () => {

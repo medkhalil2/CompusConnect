@@ -4,10 +4,13 @@ import { Observable, firstValueFrom } from 'rxjs';
 import { ApiClient } from '../api/api-client.service';
 import { toUser } from '../api/mappers';
 import type { AuthResponseDto, MeDto, MemberRole } from '../api/dto';
-import { User, UserRole, LoginCredentials, RegisterData } from '../models';
+import { Club, User, UserRole, LoginCredentials, RegisterData } from '../models';
 
 /** Refresh this long before the server-side expiry so a request in flight never carries a dead token. */
 const EXPIRY_SKEW_MS = 10_000;
+
+/** Web Locks name every tab of this origin queues on before rotating the shared refresh cookie. */
+const REFRESH_LOCK = 'cc-auth-refresh';
 
 /** What the profile endpoint accepts. Email is not editable server-side. */
 export type ProfileUpdate = Partial<Pick<User, 'firstName' | 'lastName' | 'avatarUrl'>>;
@@ -42,7 +45,10 @@ export class AuthService {
    */
   readonly isClubAdmin = computed(() => Object.values(this.clubRoles()).some(r => r !== 'member'));
 
-  /** One refresh at a time: rotation has no grace window, so a second concurrent POST revokes the family. */
+  /**
+   * One refresh at a time: rotation has no grace window, so a second concurrent POST revokes the family.
+   * This de-duplicates within the tab; `refreshAcrossTabs` queues the tabs behind one another.
+   */
   private inflightRefresh: Promise<string | null> | null = null;
 
   /** Restore a session from the httpOnly refresh cookie. A failed refresh simply means signed out. */
@@ -87,9 +93,9 @@ export class AuthService {
     }
   }
 
-  /** Exchange the refresh cookie for a new access token. Concurrent callers share one request. */
+  /** Exchange the refresh cookie for a new access token. Concurrent callers share one request. Never rejects. */
   refreshToken(): Promise<string | null> {
-    this.inflightRefresh ??= this.doRefresh().finally(() => (this.inflightRefresh = null));
+    this.inflightRefresh ??= this.refreshAcrossTabs().finally(() => (this.inflightRefresh = null));
     return this.inflightRefresh;
   }
 
@@ -142,6 +148,15 @@ export class AuthService {
     return role === 'officer' || role === 'president';
   }
 
+  /**
+   * Edit (and resubmit) a club, mirroring the server's `assertCanManage`: an admin, the club's president, or
+   * its creator while it is pending or rejected, before any president membership exists. Navigation hint only.
+   */
+  canEditClub(club: Pick<Club, 'id' | 'approvalStatus' | 'createdBy'>): boolean {
+    if (this.isAdmin() || this.clubRoles()[club.id] === 'president') return true;
+    return club.approvalStatus !== 'approved' && club.createdBy === this.currentUser()?.id;
+  }
+
   private async authenticate(call: () => Observable<AuthResponseDto>, fallback: string): Promise<User> {
     this.isLoading.set(true);
     this.error.set(null);
@@ -155,6 +170,27 @@ export class AuthService {
       throw err;
     } finally {
       this.isLoading.set(false);
+    }
+  }
+
+  /**
+   * Every tab shares one refresh cookie, and presenting a cookie another tab has just rotated revokes the
+   * whole family, signing the user out everywhere. Holding a cross-tab lock for the rotation makes each tab
+   * send the cookie the previous one left behind. Without the Web Locks API, or if the lock cannot be
+   * taken, the tab refreshes on its own as before.
+   */
+  private async refreshAcrossTabs(): Promise<string | null> {
+    const locks = globalThis.navigator?.locks;
+    if (!locks) return this.doRefresh();
+    const stale = this.accessToken();
+    try {
+      return await locks.request(REFRESH_LOCK, (): Promise<string | null> | string => {
+        // A sign-in in this tab may have delivered a token while the refresh queued; rotating again would waste it.
+        const current = this.accessToken();
+        return current && current !== stale && !this.isTokenExpired() ? current : this.doRefresh();
+      });
+    } catch {
+      return this.doRefresh();
     }
   }
 
