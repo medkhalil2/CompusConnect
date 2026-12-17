@@ -229,6 +229,18 @@ describe('clubs', () => {
     expect(await Membership.countDocuments({ clubId: club, userId: pres.id })).toBe(1);
   });
 
+  it('never leaves a club without a president when two presidents leave concurrently', async () => {
+    const a = await makeUser();
+    const b = await makeUser();
+    const club = await makeClub(a);
+    await addMember(club, a.id, 'president');
+    await addMember(club, b.id, 'president');
+    const results = await Promise.all([leave(club, a.auth), leave(club, b.auth)]);
+    expect(results.filter((r) => r.status === 204).length).toBeLessThanOrEqual(1);
+    expect(await Membership.countDocuments({ clubId: club, role: 'president', status: 'active' })).toBeGreaterThanOrEqual(1);
+    expect(await count(club)).toBe(await activeCount(club));
+  });
+
   it('embeds isJoined true for a member and false for a non-member', async () => {
     const owner = await makeUser();
     const member = await makeUser();

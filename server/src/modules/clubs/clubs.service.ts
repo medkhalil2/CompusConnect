@@ -252,30 +252,53 @@ export async function join(id: string, viewer: Viewer): Promise<MembershipDto> {
   if (club.approvalStatus !== 'approved') throw notFound();
   const active = !club.requiresApproval;
 
-  if (active) await adjustCount(club._id, 1);
+  // matchedCount 0: the club was deleted after it was loaded; nothing was claimed, so nothing to return.
+  if (active && (await adjustCount(club._id, 1)).matchedCount === 0) throw notFound();
+  let m;
   try {
-    const m = await Membership.create({ clubId: club._id, userId: viewer.id, role: 'member', status: active ? 'active' : 'pending' });
-    return toMembershipDto(m.toObject() as MembershipRecord);
+    m = await Membership.create({ clubId: club._id, userId: viewer.id, role: 'member', status: active ? 'active' : 'pending' });
   } catch (err) {
     if (active) await adjustCount(club._id, -1);
     if (typeof err === 'object' && err !== null && 'code' in err && err.code === DUPLICATE_KEY) throw ApiError.conflict('ALREADY_MEMBER', 'You already have a membership in this club');
     throw err;
   }
+  // A delete landing between the load and the insert would otherwise orphan the row (deleteClub already swept memberships).
+  if (!(await Club.exists({ _id: club._id }))) {
+    await Membership.deleteOne({ _id: m._id });
+    throw notFound();
+  }
+  return toMembershipDto(m.toObject() as MembershipRecord);
 }
+
+/** Re-reads after a lost race (the row changed status under us) before giving up. */
+const LEAVE_ATTEMPTS = 3;
 
 export async function leave(id: string, viewer: Viewer): Promise<void> {
   const club = await loadClub(id);
-  const m = await Membership.findOne({ clubId: club._id, userId: viewer.id }).lean<MembershipRecord>();
-  if (!m) throw ApiError.notFound('NOT_A_MEMBER', 'You are not a member of this club');
+  for (let attempt = 0; attempt < LEAVE_ATTEMPTS; attempt++) {
+    const m = await Membership.findOne({ clubId: club._id, userId: viewer.id }).lean<MembershipRecord>();
+    if (!m) throw ApiError.notFound('NOT_A_MEMBER', 'You are not a member of this club');
 
-  if (m.role === 'president' && m.status === 'active') {
-    const others = await Membership.countDocuments({ clubId: club._id, role: 'president', status: 'active', userId: { $ne: viewer.id } });
-    if (others === 0) throw ApiError.conflict('SOLE_PRESIDENT', 'Transfer the presidency before leaving the club');
+    // Deleting the row is the claim: only the request that removes an active row lowers the counter.
+    const removed = await Membership.findOneAndDelete({ _id: m._id, status: m.status }).lean<MembershipRecord>();
+    if (!removed) continue; // the status moved (e.g. approved while we read it pending); look again
+
+    if (removed.role === 'president' && removed.status === 'active') {
+      // Re-count after deleting: of two presidents leaving at once, whichever counts zero puts its row back.
+      // The counter was not lowered yet, so restoring the row leaves it consistent.
+      if ((await Membership.countDocuments({ clubId: club._id, role: 'president', status: 'active' })) === 0) {
+        try {
+          await Membership.create(removed);
+        } catch (err) {
+          if (!(typeof err === 'object' && err !== null && 'code' in err && err.code === DUPLICATE_KEY)) throw err;
+        }
+        throw ApiError.conflict('SOLE_PRESIDENT', 'A club must keep a president; make another member president before leaving');
+      }
+    }
+    if (removed.status === 'active') await adjustCount(club._id, -1);
+    return;
   }
-
-  // Deleting the row is the claim: only the request that removes an active row lowers the counter.
-  const removed = await Membership.findOneAndDelete({ _id: m._id, status: m.status }).lean<MembershipRecord>();
-  if (removed?.status === 'active') await adjustCount(club._id, -1);
+  throw ApiError.conflict('MEMBERSHIP_CHANGED', 'Your membership changed while leaving; try again');
 }
 
 export async function listMembers(id: string, status: 'active' | 'pending'): Promise<MembershipDto[]> {
