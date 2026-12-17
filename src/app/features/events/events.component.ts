@@ -6,7 +6,10 @@ import { MatIconModule } from '@angular/material/icon';
 import { FormsModule } from '@angular/forms';
 import { EventService } from '../../core/services/event.service';
 import { apiErrorMessage } from '../../core/api/error-message';
-import { Event } from '../../core/models';
+import { Event, EventCategory } from '../../core/models';
+
+/** How long typing must pause before the search goes to the server. */
+const SEARCH_DEBOUNCE_MS = 300;
 
 @Component({
   selector: 'app-events',
@@ -54,7 +57,7 @@ import { Event } from '../../core/models';
           <input 
             type="text" 
             [(ngModel)]="searchQuery" 
-            (input)="applyFilters()" 
+            (input)="onSearchInput()" 
             placeholder="Search by title, club, host, keyword..." 
             aria-label="Search events"
           />
@@ -70,17 +73,6 @@ import { Event } from '../../core/models';
               <option value="academic">Academic</option>
               <option value="cultural">Cultural</option>
               <option value="sports">Sports</option>
-            </select>
-            <mat-icon class="caret">unfold_more</mat-icon>
-          </div>
-
-          <div class="select-wrap">
-            <select [(ngModel)]="selectedStatus" (change)="applyFilters()" aria-label="Select Status">
-              <option value="">All Statuses</option>
-              <option value="open">Open</option>
-              <option value="few">Few Spots Left</option>
-              <option value="waitlist">Waitlist</option>
-              <option value="closed">Closed</option>
             </select>
             <mat-icon class="caret">unfold_more</mat-icon>
           </div>
@@ -111,17 +103,18 @@ import { Event } from '../../core/models';
       <div class="active-criteria-row">
         <div class="criteria-chips">
           <span class="criteria-label">ACTIVE CRITERIA:</span>
-          <span class="criteria-chip">Term: {{ currentTerm }}</span>
-          <span class="criteria-chip">Open &amp; Waitlist Allowed</span>
+          <span class="criteria-chip">Upcoming</span>
+          <span class="criteria-chip" *ngIf="activeSearch()">Search: {{ activeSearch() }}</span>
+          <span class="criteria-chip" *ngIf="activeCategory()">Category: {{ activeCategory() }}</span>
         </div>
-        <div class="results-badge">
-          Showing {{ filteredEvents().length }} Confirmed Events
+        <div class="results-badge" data-testid="events-total">
+          {{ total() ?? '—' }} upcoming {{ total() === 1 ? 'event' : 'events' }}
         </div>
       </div>
 
       <!-- Events Grid (3 columns x 2 rows) -->
       <div class="events-grid" [class.list-layout]="viewMode === 'list'">
-        <div class="episup-card event-card" *ngFor="let evt of pagedEvents()">
+        <div class="episup-card event-card" *ngFor="let evt of events()">
           
           <!-- Image Container with Overlays -->
           <div class="card-media">
@@ -134,7 +127,7 @@ import { Event } from '../../core/models';
             </div>
 
             <div class="host-badge-overlay">
-              <span>Host: {{ evt.host || evt.clubName || 'ACM Student Chapter' }}</span>
+              <span>Host: {{ evt.host || evt.clubName || evt.organizerName }}</span>
             </div>
           </div>
 
@@ -167,9 +160,10 @@ import { Event } from '../../core/models';
             <div class="capacity-section">
               <div class="capacity-info">
                 <span>Capacity</span>
-                <span class="capacity-nums">{{ evt.currentRegistrations }}/{{ evt.maxCapacity }} registered</span>
+                <span class="capacity-nums" *ngIf="evt.maxCapacity; else unlimited">{{ evt.currentRegistrations }}/{{ evt.maxCapacity }} registered</span>
+                <ng-template #unlimited><span class="capacity-nums">{{ evt.currentRegistrations }} registered · no limit</span></ng-template>
               </div>
-              <div class="episup-progress-track">
+              <div class="episup-progress-track" *ngIf="evt.maxCapacity">
                 <div class="episup-progress-fill" [style.width.%]="getCapacityPercent(evt)"></div>
               </div>
             </div>
@@ -211,7 +205,7 @@ import { Event } from '../../core/models';
       <!-- Pagination Footer -->
       <div class="pagination-bar">
         <div class="pagination-left">
-          <span>Showing {{ pagedEvents().length }} of {{ filteredEvents().length }} events</span>
+          <span data-testid="events-range">Showing {{ events().length }} of {{ total() ?? '—' }} events</span>
           <div class="per-page-select">
             <span>Per page:</span>
             <select [(ngModel)]="pageSize" (change)="applyFilters()" aria-label="Events per page">
@@ -779,109 +773,104 @@ export class EventsComponent implements OnInit {
   private route = inject(ActivatedRoute);
   private destroyRef = inject(DestroyRef);
 
+  /** The page the server served: search, category, order and paging all run there, over every event. */
   events = signal<Event[]>([]);
   loadError = signal<string | null>(null);
   searchQuery = '';
-  selectedCategory = '';
-  selectedStatus = '';
-  selectedDateOrder = 'soonest';
+  selectedCategory: EventCategory | '' = '';
+  selectedDateOrder: 'soonest' | 'latest' = 'soonest';
   viewMode: 'grid' | 'list' = 'grid';
   pageSize = 12;
-  /** Signal so the paged slice recomputes when the page changes. */
   currentPage = signal(1);
+  /** The server's count of every event matching the filters; `null` until the first answer. */
+  total = signal<number | null>(null);
+  totalPages = signal(1);
+  /** The criteria of the page on screen, for the criteria chips. */
+  activeSearch = signal('');
+  activeCategory = signal('');
 
-  /** Derived from today's date so the chip does not go stale. */
-  readonly currentTerm = (() => {
-    const now = new Date();
-    const month = now.getMonth();
-    if (month <= 4) return `Spring ${now.getFullYear()}`;
-    if (month <= 7) return `Summer ${now.getFullYear()}`;
-    return `Fall ${now.getFullYear()}`;
-  })();
+  readonly pageNumbers = computed(() => Array.from({ length: this.totalPages() }, (_, i) => i + 1));
 
-  async ngOnInit() {
+  /** Each request's number; an answer to anything but the latest is dropped. */
+  private requestSeq = 0;
+  private searchTimer: ReturnType<typeof setTimeout> | undefined;
+
+  constructor() {
+    this.destroyRef.onDestroy(() => clearTimeout(this.searchTimer));
+  }
+
+  async ngOnInit(): Promise<void> {
+    // The header's search arrives as ?q=. Its first value is part of the initial load; a later one reloads.
+    let initial = true;
     this.route.queryParams
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((params: Params) => {
-        if (params['q']) {
-          this.searchQuery = params['q'];
-          this.applyFilters();
-        }
+        const q = params['q'];
+        if (typeof q !== 'string' || q === this.searchQuery) return;
+        this.searchQuery = q;
+        if (!initial) void this.applyFilters();
       });
+    initial = false;
 
     await this.load();
   }
 
+  /**
+   * One page of upcoming published events from the server. Past events are not listed: the list starts now.
+   * The search is the server's full-text search over title, description and tags.
+   */
   async load(): Promise<void> {
+    const seq = ++this.requestSeq;
+    const search = this.searchQuery.trim();
     try {
-      const res = await this.eventService.getEvents();
+      const res = await this.eventService.getEvents({
+        status: 'published',
+        dateFrom: new Date(),
+        search: search || undefined,
+        category: this.selectedCategory || undefined,
+        sortBy: 'startDate',
+        sortOrder: this.selectedDateOrder === 'latest' ? 'desc' : 'asc',
+        page: this.currentPage(),
+        limit: this.pageSize,
+      });
+      if (seq !== this.requestSeq) return;
       this.events.set(res.data);
+      this.total.set(res.total);
+      this.totalPages.set(Math.max(1, res.totalPages));
+      this.currentPage.set(res.page);
+      this.activeSearch.set(search);
+      this.activeCategory.set(this.selectedCategory ? EventService.getCategoryLabel(this.selectedCategory) : '');
       this.loadError.set(null);
     } catch (err) {
+      if (seq !== this.requestSeq) return;
       this.loadError.set(apiErrorMessage(err, 'The server could not be reached.'));
     }
-    // The grid renders filteredEvents, so it must be seeded here; without
-    // this the page loads events but always shows "0 Confirmed Events".
-    this.applyFilters();
   }
 
-  filteredEvents = signal<Event[]>([]);
-
-  applyFilters(): void {
-    let list = this.events();
-    if (this.searchQuery.trim()) {
-      const q = this.searchQuery.toLowerCase();
-      list = list.filter(e => 
-        e.title.toLowerCase().includes(q) || 
-        e.description.toLowerCase().includes(q) ||
-        e.tags.some(t => t.toLowerCase().includes(q))
-      );
-    }
-    if (this.selectedCategory) {
-      list = list.filter(e => e.category === this.selectedCategory);
-    }
-    if (this.selectedStatus) {
-      list = list.filter(e => this.getStatusType(e) === this.selectedStatus);
-    }
-
-    // Honour the date dropdown; previously it triggered applyFilters() but
-    // no sort was ever applied, so the control did nothing.
-    const dir = this.selectedDateOrder === 'latest' ? -1 : 1;
-    list = [...list].sort(
-      (a, b) => (new Date(a.startDate).getTime() - new Date(b.startDate).getTime()) * dir
-    );
-
-    this.filteredEvents.set(list);
-
-    // Keep the current page inside the new result range.
-    this.currentPage.set(Math.min(this.currentPage(), this.totalPages()));
+  /** New criteria start again from the first page. */
+  applyFilters(): Promise<void> {
+    clearTimeout(this.searchTimer);
+    this.currentPage.set(1);
+    return this.load();
   }
 
-  /** The slice actually rendered in the grid. */
-  pagedEvents = computed(() => {
-    const start = (this.currentPage() - 1) * this.pageSize;
-    return this.filteredEvents().slice(start, start + this.pageSize);
-  });
-
-  totalPages(): number {
-    return Math.max(1, Math.ceil(this.filteredEvents().length / this.pageSize));
+  /** Typing searches once it pauses, not on every keystroke. */
+  onSearchInput(): void {
+    clearTimeout(this.searchTimer);
+    this.searchTimer = setTimeout(() => void this.applyFilters(), SEARCH_DEBOUNCE_MS);
   }
 
-  pageNumbers(): number[] {
-    return Array.from({ length: this.totalPages() }, (_, i) => i + 1);
-  }
-
-  goToPage(page: number): void {
-    this.currentPage.set(Math.min(Math.max(1, page), this.totalPages()));
+  goToPage(page: number): Promise<void> {
+    if (page < 1 || page > this.totalPages() || page === this.currentPage()) return Promise.resolve();
+    this.currentPage.set(page);
+    return this.load();
   }
 
   clearFilters(): void {
     this.searchQuery = '';
     this.selectedCategory = '';
-    this.selectedStatus = '';
     this.selectedDateOrder = 'soonest';
-    // Re-run the pipeline so the reset ordering is applied too.
-    this.applyFilters();
+    void this.applyFilters();
   }
 
   getStatusType(evt: Event): 'open' | 'few' | 'waitlist' | 'closed' {
@@ -901,8 +890,9 @@ export class EventsComponent implements OnInit {
     return `badge-${type}`;
   }
 
+  /** Only shown for a capped event; an unlimited one has no bar to fill. */
   getCapacityPercent(evt: Event): number {
-    if (!evt.maxCapacity) return 100;
+    if (!evt.maxCapacity) return 0;
     return Math.min(100, Math.round((evt.currentRegistrations / evt.maxCapacity) * 100));
   }
 

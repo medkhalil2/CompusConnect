@@ -1,24 +1,29 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterModule, ActivatedRoute } from '@angular/router';
-import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
+import { FormBuilder, Validators, ReactiveFormsModule } from '@angular/forms';
 import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
-import { MatDatepickerModule } from '@angular/material/datepicker';
-import { MatNativeDateModule } from '@angular/material/core';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatChipsModule } from '@angular/material/chips';
-import { EventService } from '../../../core/services/event.service';
+import { EventInput, EventService } from '../../../core/services/event.service';
+import { ClubService } from '../../../core/services/club.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { endAfterStart, httpUrl } from '../../../core/forms/validators';
 import { apiErrorMessage } from '../../../core/api/error-message';
 import { AuthService } from '../../../core/services/auth.service';
-import { EventCategory, EventStatus } from '../../../core/models';
+import { Club, EventCategory, EventStatus } from '../../../core/models';
+
+/** A `Date` as the local wall-clock value a `datetime-local` input shows (`2030-05-02T09:15`). */
+function toLocalInput(d: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
 
 @Component({
   selector: 'app-event-form',
@@ -33,8 +38,6 @@ import { EventCategory, EventStatus } from '../../../core/models';
     MatInputModule,
     MatFormFieldModule,
     MatSelectModule,
-    MatDatepickerModule,
-    MatNativeDateModule,
     MatCheckboxModule,
     MatProgressSpinnerModule,
     MatChipsModule,
@@ -94,12 +97,34 @@ import { EventCategory, EventStatus } from '../../../core/models';
             <mat-form-field appearance="outline" class="full-width">
               <mat-label>Status</mat-label>
               <mat-select formControlName="status" required>
-                @for (stat of statuses; track stat) {
+                @for (stat of statuses(); track stat) {
                   <mat-option [value]="stat">{{ EventService.getStatusLabel(stat) }}</mat-option>
                 }
               </mat-select>
             </mat-form-field>
           </div>
+
+          @if (!isEditing() && (clubRequired || clubOptions().length > 0)) {
+            <mat-form-field appearance="outline" class="full-width">
+              <mat-label>{{ clubRequired ? 'Club' : 'Club (optional)' }}</mat-label>
+              <mat-select formControlName="clubId" [required]="clubRequired">
+                @if (!clubRequired) {
+                  <mat-option value="">No club</mat-option>
+                }
+                @for (club of clubOptions(); track club.id) {
+                  <mat-option [value]="club.id">{{ club.name }}</mat-option>
+                }
+              </mat-select>
+              <mat-icon matPrefix>groups</mat-icon>
+              <mat-hint>Clubs you run as an officer or president</mat-hint>
+              @if (eventForm.get('clubId')?.hasError('required')) {
+                <mat-error>Choose the club this event is for</mat-error>
+              }
+            </mat-form-field>
+          }
+          @if (clubsError()) {
+            <p class="form-error" role="alert">{{ clubsError() }}</p>
+          }
         </mat-card-content>
       </mat-card>
 
@@ -111,9 +136,7 @@ import { EventCategory, EventStatus } from '../../../core/models';
           <div class="form-row">
             <mat-form-field appearance="outline" class="full-width">
               <mat-label>Start Date & Time</mat-label>
-              <input matInput [matDatepicker]="startPicker" formControlName="startDate" required>
-              <mat-datepicker-toggle matSuffix [for]="startPicker"></mat-datepicker-toggle>
-              <mat-datepicker #startPicker></mat-datepicker>
+              <input matInput type="datetime-local" formControlName="startDate" required>
               @if (eventForm.get('startDate')?.hasError('required')) {
                 <mat-error>Start date is required</mat-error>
               }
@@ -121,9 +144,7 @@ import { EventCategory, EventStatus } from '../../../core/models';
 
             <mat-form-field appearance="outline" class="full-width">
               <mat-label>End Date & Time</mat-label>
-              <input matInput [matDatepicker]="endPicker" formControlName="endDate" required>
-              <mat-datepicker-toggle matSuffix [for]="endPicker"></mat-datepicker-toggle>
-              <mat-datepicker #endPicker></mat-datepicker>
+              <input matInput type="datetime-local" formControlName="endDate" required>
               @if (eventForm.get('endDate')?.hasError('required')) {
                 <mat-error>End date is required</mat-error>
               } @else if (eventForm.get('endDate')?.hasError('dateRange')) {
@@ -248,6 +269,12 @@ import { EventCategory, EventStatus } from '../../../core/models';
     flex-wrap: wrap;
   }
 
+  .form-error {
+    margin: 0;
+    color: #b91c1c;
+    font-size: 0.875rem;
+  }
+
   .tags-input {
     display: flex;
     flex-direction: column;
@@ -292,6 +319,7 @@ export class EventFormComponent {
   private route = inject(ActivatedRoute);
   private fb = inject(FormBuilder);
   private toast = inject(ToastService);
+  private clubService = inject(ClubService);
   eventService = inject(EventService);
   auth = inject(AuthService);
 
@@ -301,37 +329,69 @@ export class EventFormComponent {
   tags = signal<string[]>([]);
 
   categories: EventCategory[] = ['academic', 'social', 'sports', 'cultural', 'career', 'workshop', 'other'];
-  statuses: EventStatus[] = ['draft', 'published', 'cancelled', 'completed'];
+  /** The server creates only drafts and published events; cancelling or completing is an edit. */
+  readonly statuses = computed((): EventStatus[] =>
+    this.isEditing() ? ['draft', 'published', 'cancelled', 'completed'] : ['draft', 'published'],
+  );
 
-  eventForm: FormGroup;
+  /** Clubs this user runs as an officer or president: the only clubs they may create events for. */
+  clubOptions = signal<Pick<Club, 'id' | 'name'>[]>([]);
+  clubsError = signal('');
+  /** Faculty and admins may create an event of their own; a student creates events only for a club they run. */
+  readonly clubRequired = !(this.auth.isFaculty() || this.auth.isAdmin());
+
+  /** `startDate`/`endDate` hold `datetime-local` values: the user's local date and time of day. */
+  readonly eventForm = this.fb.group({
+    title: ['', Validators.required],
+    shortDescription: [''],
+    description: ['', Validators.required],
+    category: ['academic' as EventCategory, Validators.required],
+    status: ['draft' as EventStatus, Validators.required],
+    clubId: [''],
+    startDate: ['', Validators.required],
+    endDate: ['', [Validators.required, endAfterStart('startDate')]],
+    location: ['', Validators.required],
+    isOnline: [false],
+    meetingUrl: ['', httpUrl],
+    maxCapacity: [null as number | null, Validators.min(1)],
+    waitlistEnabled: [true],
+  });
+
+  /** Settles once the club choices (new event) or the stored event (edit) are in the form. */
+  readonly ready: Promise<void>;
 
   constructor() {
-    this.eventForm = this.fb.group({
-      title: ['', Validators.required],
-      shortDescription: [''],
-      description: ['', Validators.required],
-      category: ['academic' as EventCategory, Validators.required],
-      status: ['draft' as EventStatus, Validators.required],
-      startDate: [null, Validators.required],
-      endDate: [null, [Validators.required, endAfterStart('startDate')]],
-      location: ['', Validators.required],
-      isOnline: [false],
-      meetingUrl: ['', httpUrl],
-      maxCapacity: [null, Validators.min(1)],
-      waitlistEnabled: [true],
-    });
-
     // Cross-field rules the server also enforces; mirrored here so the user sees them before a round trip.
-    this.eventForm.get('startDate')!.valueChanges.subscribe(() => this.eventForm.get('endDate')!.updateValueAndValidity());
-    this.eventForm.get('isOnline')!.valueChanges.subscribe((online: boolean) => {
-      const url = this.eventForm.get('meetingUrl')!;
+    this.eventForm.controls.startDate.valueChanges.subscribe(() => this.eventForm.controls.endDate.updateValueAndValidity());
+    this.eventForm.controls.isOnline.valueChanges.subscribe(online => {
+      const url = this.eventForm.controls.meetingUrl;
       url.setValidators(online ? [Validators.required, httpUrl] : [httpUrl]);
       url.updateValueAndValidity();
     });
 
     if (this.eventId) {
       this.isEditing.set(true);
-      this.loadEvent();
+      this.ready = this.loadEvent();
+    } else {
+      // The server answers 403 to a student's event without one of their clubs; the form asks for it first.
+      if (this.clubRequired) {
+        this.eventForm.controls.clubId.setValidators(Validators.required);
+        this.eventForm.controls.clubId.updateValueAndValidity();
+      }
+      this.ready = this.loadClubs();
+    }
+  }
+
+  private async loadClubs(): Promise<void> {
+    const roles = this.auth.clubRoles();
+    const runs = (clubId: string) => roles[clubId] === 'officer' || roles[clubId] === 'president';
+    if (!Object.keys(roles).some(runs)) return;
+    try {
+      const clubs = (await this.clubService.getMyClubs()).filter(c => runs(c.id));
+      this.clubOptions.set(clubs.map(({ id, name }) => ({ id, name })));
+      if (this.clubRequired && clubs.length === 1) this.eventForm.controls.clubId.setValue(clubs[0]!.id);
+    } catch (err) {
+      this.clubsError.set(apiErrorMessage(err, 'Could not load the clubs you run. Reload the page to try again.'));
     }
   }
 
@@ -349,12 +409,12 @@ export class EventFormComponent {
         description: event.description,
         category: event.category,
         status: event.status,
-        startDate: event.startDate,
-        endDate: event.endDate,
+        startDate: toLocalInput(event.startDate),
+        endDate: toLocalInput(event.endDate),
         location: event.location,
         isOnline: event.isOnline,
         meetingUrl: event.meetingUrl,
-        maxCapacity: event.maxCapacity,
+        maxCapacity: event.maxCapacity ?? null,
         waitlistEnabled: event.waitlistEnabled,
       });
       this.tags.set(event.tags);
@@ -379,20 +439,29 @@ export class EventFormComponent {
     if (this.eventForm.invalid || this.loading()) return;
     this.loading.set(true);
     try {
-      const { meetingUrl, ...fields } = this.eventForm.value;
-      // The server rejects an empty meetingUrl; absent means "none".
-      const data = { ...fields, ...(meetingUrl && { meetingUrl: meetingUrl.trim() }), tags: this.tags() };
+      const v = this.eventForm.getRawValue();
+      // Every field picked by name: the server sets the organizer and the counters. An empty meetingUrl is
+      // rejected, so "none" is no key; an empty capacity is `null`, which means unlimited.
+      const data: Omit<EventInput, 'clubId'> = {
+        title: v.title!,
+        shortDescription: v.shortDescription ?? '',
+        description: v.description!,
+        category: v.category!,
+        status: v.status!,
+        startDate: new Date(v.startDate!),
+        endDate: new Date(v.endDate!),
+        location: v.location!,
+        isOnline: !!v.isOnline,
+        ...(v.meetingUrl && { meetingUrl: v.meetingUrl.trim() }),
+        maxCapacity: v.maxCapacity ?? undefined,
+        waitlistEnabled: !!v.waitlistEnabled,
+        tags: this.tags(),
+      };
       if (this.isEditing() && this.eventId) {
+        // The club is fixed once the event exists; the server takes no clubId on update.
         await this.eventService.updateEvent(this.eventId, data);
       } else {
-        const user = this.auth.currentUser();
-        if (!user) throw new Error('Not authenticated');
-        await this.eventService.createEvent({
-          ...data,
-          organizerId: user.id,
-          organizerName: `${user.firstName} ${user.lastName}`,
-          currentRegistrations: 0,
-        });
+        await this.eventService.createEvent({ ...data, ...(v.clubId && { clubId: v.clubId }) });
       }
       this.router.navigate(['/events']);
     } catch (err) {

@@ -10,6 +10,12 @@ import { UserScoped, isNotFound, iso, seg, upsertById } from './service-support'
 /** The largest page the server serves; "my events" and "club events" are not paged in the UI. */
 const ALL = 100;
 
+/** What the event form may send. The server sets the organizer, the counters and the viewer-specific fields. */
+export type EventInput = Pick<Event, 'title' | 'description' | 'category' | 'startDate' | 'endDate' | 'location'> &
+  Partial<Pick<Event,
+    'clubId' | 'shortDescription' | 'status' | 'coverImageUrl' | 'isOnline' | 'meetingUrl' | 'maxCapacity' | 'waitlistEnabled'
+    | 'tags' | 'host' | 'badge' | 'agenda' | 'speakers' | 'perks' | 'prerequisites'>>;
+
 /** Dates become ISO strings; an unlimited capacity is `null` on the wire, never an absent key. */
 function toBody(data: Partial<Event>): Record<string, unknown> {
   const { startDate, endDate, maxCapacity, ...rest } = data;
@@ -170,16 +176,16 @@ export class EventService {
     return toRegistration(await firstValueFrom(this.api.post<RegistrationDto>(`/events/${seg(eventId)}/check-in`, { userId: attendeeId })));
   }
 
-  /** Create event (club admin/organizer) */
-  async createEvent(eventData: Omit<Event, 'id' | 'currentRegistrations' | 'createdAt' | 'updatedAt'>): Promise<Event> {
+  /** Create an event; `clubId` names a club the caller runs (required of a student). */
+  async createEvent(eventData: EventInput): Promise<Event> {
     const uid = this.uid();
     const event = toEvent(await firstValueFrom(this.api.post<EventDto>('/events', toBody(eventData))));
     this.remember([event], uid);
     return event;
   }
 
-  /** Update event */
-  async updateEvent(id: string, updates: Partial<Event>): Promise<Event> {
+  /** Update an event. Its club is fixed once it exists. */
+  async updateEvent(id: string, updates: Partial<Omit<EventInput, 'clubId'>>): Promise<Event> {
     const uid = this.uid();
     const event = toEvent(await firstValueFrom(this.api.patch<EventDto>(`/events/${seg(id)}`, toBody(updates))));
     this.remember([event], uid);
