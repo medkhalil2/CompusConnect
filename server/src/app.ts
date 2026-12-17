@@ -6,6 +6,7 @@ import mongoose from 'mongoose';
 import { ApiError } from './lib/api-error';
 import { errorHandler } from './middleware/error-handler';
 import { authRouter } from './modules/auth/auth.routes';
+import { eventsRouter } from './modules/events/events.routes';
 
 export function createApp(): express.Express {
   const app = express();
@@ -22,6 +23,7 @@ export function createApp(): express.Express {
   // Domain modules mount here and compose `requireAuth`, `requireRole`, `requireClubRole` from ./middleware.
   const api = express.Router();
   api.use('/auth', authRouter);
+  api.use(eventsRouter);
   app.use('/api', api);
 
   app.use((_req, _res, next) => next(ApiError.notFound('NOT_FOUND', 'Route not found')));
