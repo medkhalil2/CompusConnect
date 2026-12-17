@@ -197,7 +197,6 @@ import { environment } from '../../../../environments/environment';
 
           <div class="selected-profile-bar">
             <span>Selected Profile: <strong>{{ currentProfileText }}</strong></span>
-            <span class="clearance-pill">Clearance: {{ clearanceLevel }}</span>
           </div>
         </div>
 
@@ -883,19 +882,15 @@ export class LoginComponent {
   showPassword = false;
   selectedRole: UserRole = 'student';
 
-  rolesMeta: Record<UserRole, { profile: string; clearance: string; email: string }> = {
-    student: { profile: 'Priya Sharma (Undergrad)', clearance: 'Level 1', email: 'student@episup.edu' },
-    club_admin: { profile: 'Elena Rostova (President, AI Society)', clearance: 'Level 2', email: 'president@episup.edu' },
-    faculty: { profile: 'Dr. Marcus Vance (Associate Prof)', clearance: 'Level 3', email: 'faculty@episup.edu' },
-    admin: { profile: 'Dr. R. Martinez (Dean of Operations)', clearance: 'Level 4', email: 'admin@episup.edu' },
+  rolesMeta: Record<UserRole, { profile: string; email: string }> = {
+    student: { profile: 'Priya Sharma (Undergrad)', email: 'student@episup.edu' },
+    club_admin: { profile: 'Elena Rostova (President, AI Society)', email: 'president@episup.edu' },
+    faculty: { profile: 'Dr. Marcus Vance (Associate Prof)', email: 'faculty@episup.edu' },
+    admin: { profile: 'Dr. R. Martinez (Dean of Operations)', email: 'admin@episup.edu' },
   };
 
   get currentProfileText(): string {
     return this.rolesMeta[this.selectedRole].profile;
-  }
-
-  get clearanceLevel(): string {
-    return this.rolesMeta[this.selectedRole].clearance;
   }
 
   selectRole(role: UserRole): void {
