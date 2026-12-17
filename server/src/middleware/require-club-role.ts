@@ -12,6 +12,9 @@ export async function getClubRoles(userId: string): Promise<Record<string, Membe
   return Object.fromEntries(rows.map((m) => [String(m.clubId), m.role as MemberRole]));
 }
 
+/** president outranks officer outranks member: a higher role satisfies a requirement for a lower one. */
+const RANK: Record<MemberRole, number> = { member: 1, officer: 2, president: 3 };
+
 /**
  * Passes a platform `admin`, or a user holding one of `roles` in the club via an active membership.
  * An id that is not an ObjectId is 404 for every caller, so id shape reveals nothing about existence.
@@ -25,7 +28,8 @@ export const requireClubRole =
       if (typeof clubId !== 'string' || !OBJECT_ID.test(clubId)) throw ApiError.notFound('NOT_FOUND', 'Club not found');
       if (req.user.role !== 'admin') {
         const m = await Membership.findOne({ clubId, userId: req.user.id, status: 'active' }).select('role').lean();
-        if (!m || !roles.includes(m.role as MemberRole)) throw ApiError.forbidden('FORBIDDEN');
+        const needed = Math.min(...roles.map((r) => RANK[r]));
+        if (!m || RANK[m.role as MemberRole] < needed) throw ApiError.forbidden('FORBIDDEN');
       }
       next();
     } catch (err) {

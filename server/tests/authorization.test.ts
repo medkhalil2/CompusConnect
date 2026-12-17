@@ -25,6 +25,12 @@ function app() {
     requireClubRole((req) => String(req.params['clubId']), 'president'),
     (_req, res) => res.json({ ok: true }),
   );
+  a.get(
+    '/clubs/:clubId/officer-or-above',
+    requireAuth,
+    requireClubRole((req) => String(req.params['clubId']), 'officer'),
+    (_req, res) => res.json({ ok: true }),
+  );
   a.post(
     '/audited',
     requireAuth,
@@ -114,6 +120,22 @@ describe('authorization', () => {
     // A pending president row must confer nothing.
     await Membership.create({ clubId: club._id, userId: pending._id, role: 'president', status: 'pending' });
 
+    // The president also presides over another club; that must not grant anything on `club`.
+    const otherPresident = await makeUser();
+    const officer = await makeUser();
+    const otherClub = await makeClub(otherPresident._id);
+    await Membership.create({ clubId: otherClub._id, userId: otherPresident._id, role: 'president', status: 'active' });
+    await Membership.create({ clubId: club._id, userId: officer._id, role: 'officer', status: 'active' });
+    const crossDenied = await request(app()).get(`/clubs/${club._id}/manage`).set('Authorization', bearer(otherPresident));
+    expect(crossDenied.status).toBe(403);
+    expect((await request(app()).get(`/clubs/${otherClub._id}/manage`).set('Authorization', bearer(otherPresident))).status).toBe(200);
+    // An officer does not satisfy a president-only route.
+    expect((await request(app()).get(`/clubs/${club._id}/manage`).set('Authorization', bearer(officer))).status).toBe(403);
+    // A president satisfies an officer-level requirement; a plain member does not.
+    expect((await request(app()).get(`/clubs/${club._id}/officer-or-above`).set('Authorization', bearer(president))).status).toBe(200);
+    expect((await request(app()).get(`/clubs/${club._id}/officer-or-above`).set('Authorization', bearer(officer))).status).toBe(200);
+    expect((await request(app()).get(`/clubs/${club._id}/officer-or-above`).set('Authorization', bearer(member))).status).toBe(403);
+
     const url = `/clubs/${club._id}/manage`;
     expect((await request(app()).get(url).set('Authorization', bearer(president))).status).toBe(200);
     const denied = await request(app()).get(url).set('Authorization', bearer(member));
@@ -159,15 +181,19 @@ describe('authorization', () => {
 
   it('audit middleware records after a successful response and not after a failed one', async () => {
     const admin = await makeUser('admin');
+    // Failing request first: if failures were audited, its row would exist before the success row does.
     const fail = await request(app()).post('/audited-fail').set('Authorization', bearer(admin));
     expect(fail.status).toBe(400);
-    expect(await AuditLog.countDocuments()).toBe(0);
     const ok = await request(app()).post('/audited').set('Authorization', bearer(admin));
     expect(ok.status).toBe(204);
-    // The row is written after 'finish'; poll the collection rather than sleeping.
-    for (let i = 0; i < 200 && (await AuditLog.countDocuments()) === 0; i += 1);
+    // The rows are written asynchronously after 'finish'; poll (real timer: the write is a DB side effect).
+    for (let i = 0; i < 100 && (await AuditLog.countDocuments()) < 1; i += 1) {
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    await new Promise((r) => setTimeout(r, 50)); // let a wrongly-audited failure land too
     const rows = await AuditLog.find().lean();
     expect(rows).toHaveLength(1);
+    expect(rows[0]!.action).toBe('club.approve');
     expect(String(rows[0]!.actorId)).toBe(String(admin._id));
     expect(rows[0]!.actorName).toBe('U ' + admin.lastName);
   });
