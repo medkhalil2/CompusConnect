@@ -31,7 +31,6 @@ export interface LoginCredentials {
 export interface RegisterData extends LoginCredentials {
   firstName: string;
   lastName: string;
-  role: UserRole;
   /** Optional confirmation; validated by AuthService when supplied. */
   confirmPassword?: string;
 }

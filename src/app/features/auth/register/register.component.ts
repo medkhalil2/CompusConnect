@@ -7,12 +7,10 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatSelectModule } from '@angular/material/select';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { AuthService } from '../../../core/services/auth.service';
-import { UserRole } from '../../../core/models';
 
 @Component({
   selector: 'app-register',
@@ -26,7 +24,6 @@ import { UserRole } from '../../../core/models';
     MatIconModule,
     MatInputModule,
     MatFormFieldModule,
-    MatSelectModule,
     MatProgressSpinnerModule,
     MatDividerModule,
     MatCheckboxModule,
@@ -111,28 +108,6 @@ import { UserRole } from '../../../core/models';
               <span>Passwords do not match</span>
             </div>
           }
-
-          <mat-form-field appearance="outline" class="full-width">
-            <mat-label>I am a...</mat-label>
-            <mat-select formControlName="role" required>
-              <mat-option value="student">
-                <mat-icon>person</mat-icon>
-                Student
-              </mat-option>
-              <mat-option value="club_admin">
-                <mat-icon>groups</mat-icon>
-                Club Organizer
-              </mat-option>
-              <mat-option value="faculty">
-                <mat-icon>school</mat-icon>
-                Faculty/Staff
-              </mat-option>
-            </mat-select>
-            <mat-icon matPrefix>badge</mat-icon>
-            @if (registerForm.get('role')?.hasError('required')) {
-              <mat-error>Please select a role</mat-error>
-            }
-          </mat-form-field>
 
           <div class="terms-checkbox">
             <mat-checkbox formControlName="agreeTerms" required>
@@ -347,7 +322,6 @@ export class RegisterComponent {
       email: ['', [Validators.required, Validators.email]],
       password: ['', [Validators.required, Validators.minLength(8)]],
       confirmPassword: ['', Validators.required],
-      role: ['student' as UserRole, Validators.required],
       agreeTerms: [false, Validators.requiredTrue],
     }, { validators: this.passwordMatchValidator });
   }
