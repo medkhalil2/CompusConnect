@@ -1,6 +1,7 @@
 import bcrypt from 'bcryptjs';
 import { withDb } from './helpers/db';
 import { env } from '../src/config/env';
+import { BCRYPT_COST } from '../src/lib/password';
 import { seed, DEMO_ACCOUNTS } from '../src/seed/seed';
 import { User, Event, Registration, Club, Membership, Announcement, Notification, AuditLog } from '../src/models';
 
@@ -50,6 +51,44 @@ describe('seed', () => {
     await seed({ reset: false });
     expect(await counts()).toEqual(first);
     expect(first.every((n) => n > 0)).toBe(true);
+  });
+
+  it('seeds a genuinely full waitlisted event and never waitlists below capacity', async () => {
+    await seed({ reset: true });
+    const events = await Event.find();
+    expect(
+      events.some((e) => e.maxCapacity != null && e.currentRegistrations === e.maxCapacity && e.waitlistEnabled && e.waitlistCount > 0),
+    ).toBe(true);
+    expect(events.filter((e) => e.waitlistCount > 0 && e.currentRegistrations < (e.maxCapacity ?? Infinity))).toEqual([]);
+    expect(events.some((e) => e.maxCapacity != null && e.currentRegistrations === e.maxCapacity - 1)).toBe(true);
+  });
+
+  it('leaves the student persona without any elevated club role', async () => {
+    await seed({ reset: true });
+    const student = await User.findOne({ email: 'student@episup.edu' });
+    expect(await Membership.countDocuments({ userId: student!._id, role: { $in: ['president', 'officer'] } })).toBe(0);
+    expect(await Club.countDocuments({ $or: [{ presidentId: student!._id }, { createdBy: student!._id }] })).toBe(0);
+    expect(await Membership.countDocuments({ userId: student!._id })).toBeGreaterThan(0);
+  });
+
+  it('hashes the demo password at the shared bcrypt cost', async () => {
+    await seed({ reset: true });
+    const u = await User.findOne({ email: DEMO_ACCOUNTS[0]!.email }).select('+passwordHash');
+    expect(bcrypt.getRounds(u!.passwordHash)).toBe(BCRYPT_COST);
+  });
+
+  it('refuses to seed in production unless forced', async () => {
+    await seed({ reset: true });
+    const before = await counts();
+    const prev = env.NODE_ENV;
+    env.NODE_ENV = 'production';
+    try {
+      await expect(seed({ reset: true })).rejects.toThrow(/production/);
+      expect(await counts()).toEqual(before);
+      await expect(seed({ reset: false, force: true })).resolves.toBeUndefined();
+    } finally {
+      env.NODE_ENV = prev;
+    }
   });
 
   it('seeds two pending clubs and maps audit logs onto the real shape', async () => {

@@ -3,6 +3,7 @@ import mongoose, { type Model, type Types } from 'mongoose';
 import type { UserRole } from '@contract';
 import { env } from '../config/env';
 import { connectDb } from '../db/connect';
+import { BCRYPT_COST } from '../lib/password';
 import {
   User, Event, Registration, Club, Membership, Announcement, Notification, RefreshToken, AuditLog,
 } from '../models';
@@ -11,8 +12,6 @@ import {
 } from './fixtures';
 
 export const DEMO_ACCOUNTS: { email: string; role: UserRole }[] = USERS.map((u) => ({ email: u.email, role: u.role }));
-
-const BCRYPT_COST = 10;
 
 type Doc = Record<string, unknown>;
 
@@ -38,7 +37,10 @@ function need<T>(map: Map<string, T>, key: string, what: string): T {
   return v;
 }
 
-export async function seed(opts: { reset: boolean }): Promise<void> {
+export async function seed(opts: { reset: boolean; force?: boolean }): Promise<void> {
+  if (env.NODE_ENV === 'production' && !opts.force) {
+    throw new Error('Refusing to seed in production without an explicit force flag (--force)');
+  }
   if (opts.reset) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const all: Model<any>[] = [User, Event, Registration, Club, Membership, Announcement, Notification, RefreshToken, AuditLog];
@@ -182,7 +184,7 @@ export async function seed(opts: { reset: boolean }): Promise<void> {
 
 async function main(): Promise<void> {
   await connectDb(env.MONGODB_URI, env.MONGODB_DB);
-  await seed({ reset: process.argv.includes('--reset') });
+  await seed({ reset: process.argv.includes('--reset'), force: process.argv.includes('--force') });
   const models = { User, Event, Registration, Club, Membership, Announcement, Notification, AuditLog };
   for (const [name, model] of Object.entries(models)) {
     console.log(`${name.padEnd(14)} ${await model.countDocuments()}`);
