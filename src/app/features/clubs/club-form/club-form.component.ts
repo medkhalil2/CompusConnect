@@ -164,84 +164,38 @@ import { apiErrorMessage } from '../../../core/api/error-message';
   </div>
   `,
   styles: [`
-  .club-form-page {
-    max-width: 800px;
-    margin: 0 auto;
-  }
-
-  .page-header {
-    margin-bottom: 24px;
-  }
-
+  :host { display: block; }
+  .club-form-page { max-width: 800px; margin: 0 auto; padding: 24px 28px 48px; color: var(--ink); }
+  .page-header { margin-bottom: 28px; }
   .page-header h1 {
-    margin: 0 0 4px;
-    font-size: 1.75rem;
-    font-weight: 700;
+    font-family: var(--font-display); font-weight: 800; text-transform: uppercase; line-height: 0.86;
+    font-size: clamp(48px, 7vw, 80px); margin: 0 0 14px; color: var(--ink);
   }
-
-  .subtitle {
-    margin: 0;
-    color: #6b7280;
-    font-size: 1rem;
+  .subtitle { margin: 0; color: var(--mute); font-size: 15px; }
+  .club-form { display: flex; flex-direction: column; gap: 20px; }
+  .form-section.mat-mdc-card {
+    overflow: visible; background: var(--bg-card); color: var(--ink); border: 1px solid var(--line); border-radius: 12px; box-shadow: none;
   }
-
-  .club-form {
-    display: flex;
-    flex-direction: column;
-    gap: 20px;
-  }
-
-  .form-section {
-    overflow: visible;
-  }
-
-  .full-width {
-    width: 100%;
-  }
-
-  .form-row {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 16px;
-  }
-
-  .checkbox-row {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-
-  .tags-input {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-
-  .tag-field {
-    width: 300px;
-  }
-
-  .tags-list {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-
-  .form-actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 12px;
-    padding-top: 8px;
-  }
-
-  .form-actions button[mat-raised-button] {
-    min-width: 160px;
-  }
-
+  .form-section .mat-mdc-card-title { font-size: 18px; font-weight: 600; color: var(--ink); }
+  .form-section .mat-mdc-card-header { padding-top: 20px; padding-bottom: 8px; }
+  .form-section .mat-mdc-card-content { padding-top: 8px; }
+  .full-width { width: 100%; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .checkbox-row { display: flex; flex-direction: column; gap: 4px; color: var(--ink); }
+  .tags-input { display: flex; flex-direction: column; gap: 12px; }
+  .tag-field { width: 300px; max-width: 100%; }
+  .tags-list { display: flex; flex-wrap: wrap; gap: 8px; }
+  .form-actions { display: flex; justify-content: flex-end; gap: 12px; padding-top: 8px; }
+  .form-actions button { min-height: 44px; }
+  .form-actions button[mat-button] { color: var(--ink); }
+  .form-actions button[mat-raised-button] { min-width: 160px; }
+  .form-actions button[mat-raised-button]:not(:disabled) { background: var(--burgundy); color: #fff; }
   @media (max-width: 640px) {
-    .form-row {
-      grid-template-columns: 1fr;
-    }
+    .form-row { grid-template-columns: 1fr; gap: 0; }
+    .club-form-page { padding: 16px 16px 36px; }
+    .page-header h1 { font-size: 48px; }
+    .form-actions { flex-direction: column-reverse; }
+    .form-actions button { width: 100%; }
   }
   `],
 })

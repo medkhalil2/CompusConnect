@@ -32,20 +32,21 @@ import { AuthService } from '../../../core/services/auth.service';
   <div class="auth-page">
     <mat-card class="auth-card" appearance="outlined">
       <mat-card-content>
-        <!-- Brand Header -->
+        <div class="auth-tabs">
+          <a class="auth-tab" routerLink="/auth/login">Sign in</a>
+          <span class="auth-tab active" aria-current="page">Create account</span>
+        </div>
+
         <div class="auth-header">
-          <div class="brand-icon">
-            <mat-icon>school</mat-icon>
-          </div>
-          <h1>Create Account</h1>
-          <p>Join CampusConnect and discover campus life</p>
+          <h1>Join <em class="hot">CampusConnect</em></h1>
+          <p>Create an account to discover clubs and events on campus.</p>
         </div>
 
         <!-- Register Form -->
         <form [formGroup]="registerForm" (ngSubmit)="onSubmit()" class="auth-form">
           <div class="form-row">
             <mat-form-field appearance="outline" class="full-width">
-              <mat-label>First Name</mat-label>
+              <mat-label>First name</mat-label>
               <input matInput formControlName="firstName" required autocomplete="given-name">
               <mat-icon matPrefix>person</mat-icon>
               @if (registerForm.get('firstName')?.hasError('required')) {
@@ -54,7 +55,7 @@ import { AuthService } from '../../../core/services/auth.service';
             </mat-form-field>
 
             <mat-form-field appearance="outline" class="full-width">
-              <mat-label>Last Name</mat-label>
+              <mat-label>Last name</mat-label>
               <input matInput formControlName="lastName" required autocomplete="family-name">
               <mat-icon matPrefix>person</mat-icon>
               @if (registerForm.get('lastName')?.hasError('required')) {
@@ -91,7 +92,7 @@ import { AuthService } from '../../../core/services/auth.service';
           </mat-form-field>
 
           <mat-form-field appearance="outline" class="full-width">
-            <mat-label>Confirm Password</mat-label>
+            <mat-label>Confirm password</mat-label>
             <input matInput [type]="hideConfirmPassword() ? 'password' : 'text'" formControlName="confirmPassword" required autocomplete="new-password">
             <mat-icon matPrefix>lock</mat-icon>
             <button mat-icon-button matSuffix type="button" (click)="hideConfirmPassword.set(!hideConfirmPassword())" [attr.aria-label]="'Toggle password visibility'">
@@ -130,7 +131,7 @@ import { AuthService } from '../../../core/services/auth.service';
 
           <button mat-raised-button color="primary" type="submit" class="submit-btn" [disabled]="registerForm.invalid || loading()">
             <mat-spinner diameter="20" *ngIf="loading()"></mat-spinner>
-            <span *ngIf="!loading()">Create Account</span>
+            <span *ngIf="!loading()">Create account</span>
           </button>
         </form>
 
@@ -143,62 +144,69 @@ import { AuthService } from '../../../core/services/auth.service';
   </div>
   `,
   styles: [`
+  :host { display: block; color: var(--ink); }
+  .hot { color: var(--hot); font-style: normal; }
+
   .auth-page {
-    min-height: 100vh;
+    min-height: calc(100vh - 120px);
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 24px;
-    background: #f9fafb;
+    padding: 32px 20px;
+    background: var(--bg-page);
   }
 
   .auth-card {
     width: 100%;
-    max-width: 480px;
-    padding: 32px;
+    max-width: 560px;
+    padding: 36px 40px;
+    background: var(--bg-card);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    box-shadow: none;
   }
 
-  .auth-header {
-    text-align: center;
+  .auth-tabs {
+    display: flex;
+    gap: 22px;
     margin-bottom: 24px;
+    border-bottom: 1px solid var(--line);
   }
+  .auth-tab {
+    padding: 8px 0 10px;
+    min-height: 32px;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--mute);
+    text-decoration: none;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    transition: color .15s ease, border-color .15s ease;
+  }
+  .auth-tab:hover { color: var(--ink); }
+  .auth-tab.active { color: var(--ink); border-bottom-color: var(--hot); }
 
-  .brand-icon {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 64px;
-    height: 64px;
-    border-radius: 16px;
-    background: linear-gradient(135deg, #BA342E 0%, #c22b23 100%);
-    color: white;
-    margin-bottom: 16px;
-  }
-
-  .brand-icon mat-icon {
-    font-size: 32px;
-    width: 32px;
-    height: 32px;
-  }
+  .auth-header { margin-bottom: 24px; }
 
   .auth-header h1 {
-    margin: 0 0 8px;
-    font-size: 1.75rem;
-    font-weight: 700;
-    color: #1f2937;
+    margin: 0 0 12px;
+    font-family: var(--font-display);
+    font-weight: 800;
+    text-transform: uppercase;
+    line-height: .86;
+    font-size: clamp(48px, 7vw, 68px);
+    color: var(--ink);
   }
 
   .auth-header p {
     margin: 0;
-    color: #6b7280;
-    font-size: 1rem;
+    color: var(--mute);
+    font-size: 0.9375rem;
+    line-height: 1.5;
   }
 
-  .auth-form {
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-  }
+  .auth-form { display: flex; flex-direction: column; gap: 6px; }
 
   .form-row {
     display: grid;
@@ -206,40 +214,25 @@ import { AuthService } from '../../../core/services/auth.service';
     gap: 16px;
   }
 
-  .full-width {
-    width: 100%;
-  }
+  .full-width { width: 100%; }
 
   .error-inline {
     display: flex;
     align-items: center;
     gap: 6px;
-    color: #ef4444;
-    font-size: 0.75rem;
-    margin-top: -8px;
-  }
-
-  .error-inline mat-icon {
-    font-size: 16px;
-    width: 16px;
-    height: 16px;
-  }
-
-  .terms-checkbox {
-    margin-top: 8px;
-  }
-
-  .terms-checkbox mat-checkbox {
+    color: var(--error);
     font-size: 0.8125rem;
+    margin-bottom: 8px;
   }
+  .error-inline mat-icon { font-size: 16px; width: 16px; height: 16px; }
 
+  .terms-checkbox { margin-top: 4px; }
+  .terms-checkbox mat-checkbox { font-size: 0.875rem; }
   .terms-checkbox a {
-    color: #BA342E;
-    text-decoration: none;
-  }
-
-  .terms-checkbox a:hover {
+    color: var(--ink);
     text-decoration: underline;
+    text-decoration-color: var(--hot);
+    text-underline-offset: 3px;
   }
 
   .error-message {
@@ -247,18 +240,15 @@ import { AuthService } from '../../../core/services/auth.service';
     align-items: center;
     gap: 8px;
     padding: 12px;
-    background: #fef2f1;
-    border: 1px solid #fecaca;
+    margin: 8px 0;
+    background: var(--error-bg);
+    border: 1px solid var(--error-border);
     border-radius: 8px;
-    color: #991b1b;
+    color: var(--ink);
     font-size: 0.875rem;
   }
-
   .error-message mat-icon {
-    font-size: 20px;
-    width: 20px;
-    height: 20px;
-    flex-shrink: 0;
+    font-size: 20px; width: 20px; height: 20px; flex-shrink: 0; color: var(--error);
   }
 
   .submit-btn {
@@ -267,40 +257,40 @@ import { AuthService } from '../../../core/services/auth.service';
     justify-content: center;
     gap: 8px;
     height: 48px;
-    font-size: 1rem;
-    font-weight: 600;
-    margin-top: 8px;
+    font-size: 0.9375rem;
+    font-weight: 700;
+    margin-top: 12px;
+    background: var(--burgundy);
+    color: #fff;
   }
-
-  .submit-btn mat-spinner {
-    margin-right: 8px;
+  .submit-btn[disabled] {
+    background: rgba(246, 238, 236, .08);
+    color: var(--mute);
   }
+  .submit-btn mat-spinner { margin-right: 8px; }
 
   .login-link {
     text-align: center;
-    margin: 16px 0 0;
+    margin: 20px 0 0;
     font-size: 0.875rem;
-    color: #6b7280;
+    color: var(--mute);
   }
-
   .login-link a {
-    color: #BA342E;
+    color: var(--ink);
     font-weight: 600;
-    text-decoration: none;
-  }
-
-  .login-link a:hover {
     text-decoration: underline;
+    text-decoration-color: var(--hot);
+    text-underline-offset: 3px;
   }
 
-  @media (max-width: 480px) {
-    .auth-card {
-      padding: 24px 16px;
-    }
-
-    .form-row {
-      grid-template-columns: 1fr;
-    }
+  @media (max-width: 600px) {
+    .auth-page { padding: 16px 12px; }
+    .auth-card { padding: 24px 18px; }
+    .form-row { grid-template-columns: 1fr; gap: 0; }
+    .auth-header h1 { font-size: 48px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
   }
   `],
 })

@@ -25,9 +25,9 @@ import { AuditLog, Club, User } from '../../core/models';
       <div class="admin-header-row">
         <div>
           <div class="governance-pills">
-            <span class="badge-tag badge-blue">INSTITUTIONAL GOVERNANCE</span>
+            <span class="badge-tag badge-blue">Institutional governance</span>
           </div>
-          <h1 class="page-title">University Administration & Moderation Console</h1>
+          <h1 class="page-title">University <span class="hot">Administration</span> &amp; Moderation Console</h1>
           <p class="page-subtitle">
             Club approvals, role management, campus announcements, data exports and the audit trail for Episup University.
           </p>
@@ -44,7 +44,7 @@ import { AuditLog, Club, User } from '../../core/models';
           <div class="sync-status-pill">
             <span class="dot-indicator green"></span>
             <div>
-              <span class="pill-lbl">LAST REFRESHED</span>
+              <span class="pill-lbl">Last refreshed</span>
               <strong>{{ refreshedAt() ? (refreshedAt() | date: 'mediumTime') : 'Not yet' }}</strong>
             </div>
           </div>
@@ -75,7 +75,7 @@ import { AuditLog, Club, User } from '../../core/models';
       <section class="admin-kpi-grid">
         <div class="kpi-metric-card">
           <div class="kpi-main">
-            <span class="kpi-sub">EVENTS</span>
+            <span class="kpi-sub">Events</span>
             <strong class="kpi-title">Total Events</strong>
             <div class="kpi-val-row">
               <span class="kpi-huge">{{ stats()?.totalEvents ?? '—' }}</span>
@@ -91,7 +91,7 @@ import { AuditLog, Club, User } from '../../core/models';
 
         <div class="kpi-metric-card">
           <div class="kpi-main">
-            <span class="kpi-sub">CLUBS</span>
+            <span class="kpi-sub">Clubs</span>
             <strong class="kpi-title">Registered Student Clubs</strong>
             <div class="kpi-val-row">
               <span class="kpi-huge">{{ stats()?.totalClubs ?? '—' }}</span>
@@ -107,7 +107,7 @@ import { AuditLog, Club, User } from '../../core/models';
 
         <div class="kpi-metric-card">
           <div class="kpi-main">
-            <span class="kpi-sub">USERS</span>
+            <span class="kpi-sub">Users</span>
             <strong class="kpi-title">Registered Campus Users</strong>
             <div class="kpi-val-row">
               <span class="kpi-huge">{{ stats()?.totalUsers ?? '—' }}</span>
@@ -123,7 +123,7 @@ import { AuditLog, Club, User } from '../../core/models';
 
         <div class="kpi-metric-card">
           <div class="kpi-main">
-            <span class="kpi-sub">ANNOUNCEMENTS</span>
+            <span class="kpi-sub">Announcements</span>
             <strong class="kpi-title">Announcements Published</strong>
             <div class="kpi-val-row">
               <span class="kpi-huge">{{ stats()?.totalAnnouncements ?? '—' }}</span>
@@ -222,7 +222,7 @@ import { AuditLog, Club, User } from '../../core/models';
               <div class="panel-title-row">
                 <mat-icon class="panel-icon text-crimson">fact_check</mat-icon>
                 <h3 class="panel-title">Club Applications</h3>
-                <span class="badge-tag badge-crimson">{{ pendingTotal() }} PENDING REVIEW</span>
+                <span class="badge-tag badge-crimson">{{ pendingTotal() }} pending review</span>
               </div>
               <p class="panel-subtitle">A rejected club keeps its record: the creator can edit it and submit it again.</p>
             </div>
@@ -232,11 +232,11 @@ import { AuditLog, Club, User } from '../../core/models';
             <table class="approvals-table">
               <thead>
                 <tr>
-                  <th>CLUB NAME</th>
-                  <th>PROPOSED PRESIDENT</th>
-                  <th>CATEGORY</th>
-                  <th>SUBMITTED</th>
-                  <th>ACTIONS</th>
+                  <th>Club name</th>
+                  <th>Proposed president</th>
+                  <th>Category</th>
+                  <th>Submitted</th>
+                  <th>Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -329,7 +329,7 @@ import { AuditLog, Club, User } from '../../core/models';
                 </div>
                 <p class="audit-detail">{{ log.summary }}</p>
                 <div class="audit-meta-row">
-                  <span class="audit-badge" [ngClass]="log.category">{{ log.category | uppercase }}</span>
+                  <span class="audit-badge" [ngClass]="log.category">{{ log.category }}</span>
                   <span class="audit-actor">{{ log.actorName }}</span>
                 </div>
               </div>
@@ -357,7 +357,7 @@ import { AuditLog, Club, User } from '../../core/models';
             <div class="panel-title-row">
               <mat-icon class="panel-icon text-crimson">manage_accounts</mat-icon>
               <h3 class="panel-title">User Management</h3>
-              <span class="badge-tag badge-neutral">{{ usersTotal() }} USERS</span>
+              <span class="badge-tag badge-neutral">{{ usersTotal() }} users</span>
             </div>
             <p class="panel-subtitle">The platform always keeps at least one administrator; revoking the last one is refused.</p>
           </div>
@@ -367,10 +367,10 @@ import { AuditLog, Club, User } from '../../core/models';
           <table class="approvals-table">
             <thead>
               <tr>
-                <th>NAME</th>
-                <th>EMAIL</th>
-                <th>ROLE</th>
-                <th>JOINED</th>
+                <th>Name</th>
+                <th>Email</th>
+                <th>Role</th>
+                <th>Joined</th>
               </tr>
             </thead>
             <tbody>
@@ -411,85 +411,62 @@ import { AuditLog, Club, User } from '../../core/models';
   </div>
   `,
   styles: [`
-  .admin-page {
-    padding-bottom: 40px;
-  }
+  :host { display: block; }
+  .admin-page .badge-tag { font-family: var(--font-body); text-transform: none; letter-spacing: 0; font-size: 0.8125rem; font-weight: 600; }
+  .admin-page { padding-bottom: 48px; color: var(--ink); }
 
   .admin-header-row {
     display: flex;
     justify-content: space-between;
-    align-items: flex-start;
-    margin-bottom: 24px;
-    gap: 20px;
+    align-items: flex-end;
+    margin-bottom: 28px;
+    gap: 24px;
 
-    @media (max-width: 900px) {
-      flex-direction: column;
-    }
+    @media (max-width: 1000px) { flex-direction: column; align-items: stretch; }
   }
 
-  .governance-pills {
-    display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
-    margin-bottom: 8px;
-  }
+  .governance-pills { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
 
   .page-title {
-    font-size: 1.875rem;
+    font-family: var(--font-display);
     font-weight: 800;
-    margin: 0 0 6px 0;
-    letter-spacing: -0.02em;
+    text-transform: uppercase;
+    line-height: .86;
+    font-size: clamp(34px, 5vw, 72px);
+    letter-spacing: 0;
+    margin: 0 0 16px 0;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+
+    .hot { color: var(--hot); }
   }
 
-  .page-subtitle {
-    font-size: 0.875rem;
-    color: var(--neutral-600);
-    max-width: 720px;
-    margin: 0;
-  }
+  .page-subtitle { font-size: 0.9375rem; color: var(--mute); max-width: 720px; margin: 0; line-height: 1.5; }
 
   .admin-meta-col {
     display: flex;
     gap: 12px;
     flex-shrink: 0;
-
-    @media (max-width: 600px) {
-      flex-direction: column;
-    }
+    @media (max-width: 600px) { flex-direction: column; }
   }
 
   .admin-id-pill, .sync-status-pill {
-    background: #ffffff;
-    border: 1px solid #e2e8f0;
-    border-radius: 8px;
-    padding: 8px 14px;
+    background: var(--bg-card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 10px 16px;
     display: flex;
     align-items: center;
     gap: 10px;
 
-    mat-icon { font-size: 20px; color: var(--primary); }
+    mat-icon { font-size: 20px; color: var(--hot); }
 
-    .pill-lbl {
-      display: block;
-      font-family: var(--font-mono);
-      font-size: 0.65rem;
-      font-weight: 700;
-      color: var(--neutral-400);
-    }
-    strong {
-      font-size: 0.8125rem;
-      color: var(--secondary);
-    }
+    .pill-lbl { display: block; font-size: 0.75rem; font-weight: 500; color: var(--mute); }
+    strong { font-size: 0.875rem; color: var(--ink); }
   }
 
-  .dot-indicator.green {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background-color: #10b981;
-  }
+  .dot-indicator.green { width: 8px; height: 8px; border-radius: 50%; background-color: var(--success); flex-shrink: 0; }
 
-  /* Subnav Toolbar */
   .admin-tabs-toolbar {
     padding: 6px 14px;
     margin-bottom: 20px;
@@ -500,11 +477,7 @@ import { AuditLog, Club, User } from '../../core/models';
     flex-wrap: wrap;
   }
 
-  .tabs-group {
-    display: flex;
-    gap: 4px;
-    overflow-x: auto;
-  }
+  .tabs-group { display: flex; gap: 4px; overflow-x: auto; max-width: 100%; }
 
   .admin-tab {
     display: inline-flex;
@@ -512,127 +485,64 @@ import { AuditLog, Club, User } from '../../core/models';
     gap: 6px;
     background: transparent;
     border: none;
-    padding: 8px 12px;
-    border-radius: 6px;
+    border-bottom: 2px solid transparent;
+    padding: 0 14px;
+    min-height: 40px;
+    border-radius: 0;
     font-family: var(--font-body);
-    font-size: 0.8125rem;
+    font-size: 0.875rem;
     font-weight: 500;
-    color: var(--neutral-600);
+    color: var(--mute);
     cursor: pointer;
     white-space: nowrap;
+    transition: color .15s ease, border-color .15s ease;
 
-    mat-icon { font-size: 16px; width: 16px; height: 16px; }
+    mat-icon { font-size: 18px; width: 18px; height: 18px; }
+    &:hover { color: var(--ink); }
+    &:focus-visible { outline: 2px solid var(--hot); outline-offset: 2px; }
 
-    &.active {
-      background: #fdf2f4;
-      color: var(--primary);
-      font-weight: 600;
-    }
+    &.active { color: var(--ink); font-weight: 600; border-bottom-color: var(--hot); }
   }
 
-  .tab-state-pill {
-    background: var(--primary);
-    color: #ffffff;
-    font-family: var(--font-mono);
-    font-size: 0.65rem;
-    font-weight: 700;
-    padding: 1px 6px;
-    border-radius: 4px;
-  }
+  .feed-controls { display: flex; gap: 6px; }
 
-  .tab-count-pill {
-    background: #e2e8f0;
-    color: #334155;
-    font-family: var(--font-mono);
-    font-size: 0.65rem;
-    font-weight: 700;
-    padding: 1px 6px;
-    border-radius: 4px;
-  }
-
-  .feed-controls {
-    display: flex;
-    gap: 6px;
-  }
-
-  /* Top 4 KPI Metrics */
   .admin-kpi-grid {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
     gap: 16px;
     margin-bottom: 20px;
 
-    @media (max-width: 1024px) {
-      grid-template-columns: repeat(2, 1fr);
-    }
-    @media (max-width: 550px) {
-      grid-template-columns: 1fr;
-    }
+    @media (max-width: 1000px) { grid-template-columns: repeat(2, 1fr); }
+    @media (max-width: 550px) { grid-template-columns: 1fr; }
   }
 
   .kpi-metric-card {
-    background: #ffffff;
-    border: 1px solid #e2e8f0;
+    background: var(--bg-card);
+    border: 1px solid var(--line);
     border-radius: 12px;
     padding: 18px 20px;
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 12px;
   }
 
-  .kpi-sub {
-    font-family: var(--font-mono);
-    font-size: 0.65rem;
-    font-weight: 700;
-    color: var(--neutral-400);
-    display: block;
-    margin-bottom: 2px;
-  }
-
-  .kpi-title {
-    font-size: 0.8125rem;
-    color: var(--secondary);
-    display: block;
-    margin-bottom: 6px;
-  }
-
-  .kpi-val-row {
-    display: flex;
-    align-items: baseline;
-    gap: 8px;
-  }
+  .kpi-sub { font-size: 0.75rem; font-weight: 600; color: var(--hot); display: block; margin-bottom: 2px; }
+  .kpi-title { font-size: 0.875rem; font-weight: 500; color: var(--mute); display: block; margin-bottom: 8px; }
+  .kpi-val-row { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
 
   .kpi-huge {
-    font-family: var(--font-headline);
-    font-size: 1.875rem;
+    font-family: var(--font-display);
+    font-size: 3rem;
     font-weight: 800;
-    color: var(--secondary);
-    line-height: 1;
+    color: var(--ink);
+    line-height: .9;
   }
 
-  .trend-badge {
-    font-family: var(--font-mono);
-    font-size: 0.6875rem;
-    color: #10b981;
-    font-weight: 600;
-  }
-
-  .pending-hint {
-    font-size: 0.725rem;
-    color: #d97706;
-    font-weight: 500;
-  }
-
-  .active-rate {
-    font-size: 0.725rem;
-    color: var(--neutral-500);
-  }
-
-  .emergency-badge {
-    font-size: 0.725rem;
-    color: #ef4444;
-    font-weight: 600;
-  }
+  .trend-badge { font-size: 0.75rem; color: var(--success); font-weight: 600; }
+  .pending-hint { font-size: 0.8125rem; color: var(--warning); font-weight: 500; }
+  .active-rate { font-size: 0.8125rem; color: var(--mute); }
+  .emergency-badge { font-size: 0.8125rem; color: var(--error); font-weight: 600; }
 
   .kpi-icon-pill {
     width: 38px;
@@ -641,190 +551,128 @@ import { AuditLog, Club, User } from '../../core/models';
     display: flex;
     align-items: center;
     justify-content: center;
+    flex-shrink: 0;
+    background: rgba(246,238,236,.06);
+    color: var(--hot);
 
     mat-icon { font-size: 20px; width: 20px; height: 20px; }
-
-    &.blue { background: #eff6ff; color: #2563eb; }
-    &.purple { background: #f5f3ff; color: #7c3aed; }
-    &.coral { background: #fdf2f4; color: var(--primary); }
   }
 
   .kpi-progress-circle {
-    width: 38px;
-    height: 38px;
-    border-radius: 50%;
-    border: 3px solid var(--primary);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-family: var(--font-mono);
-    font-size: 0.6875rem;
-    font-weight: 700;
-    color: var(--primary);
+    width: 38px; height: 38px; border-radius: 50%;
+    border: 3px solid var(--hot);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.75rem; font-weight: 700; color: var(--hot);
   }
 
-  /* Quick Actions Bar */
   .quick-actions-bar {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
     gap: 16px;
     margin-bottom: 24px;
 
-    @media (max-width: 1024px) {
-      grid-template-columns: repeat(2, 1fr);
-    }
-    @media (max-width: 550px) {
-      grid-template-columns: 1fr;
-    }
+    @media (max-width: 1000px) { grid-template-columns: repeat(2, 1fr); }
+    @media (max-width: 550px) { grid-template-columns: 1fr; }
   }
 
   .trigger-card {
-    background: #ffffff;
-    border: 1px solid #e2e8f0;
-    border-radius: 10px;
+    background: var(--bg-card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
     padding: 14px 16px;
+    min-height: 64px;
     display: flex;
     align-items: center;
     gap: 12px;
     cursor: pointer;
-    transition: all 0.15s ease;
-    // Rendered as a <button> for keyboard access: reset the UA button styling
-    // and keep the card's left-aligned text.
+    transition: border-color .15s ease, transform .15s ease;
     width: 100%;
     text-align: left;
     font: inherit;
     color: inherit;
 
-    &:hover {
-      border-color: #cbd5e1;
-      transform: translateY(-1px);
-    }
-
-    &:focus-visible {
-      outline: 2px solid #ba342e;
-      outline-offset: 2px;
-    }
+    &:hover { border-color: var(--hot); transform: translateY(-1px); }
+    &:focus-visible { outline: 2px solid var(--hot); outline-offset: 2px; }
 
     .trigger-icon {
-      width: 36px;
-      height: 36px;
-      border-radius: 8px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-
+      width: 36px; height: 36px; border-radius: 8px;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+      background: rgba(246,238,236,.06);
+      color: var(--hot);
       mat-icon { font-size: 18px; }
-
-      &.red { background: #fdf2f4; color: var(--primary); }
-      &.blue { background: #eff6ff; color: #2563eb; }
-      &.green { background: #ecfdf5; color: #059669; }
-      &.purple { background: #faf5ff; color: #7e22ce; }
     }
 
     .trigger-text {
       flex: 1;
       display: flex;
       flex-direction: column;
+      min-width: 0;
 
-      strong { font-size: 0.8125rem; color: var(--secondary); }
-      span { font-size: 0.725rem; color: var(--neutral-500); }
+      strong { font-size: 0.875rem; color: var(--ink); }
+      span { font-size: 0.8125rem; color: var(--mute); }
     }
 
-    .title-with-badge {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-
-      .badge-count {
-        background: var(--primary);
-        color: #ffffff;
-        font-family: var(--font-mono);
-        font-size: 0.65rem;
-        font-weight: 700;
-        padding: 1px 5px;
-        border-radius: 4px;
-      }
-    }
-
-    .trigger-arrow {
-      font-size: 18px;
-      color: #94a3b8;
-    }
+    .trigger-arrow { font-size: 18px; color: var(--mute); }
   }
 
-  /* Panels Grid (60% / 40%) */
+  @media (prefers-reduced-motion: reduce) {
+    .trigger-card, .admin-tab { transition: none; }
+    .trigger-card:hover { transform: none; }
+  }
+
   .admin-panels-grid {
     display: grid;
-    grid-template-columns: 1fr 380px;
+    grid-template-columns: minmax(0, 1fr) 380px;
     gap: 24px;
     margin-bottom: 24px;
     align-items: start;
 
-    @media (max-width: 1024px) {
-      grid-template-columns: 1fr;
-    }
+    @media (max-width: 1000px) { grid-template-columns: minmax(0, 1fr); }
   }
 
-  .table-panel, .log-panel {
-    padding: 24px;
-  }
+  .table-panel, .log-panel { padding: 24px; min-width: 0; }
+  @media (max-width: 600px) { .table-panel, .log-panel { padding: 16px; } }
 
-  .panel-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    margin-bottom: 18px;
-  }
-
-  .panel-title-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 4px;
-    flex-wrap: wrap;
-  }
-
+  .panel-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 18px; }
+  .panel-title-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; flex-wrap: wrap; }
   .panel-icon { font-size: 20px; }
 
   .panel-title {
-    font-size: 1rem;
-    font-weight: 700;
+    font-family: var(--font-display);
+    font-size: 1.75rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    line-height: 1;
     margin: 0;
+    color: var(--ink);
   }
 
-  .panel-subtitle {
-    font-size: 0.775rem;
-    color: var(--neutral-500);
-    margin: 0;
-    line-height: 1.4;
-  }
+  .panel-subtitle { font-size: 0.875rem; color: var(--mute); margin: 0; line-height: 1.45; }
 
-  /* Table */
-  .table-responsive {
-    overflow-x: auto;
-  }
+  .table-responsive { overflow-x: auto; }
 
   .approvals-table {
     width: 100%;
     border-collapse: collapse;
-    font-size: 0.775rem;
+    font-size: 0.875rem;
+    color: var(--ink);
 
     th {
       text-align: left;
-      font-family: var(--font-mono);
-      font-size: 0.6875rem;
-      font-weight: 700;
-      color: var(--neutral-500);
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--mute);
       padding: 10px 12px;
-      border-bottom: 1px solid #e2e8f0;
-      background: #f8fafc;
+      border-bottom: 1px solid var(--line);
+      background: transparent;
+      white-space: nowrap;
     }
 
     td {
       padding: 12px;
-      border-bottom: 1px solid #f1f5f9;
+      border-bottom: 1px solid var(--line);
       vertical-align: middle;
+      color: var(--ink);
     }
   }
 
@@ -834,96 +682,72 @@ import { AuditLog, Club, User } from '../../core/models';
     gap: 10px;
 
     .club-icon-sq {
-      width: 28px;
-      height: 28px;
-      border-radius: 6px;
-      background: #eff6ff;
-      color: #2563eb;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
+      width: 28px; height: 28px; border-radius: 6px;
+      background: rgba(246,238,236,.06);
+      color: var(--hot);
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
       mat-icon { font-size: 16px; }
     }
 
-    .c-name { display: block; font-size: 0.8125rem; color: var(--secondary); }
-    .c-code { font-family: var(--font-mono); font-size: 0.6875rem; color: var(--neutral-400); }
+    .c-name { display: block; font-size: 0.875rem; color: var(--ink); }
+    .c-code { font-size: 0.75rem; color: var(--mute); }
   }
 
+  td .c-name { color: var(--ink); }
+
   .pres-cell {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-
-    .pres-avatar {
-      width: 26px;
-      height: 26px;
-      border-radius: 50%;
-      object-fit: cover;
-    }
-
-    .pres-dept { display: block; font-size: 0.7rem; color: var(--neutral-500); }
+    .pres-avatar { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; }
+    .pres-dept { display: block; font-size: 0.75rem; color: var(--mute); }
   }
 
   .cat-pill {
-    background: #f1f5f9;
-    color: #475569;
-    padding: 2px 7px;
-    border-radius: 4px;
-    font-family: var(--font-mono);
-    font-size: 0.6875rem;
+    background: rgba(246,238,236,.08);
+    color: var(--ink);
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-size: 0.75rem;
   }
 
-  .date-cell {
-    font-family: var(--font-mono);
-    color: var(--neutral-600);
-  }
+  .date-cell { color: var(--mute); white-space: nowrap; }
 
   .file-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    color: var(--primary);
-    text-decoration: none;
-    font-family: var(--font-mono);
-    font-size: 0.7rem;
-
+    display: inline-flex; align-items: center; gap: 4px;
+    color: var(--ink);
+    text-decoration: underline;
+    text-decoration-color: var(--hot);
+    font-size: 0.75rem;
     mat-icon { font-size: 14px; }
-    &:hover { text-decoration: underline; }
   }
 
   .actions-cell {
     display: flex;
-    gap: 6px;
+    gap: 8px;
 
-    .btn-approve {
-      border: 1px solid #a7f3d0;
-      background: #ecfdf5;
-      color: #059669;
-      border-radius: 6px;
-      width: 28px;
-      height: 28px;
+    .btn-approve, .btn-reject {
+      border-radius: 8px;
+      width: 36px;
+      height: 36px;
       display: flex;
       align-items: center;
       justify-content: center;
       cursor: pointer;
-      mat-icon { font-size: 16px; }
-      &:hover { background: #d1fae5; }
+      transition: background-color .15s ease;
+      mat-icon { font-size: 18px; }
+      &:focus-visible { outline: 2px solid var(--hot); outline-offset: 2px; }
+    }
+
+    .btn-approve {
+      border: 1px solid var(--success-border);
+      background: var(--success-bg);
+      color: var(--success);
+      &:hover { background: var(--success-border); }
     }
 
     .btn-reject {
-      border: 1px solid #fecaca;
-      background: #fef2f2;
-      color: #dc2626;
-      border-radius: 6px;
-      width: 28px;
-      height: 28px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      mat-icon { font-size: 16px; }
-      &:hover { background: #fee2e2; }
+      border: 1px solid var(--error-border);
+      background: var(--error-bg);
+      color: var(--error);
+      &:hover { background: var(--error-border); }
     }
   }
 
@@ -931,112 +755,80 @@ import { AuditLog, Club, User } from '../../core/models';
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
     margin-top: 14px;
-    font-size: 0.75rem;
-    color: var(--neutral-500);
+    font-size: 0.8125rem;
+    color: var(--mute);
 
-    .pag-buttons {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .page-num-pill {
-      font-family: var(--font-mono);
-      font-weight: 600;
-    }
+    .pag-buttons { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .page-num-pill { font-weight: 600; color: var(--ink); }
   }
 
-  /* Audit Log */
-  .audit-stream-list {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-    margin-bottom: 20px;
-  }
+  .audit-stream-list { display: flex; flex-direction: column; gap: 14px; margin-bottom: 20px; }
 
   .audit-item {
     display: flex;
     gap: 10px;
-    border-bottom: 1px solid #f1f5f9;
+    border-bottom: 1px solid var(--line);
     padding-bottom: 12px;
-
     &:last-child { border-bottom: none; padding-bottom: 0; }
   }
 
   .audit-icon-col {
-    width: 28px;
-    height: 28px;
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-
+    width: 28px; height: 28px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
     mat-icon { font-size: 16px; }
 
-    &.security { background: #fef2f2; color: #dc2626; }
-    &.governance { background: #eff6ff; color: #2563eb; }
-    &.broadcast { background: #fff1f2; color: var(--primary); }
-    &.iam { background: #faf5ff; color: #7e22ce; }
+    &.security { background: var(--error-bg); color: var(--error); }
+    &.governance { background: var(--info-bg); color: var(--info); }
+    &.broadcast { background: var(--warning-bg); color: var(--warning); }
+    &.iam { background: rgba(246,238,236,.08); color: var(--ink); }
   }
 
   .audit-content {
     flex: 1;
+    min-width: 0;
 
     .audit-top-line {
       display: flex;
       justify-content: space-between;
-      align-items: center;
+      align-items: baseline;
+      gap: 8px;
       margin-bottom: 2px;
-
-      .audit-title { font-size: 0.8125rem; color: var(--secondary); }
-      .audit-time { font-family: var(--font-mono); font-size: 0.6875rem; color: var(--neutral-400); }
+      .audit-title { font-size: 0.875rem; color: var(--ink); }
+      .audit-time { font-size: 0.75rem; color: var(--mute); white-space: nowrap; }
     }
 
-    .audit-detail {
-      font-size: 0.75rem;
-      line-height: 1.4;
-      color: var(--neutral-600);
-      margin: 0 0 6px 0;
-    }
+    .audit-detail { font-size: 0.8125rem; line-height: 1.45; color: var(--mute); margin: 0 0 6px 0; overflow-wrap: anywhere; }
 
     .audit-meta-row {
-      display: flex;
-      align-items: center;
-      gap: 8px;
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
 
       .audit-badge {
-        font-family: var(--font-mono);
-        font-size: 0.625rem;
-        font-weight: 700;
-        padding: 1px 6px;
-        border-radius: 3px;
+        font-size: 0.75rem;
+        font-weight: 600;
+        text-transform: capitalize;
+        padding: 1px 8px;
+        border-radius: 6px;
 
-        &.security { background: #fef2f2; color: #dc2626; }
-        &.governance { background: #eff6ff; color: #2563eb; }
-        &.broadcast { background: #fff1f2; color: var(--primary); }
-        &.iam { background: #faf5ff; color: #7e22ce; }
+        &.security { background: var(--error-bg); color: var(--error); }
+        &.governance { background: var(--info-bg); color: var(--info); }
+        &.broadcast { background: var(--warning-bg); color: var(--warning); }
+        &.iam { background: rgba(246,238,236,.08); color: var(--ink); }
       }
 
-      .audit-actor {
-        font-family: var(--font-mono);
-        font-size: 0.6875rem;
-        color: var(--neutral-500);
-      }
+      .audit-actor { font-size: 0.75rem; color: var(--mute); }
     }
   }
 
   .log-footer {
-    border-top: 1px solid #f1f5f9;
+    border-top: 1px solid var(--line);
     padding-top: 14px;
     .w-full { width: 100%; }
   }
 
-  .empty-cell {
-    text-align: center;
-    color: var(--neutral-500);
-    padding: 24px 12px;
-  }
+  .empty-cell { text-align: center; color: var(--mute); padding: 24px 12px; }
 
   .broadcast-panel {
     padding: 20px 24px;
@@ -1049,31 +841,27 @@ import { AuditLog, Club, User } from '../../core/models';
   .field {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 6px;
 
     input, select, textarea {
       font: inherit;
+      color: var(--ink);
       padding: 8px 10px;
-      border: 1px solid #cbd5e1;
-      border-radius: 6px;
-      background: #ffffff;
+      min-height: 40px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--bg-page);
+      color-scheme: dark;
+
+      &:focus-visible { outline: 2px solid var(--hot); outline-offset: 1px; }
     }
   }
 
-  .field-label {
-    font-family: var(--font-mono);
-    font-size: 0.6875rem;
-    font-weight: 700;
-    color: var(--neutral-500);
-  }
+  .field-label { font-size: 0.8125rem; font-weight: 600; color: var(--mute); }
 
-  .broadcast-actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 8px;
-  }
+  .broadcast-actions { display: flex; justify-content: flex-end; gap: 8px; }
 
-  .reject-row td { background: #fef2f2; }
+  .reject-row td { background: var(--error-bg); }
 
   .reject-form {
     display: flex;
@@ -1081,27 +869,37 @@ import { AuditLog, Club, User } from '../../core/models';
     gap: 8px;
     flex-wrap: wrap;
 
+    .field-label { color: var(--ink); }
+
     input {
       flex: 1;
       min-width: 220px;
       font: inherit;
+      color: var(--ink);
+      min-height: 36px;
       padding: 6px 10px;
-      border: 1px solid #fecaca;
-      border-radius: 6px;
+      border: 1px solid var(--error-border);
+      border-radius: 8px;
+      background: var(--bg-page);
+      &:focus-visible { outline: 2px solid var(--hot); outline-offset: 1px; }
     }
   }
 
   .role-select {
     font: inherit;
+    color: var(--ink);
+    min-height: 36px;
     padding: 4px 8px;
-    border: 1px solid #cbd5e1;
-    border-radius: 6px;
-    background: #ffffff;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--bg-page);
+    color-scheme: dark;
+    &:focus-visible { outline: 2px solid var(--hot); outline-offset: 1px; }
   }
 
   .btn-approve:disabled, .btn-reject:disabled { opacity: 0.5; cursor: not-allowed; }
 
-  .text-crimson { color: var(--primary); }
+  .text-crimson { color: var(--hot); }
   `]
 })
 

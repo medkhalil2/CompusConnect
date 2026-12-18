@@ -63,7 +63,7 @@ export interface SocialLink {
     
     <!-- Top Full Cover Hero -->
     <div class="club-cover-container">
-      <img *ngIf="c.coverImageUrl" [src]="c.coverImageUrl" [alt]="c.name" class="club-cover-img" />
+      <img *ngIf="c.coverImageUrl" [src]="c.coverImageUrl" [alt]="c.name" class="club-cover-img" (error)="$any($event.target).remove()" />
       <div class="cover-actions-top">
         <button class="cover-glass-btn" (click)="shareClub()">
           <mat-icon>share</mat-icon>
@@ -84,9 +84,9 @@ export interface SocialLink {
 
           <div class="header-title-col">
             <div class="tag-row">
-              <span class="badge-tag badge-dark">{{ c.isPublic ? 'PUBLIC ORGANIZATION' : 'PRIVATE ORGANIZATION' }}</span>
-              <span class="badge-tag badge-neutral" *ngIf="c.foundedYear">EST. {{ c.foundedYear }}</span>
-              <span class="badge-tag badge-blue">{{ c.category.toUpperCase() }}</span>
+              <span class="badge-tag badge-dark">{{ c.isPublic ? 'Public organization' : 'Private organization' }}</span>
+              <span class="badge-tag badge-neutral" *ngIf="c.foundedYear">Est. {{ c.foundedYear }}</span>
+              <span class="badge-tag badge-blue">{{ c.category | titlecase }}</span>
             </div>
 
             <h1 class="club-hero-title">{{ c.name }}</h1>
@@ -126,7 +126,7 @@ export interface SocialLink {
               <ng-container *ngSwitchDefault>
                 <button class="btn-primary" [disabled]="busy()" (click)="joinClub()" data-testid="join-button">
                   <mat-icon>{{ c.requiresApproval ? 'send' : 'add' }}</mat-icon>
-                  <span>{{ c.requiresApproval ? 'Apply to Join' : '+ Join Club' }}</span>
+                  <span>{{ c.requiresApproval ? 'Apply to Join' : 'Join club' }}</span>
                 </button>
               </ng-container>
             </ng-container>
@@ -143,7 +143,7 @@ export interface SocialLink {
           <div class="quick-stat-item">
             <mat-icon>groups</mat-icon>
             <div>
-              <span class="stat-lbl">COMMUNITY</span>
+              <span class="stat-lbl">Community</span>
               <strong>{{ c.memberCount }} Active Members</strong>
             </div>
           </div>
@@ -151,7 +151,7 @@ export interface SocialLink {
           <div class="quick-stat-item" *ngIf="c.facultySponsor">
             <mat-icon>account_balance</mat-icon>
             <div>
-              <span class="stat-lbl">FACULTY SPONSOR</span>
+              <span class="stat-lbl">Faculty sponsor</span>
               <strong>{{ c.facultySponsor }}</strong>
             </div>
           </div>
@@ -159,7 +159,7 @@ export interface SocialLink {
           <div class="quick-stat-item" *ngIf="c.meetingTime">
             <mat-icon>schedule</mat-icon>
             <div>
-              <span class="stat-lbl">WEEKLY SESSIONS</span>
+              <span class="stat-lbl">Weekly sessions</span>
               <strong>{{ c.meetingTime }}</strong>
             </div>
           </div>
@@ -167,7 +167,7 @@ export interface SocialLink {
           <div class="quick-stat-item">
             <mat-icon>badge</mat-icon>
             <div>
-              <span class="stat-lbl">PRESIDENT</span>
+              <span class="stat-lbl">President</span>
               <strong>{{ c.presidentName }}</strong>
             </div>
           </div>
@@ -202,7 +202,7 @@ export interface SocialLink {
             <div class="block-header">
               <div class="title-with-icon">
                 <mat-icon class="text-crimson">info</mat-icon>
-                <h2 class="block-title">About Our Society</h2>
+                <h2 class="block-title">About our society</h2>
               </div>
             </div>
 
@@ -211,7 +211,7 @@ export interface SocialLink {
             </p>
 
             <ng-container *ngIf="c.researchFocusAreas?.length">
-              <h4 class="subhead-mono">CORE RESEARCH FOCUS AREAS</h4>
+              <h4 class="subhead-mono">Core research focus areas</h4>
               
               <div class="research-focus-grid">
                 <div class="focus-card" *ngFor="let area of c.researchFocusAreas">
@@ -225,14 +225,14 @@ export interface SocialLink {
             </ng-container>
           </div>
 
-          <!-- Upcoming Club Activities -->
+          <!-- Upcoming club activities -->
           <div class="episup-card detail-block">
             <div class="block-header">
               <div class="title-with-icon">
                 <mat-icon class="text-crimson">event</mat-icon>
-                <h2 class="block-title">Upcoming Club Activities</h2>
+                <h2 class="block-title">Upcoming club activities</h2>
               </div>
-              <a routerLink="/calendar" class="action-link">Full Semester Calendar →</a>
+              <a routerLink="/calendar" class="action-link">Full semester calendar</a>
             </div>
 
             <p class="about-text" *ngIf="eventsError()" role="alert" data-testid="club-events-error">{{ eventsError() }}</p>
@@ -258,12 +258,12 @@ export interface SocialLink {
             </div>
           </div>
 
-          <!-- Recent Projects & Publications -->
+          <!-- Recent projects &amp; publications -->
           <div class="episup-card detail-block" *ngIf="c.publications?.length">
             <div class="block-header">
               <div class="title-with-icon">
                 <mat-icon class="text-crimson">science</mat-icon>
-                <h2 class="block-title">Recent Projects & Publications</h2>
+                <h2 class="block-title">Recent projects &amp; publications</h2>
               </div>
             </div>
 
@@ -290,12 +290,12 @@ export interface SocialLink {
             <div class="block-header">
               <div class="title-with-icon">
                 <mat-icon class="text-crimson">collections</mat-icon>
-                <h2 class="block-title">Society in Action</h2>
+                <h2 class="block-title">Society in action</h2>
               </div>
             </div>
 
             <div class="gallery-grid">
-              <img *ngFor="let photo of c.photos" [src]="photo" alt="Society in Action" class="gallery-img" />
+              <img *ngFor="let photo of c.photos" [src]="photo" alt="Society in action" class="gallery-img" (error)="$any($event.target).remove()" />
             </div>
           </div>
 
@@ -306,7 +306,7 @@ export interface SocialLink {
 
           <!-- Membership requests: officers, presidents and admins decide them -->
           <div class="episup-card sidebar-card" *ngIf="canReview()" data-testid="pending-requests">
-            <h3 class="sidebar-title">Membership Requests</h3>
+            <h3 class="sidebar-title">Membership requests</h3>
             <p class="panel-note" *ngIf="pendingError()" role="alert">{{ pendingError() }}</p>
             <p class="panel-note" *ngIf="!pendingError() && pending().length === 0">No requests are waiting.</p>
             <ul class="people-list">
@@ -340,12 +340,12 @@ export interface SocialLink {
           <!-- Executive Board -->
           <div class="episup-card sidebar-card" *ngIf="c.executiveBoard?.length">
             <div class="sidebar-header">
-              <h3 class="sidebar-title">Executive Board</h3>
+              <h3 class="sidebar-title">Executive board</h3>
             </div>
 
             <div class="board-members-list">
               <div class="board-item" *ngFor="let m of c.executiveBoard">
-                <img [src]="m.avatarUrl" [alt]="m.name" class="board-avatar" />
+                <img [src]="m.avatarUrl" [alt]="m.name" class="board-avatar" (error)="$any($event.target).remove()" />
                 <div class="board-info">
                   <strong class="board-name">{{ m.name }}</strong>
                   <span class="board-role">{{ m.role }}</span>
@@ -357,7 +357,7 @@ export interface SocialLink {
 
           <!-- Meeting Logistics -->
           <div class="episup-card sidebar-card" *ngIf="c.location || c.meetingTime">
-            <h3 class="sidebar-title">Meeting Logistics</h3>
+            <h3 class="sidebar-title">Meeting logistics</h3>
             
             <div class="logistics-box">
               <div class="log-item" *ngIf="c.location">
@@ -397,633 +397,178 @@ export interface SocialLink {
   </div>
   `,
   styles: [`
-  .club-detail-page {
-    padding-bottom: 48px;
+  :host { display: block; }
+  .club-detail-page { padding-bottom: 48px; color: var(--ink); }
+  .club-detail-page :is(a, button):focus-visible { outline: 2px solid var(--hot); outline-offset: 2px; }
+  .club-detail-page a { text-decoration: none; }
+  .club-detail-page mat-icon { flex: none; }
+
+  .club-cover-container { position: relative; height: 280px; background: var(--bg-card); isolation: isolate; overflow: hidden; }
+  .club-cover-container .club-cover-img { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; }
+  .club-cover-container::before {
+    content: ''; position: absolute; inset: 0; z-index: -1;
+    background: linear-gradient(180deg, rgba(18, 11, 13, 0.15) 20%, rgba(18, 11, 13, 0.92));
   }
-
-  .club-cover-container {
-    position: relative;
-    height: 260px;
-    background: #0f172a;
-
-    .club-cover-img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      opacity: 0.85;
-    }
-
-    .cover-actions-top {
-      position: absolute;
-      top: 16px;
-      right: 24px;
-      display: flex;
-      gap: 10px;
-    }
-
-    .cover-glass-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      background: rgba(15, 23, 42, 0.65);
-      backdrop-filter: blur(8px);
-      border: 1px solid rgba(255, 255, 255, 0.2);
-      color: #ffffff;
-      padding: 6px 14px;
-      border-radius: 20px;
-      font-size: 0.775rem;
-      font-weight: 600;
-      cursor: pointer;
-
-      mat-icon { font-size: 16px; width: 16px; height: 16px; }
-
-      &:hover { background: rgba(15, 23, 42, 0.85); }
-    }
+  .cover-actions-top { position: absolute; top: 16px; right: 24px; display: flex; gap: 10px; }
+  .cover-glass-btn {
+    display: inline-flex; align-items: center; gap: 6px; min-height: 36px; background: rgba(18, 11, 13, 0.78);
+    border: 1.5px solid var(--hot); color: var(--ink); padding: 0 14px; border-radius: 8px; font: inherit;
+    font-size: 14px; font-weight: 600; cursor: pointer; transition: background-color 0.2s ease;
   }
+  .cover-glass-btn mat-icon { font-size: 16px; width: 16px; height: 16px; }
+  .cover-glass-btn:hover { background: rgba(18, 11, 13, 0.95); }
 
-  .club-page-body {
-    position: relative;
-    margin-top: -60px;
-  }
+  .club-page-body { position: relative; margin-top: -72px; }
 
-  /* Floating Header Card */
-  .club-header-card {
-    padding: 24px 28px;
-    margin-bottom: 20px;
-    background: #ffffff;
-  }
-
-  .header-card-main {
-    display: flex;
-    align-items: flex-start;
-    gap: 20px;
-    margin-bottom: 20px;
-
-    @media (max-width: 850px) {
-      flex-direction: column;
-    }
-  }
-
+  .club-header-card { padding: 24px 28px; margin-bottom: 20px; }
+  .header-card-main { display: flex; align-items: flex-start; gap: 20px; margin-bottom: 20px; }
   .crest-avatar-box {
-    width: 68px;
-    height: 68px;
-    border-radius: 12px;
-    background: #fdf2f4;
-    border: 2px solid var(--primary);
-    color: var(--primary);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-family: var(--font-headline);
-    font-weight: 800;
-    font-size: 1.125rem;
-    flex-shrink: 0;
+    min-width: 72px; height: 72px; padding: 0 12px; white-space: nowrap; border-radius: 12px; background: var(--burgundy); color: #fff;
+    display: flex; align-items: center; justify-content: center; font-family: var(--font-display);
+    font-weight: 800; font-size: 26px; flex-shrink: 0;
   }
-
-  .header-title-col {
-    flex: 1;
-
-    .tag-row {
-      display: flex;
-      gap: 6px;
-      flex-wrap: wrap;
-      margin-bottom: 8px;
-    }
-
-    .club-hero-title {
-      font-size: 1.75rem;
-      font-weight: 800;
-      margin: 0 0 6px 0;
-      letter-spacing: -0.02em;
-    }
-
-    .club-hero-subtitle {
-      font-size: 0.875rem;
-      color: var(--neutral-600);
-      margin: 0;
-      line-height: 1.5;
-    }
+  .header-title-col { flex: 1; min-width: 0; }
+  .tag-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .club-detail-page .badge-tag {
+    background: transparent; border: 1px solid var(--line); color: var(--mute); font-size: 12px; font-weight: 600;
+    padding: 3px 10px; border-radius: 6px; text-transform: none; letter-spacing: 0; line-height: 1.4; font-family: inherit;
   }
-
-  .header-action-col {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    flex-shrink: 0;
-
-    .btn-joined {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      background: #eff6ff;
-      color: #1d4ed8;
-      border: 1px solid #bfdbfe;
-      padding: 9px 16px;
-      border-radius: 8px;
-      font-weight: 600;
-      font-size: 0.85rem;
-      cursor: pointer;
-
-      mat-icon { font-size: 18px; width: 18px; height: 18px; }
-      .caret { margin-left: 4px; font-size: 16px; }
-    }
+  .club-detail-page .badge-tag.badge-blue { border-color: var(--hot); color: var(--ink); }
+  .club-detail-page .badge-tag.badge-crimson { border: 0; border-left: 3px solid var(--hot); border-radius: 2px; color: var(--ink); background: rgba(246, 238, 236, 0.06); }
+  .club-hero-title {
+    font-family: var(--font-display); font-weight: 800; text-transform: uppercase; line-height: 0.86;
+    font-size: clamp(44px, 6vw, 76px); margin: 0 0 12px; color: var(--ink); letter-spacing: 0; overflow-wrap: anywhere;
   }
+  .club-hero-subtitle { font-size: 15px; color: var(--mute); margin: 0; line-height: 1.5; max-width: 62ch; }
 
-  .club-quick-stats {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 16px;
-    border-top: 1px solid #f1f5f9;
-    padding-top: 16px;
-
-    @media (max-width: 800px) {
-      grid-template-columns: repeat(2, 1fr);
-    }
-    @media (max-width: 500px) {
-      grid-template-columns: 1fr;
-    }
+  .header-action-col { display: flex; flex-direction: column; align-items: stretch; gap: 8px; flex-shrink: 0; min-width: 180px; }
+  .header-action-col :is(button, a) { min-height: 40px; justify-content: center; }
+  .header-action-col a.btn-ghost { display: inline-flex; align-items: center; gap: 6px; }
+  .btn-joined {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px; background: transparent; color: var(--ink);
+    border: 1.5px solid var(--hot); padding: 0 16px; border-radius: 8px; font: inherit; font-weight: 600; font-size: 14px;
   }
+  .btn-joined:disabled { opacity: 1; cursor: default; }
+  .btn-joined mat-icon { font-size: 18px; width: 18px; height: 18px; color: var(--hot); }
 
-  .quick-stat-item {
-    display: flex;
-    align-items: center;
-    gap: 10px;
+  .club-quick-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; border-top: 1px solid var(--line); padding-top: 18px; }
+  .quick-stat-item { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .quick-stat-item mat-icon { font-size: 22px; width: 22px; height: 22px; color: var(--hot); }
+  .quick-stat-item .stat-lbl { display: block; font-size: 12px; font-weight: 500; color: var(--mute); }
+  .quick-stat-item strong { font-size: 15px; font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
 
-    mat-icon { font-size: 22px; color: #94a3b8; }
+  .club-content-grid { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 24px; align-items: start; }
 
-    .stat-lbl {
-      font-family: var(--font-mono);
-      font-size: 0.65rem;
-      font-weight: 700;
-      color: var(--neutral-400);
-      display: block;
-    }
-    strong {
-      font-size: 0.8125rem;
-      color: var(--secondary);
-    }
-  }
+  .detail-block { padding: 24px; margin-bottom: 24px; }
+  .block-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+  .title-with-icon { display: flex; align-items: center; gap: 8px; }
+  .block-title { font-size: 20px; font-weight: 700; line-height: 1.25; margin: 0; color: var(--ink); }
+  .about-text { font-size: 15px; line-height: 1.6; color: var(--mute); margin: 0 0 20px; }
+  .subhead-mono { font-size: 13px; font-weight: 600; color: var(--hot); margin: 0 0 12px; }
 
-  /* Tabs Nav */
-  .club-tabs-nav {
-    display: flex;
-    border-bottom: 1px solid #e2e8f0;
-    margin-bottom: 24px;
-    gap: 8px;
-    overflow-x: auto;
-  }
+  .research-focus-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin-bottom: 20px; }
+  .focus-card { background: var(--bg-page); border: 1px solid var(--line); border-radius: 8px; padding: 14px; }
+  .focus-top { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .focus-top mat-icon { font-size: 18px; width: 18px; height: 18px; }
+  .focus-top strong { font-size: 14px; color: var(--ink); }
+  .focus-card p { font-size: 14px; color: var(--mute); margin: 0; line-height: 1.45; }
 
-  .tab-item {
-    background: transparent;
-    border: none;
-    padding: 10px 16px;
-    font-family: var(--font-body);
-    font-size: 0.875rem;
-    font-weight: 500;
-    color: var(--neutral-600);
-    border-bottom: 2px solid transparent;
-    cursor: pointer;
-    white-space: nowrap;
+  .club-activities-list { display: flex; flex-direction: column; gap: 16px; }
+  .activity-box { border: 1px solid var(--line); border-radius: 12px; padding: 16px; background: var(--bg-page); }
+  .activity-top { margin-bottom: 8px; }
+  .activity-title { font-size: 18px; font-weight: 600; line-height: 1.25; margin: 0 0 6px; color: var(--ink); }
+  .activity-desc { font-size: 14px; color: var(--mute); margin: 0 0 12px; line-height: 1.5; }
+  .activity-footer { display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--line); padding-top: 12px; flex-wrap: wrap; gap: 10px; }
+  .act-info { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--mute); }
+  .act-info mat-icon { font-size: 16px; width: 16px; height: 16px; }
+  .act-btn-row { display: flex; align-items: center; gap: 10px; }
+  .act-btn-row a { min-height: 34px; display: inline-flex; align-items: center; }
 
-    &.active {
-      color: var(--primary);
-      font-weight: 600;
-      border-bottom-color: var(--primary);
-    }
-  }
+  .projects-list { display: flex; flex-direction: column; gap: 12px; }
+  .project-item { display: flex; align-items: center; gap: 14px; padding: 12px; background: var(--bg-page); border: 1px solid var(--line); border-radius: 8px; }
+  .proj-icon-box { width: 36px; height: 36px; border-radius: 8px; border: 1px solid var(--line); color: var(--hot); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .proj-icon-box mat-icon { font-size: 20px; width: 20px; height: 20px; }
+  .proj-info { flex: 1; min-width: 0; }
+  .proj-title-line { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 2px; }
+  .proj-title { font-size: 15px; color: var(--ink); }
+  .proj-badges { display: flex; gap: 4px; flex-wrap: wrap; }
+  .proj-pill { font-size: 12px; border: 1px solid var(--line); color: var(--mute); padding: 1px 8px; border-radius: 4px; }
+  .proj-desc { font-size: 14px; color: var(--mute); margin: 0; }
 
-  /* 2-Column Grid */
-  .club-content-grid {
-    display: grid;
-    grid-template-columns: 1fr 380px;
-    gap: 24px;
-    align-items: start;
+  .gallery-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .gallery-img { width: 100%; height: 100px; object-fit: cover; border-radius: 8px; }
 
-    @media (max-width: 1024px) {
-      grid-template-columns: 1fr;
-    }
-  }
+  .club-right-col { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+  .sidebar-card { padding: 20px; }
+  .sidebar-header { display: flex; justify-content: space-between; align-items: center; }
+  .sidebar-title { font-size: 18px; font-weight: 600; margin: 0 0 14px; color: var(--ink); }
 
-  /* Blocks */
-  .detail-block {
-    padding: 24px;
-    margin-bottom: 24px;
-  }
+  .board-members-list { display: flex; flex-direction: column; gap: 12px; }
+  .board-item { display: flex; align-items: center; gap: 12px; }
+  .board-avatar { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; background: var(--bg-page); }
+  .board-info { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .board-name { font-size: 15px; color: var(--ink); }
+  .board-role { font-size: 13px; color: var(--hot); font-weight: 600; }
+  .board-sub { font-size: 13px; color: var(--mute); }
 
-  .block-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 16px;
-  }
+  .logistics-box { display: flex; flex-direction: column; gap: 12px; }
+  .log-item { display: flex; gap: 10px; align-items: flex-start; }
+  .log-item mat-icon { font-size: 20px; width: 20px; height: 20px; }
+  .log-item strong { display: block; font-size: 15px; font-weight: 500; color: var(--ink); }
 
-  .title-with-icon {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .block-title {
-    font-size: 1.125rem;
-    font-weight: 700;
-    margin: 0;
-  }
-
-  .about-text {
-    font-size: 0.875rem;
-    line-height: 1.6;
-    color: var(--neutral-700);
-    margin-bottom: 20px;
-  }
-
-  .subhead-mono {
-    font-family: var(--font-mono);
-    font-size: 0.725rem;
-    color: var(--neutral-500);
-    letter-spacing: 0.05em;
-    margin: 0 0 12px 0;
-  }
-
-  .research-focus-grid {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 14px;
-    margin-bottom: 20px;
-
-    @media (max-width: 600px) {
-      grid-template-columns: 1fr;
-    }
-  }
-
-  .focus-card {
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
-    border-radius: 8px;
-    padding: 14px;
-
-    .focus-top {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      margin-bottom: 4px;
-
-      mat-icon { font-size: 18px; width: 18px; height: 18px; }
-      strong { font-size: 0.8125rem; color: var(--secondary); }
-    }
-
-    p {
-      font-size: 0.75rem;
-      color: var(--neutral-600);
-      margin: 0;
-      line-height: 1.4;
-    }
-  }
-
-  .retention-banner {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    background: #fdf2f4;
-    border: 1px solid #f5b3bf;
-    border-radius: 10px;
-    padding: 14px 18px;
-
-    .retention-donut {
-      width: 44px;
-      height: 44px;
-      border-radius: 50%;
-      background: var(--primary);
-      color: #ffffff;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-family: var(--font-headline);
-      font-weight: 800;
-      font-size: 0.875rem;
-      flex-shrink: 0;
-    }
-
-    .retention-text {
-      flex: 1;
-      strong { display: block; font-size: 0.85rem; color: var(--secondary); }
-      p { font-size: 0.75rem; color: var(--neutral-600); margin: 0; }
-    }
-  }
-
-  /* Activities */
-  .club-activities-list {
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-  }
-
-  .activity-box {
-    border: 1px solid #e2e8f0;
-    border-radius: 10px;
-    padding: 16px;
-
-    .activity-top { margin-bottom: 6px; }
-
-    .activity-title {
-      font-size: 0.9375rem;
-      font-weight: 700;
-      margin: 0 0 6px 0;
-      color: var(--secondary);
-    }
-
-    .activity-desc {
-      font-size: 0.775rem;
-      color: var(--neutral-600);
-      margin: 0 0 12px 0;
-      line-height: 1.4;
-    }
-
-    .activity-footer {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      border-top: 1px solid #f1f5f9;
-      padding-top: 10px;
-      flex-wrap: wrap;
-      gap: 10px;
-    }
-
-    .act-info {
-      display: flex;
-      align-items: center;
-      gap: 4px;
-      font-size: 0.75rem;
-      color: var(--neutral-600);
-      mat-icon { font-size: 16px; width: 16px; height: 16px; color: #94a3b8; }
-    }
-
-    .act-btn-row {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-
-      .text-link-sm { font-size: 0.75rem; color: var(--primary); font-weight: 600; text-decoration: none; }
-      .limited-text { font-size: 0.725rem; color: var(--neutral-500); }
-    }
-  }
-
-  /* Projects */
-  .projects-list {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-  }
-
-  .project-item {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    padding: 12px;
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
-    border-radius: 8px;
-
-    .proj-icon-box {
-      width: 36px;
-      height: 36px;
-      border-radius: 8px;
-      background: #eff6ff;
-      color: #2563eb;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-      mat-icon { font-size: 20px; }
-    }
-
-    .proj-info {
-      flex: 1;
-    }
-
-    .proj-title-line {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      margin-bottom: 2px;
-    }
-
-    .proj-title { font-size: 0.8125rem; color: var(--secondary); }
-
-    .proj-badges { display: flex; gap: 4px; }
-    .proj-pill {
-      font-family: var(--font-mono);
-      font-size: 0.65rem;
-      background: #e2e8f0;
-      color: #334155;
-      padding: 1px 6px;
-      border-radius: 4px;
-    }
-
-    .proj-desc {
-      font-size: 0.725rem;
-      color: var(--neutral-600);
-      margin: 0;
-    }
-  }
-
-  /* Gallery */
-  .gallery-grid {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 10px;
-
-    @media (max-width: 600px) {
-      grid-template-columns: repeat(2, 1fr);
-    }
-  }
-
-  .gallery-img {
-    width: 100%;
-    height: 90px;
-    object-fit: cover;
-    border-radius: 6px;
-  }
-
-  /* Sidebar */
-  .club-right-col {
-    display: flex;
-    flex-direction: column;
-    gap: 20px;
-  }
-
-  .sidebar-card {
-    padding: 20px;
-  }
-
-  .sidebar-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 16px;
-  }
-
-  .sidebar-title {
-    font-size: 0.9375rem;
-    font-weight: 700;
-    margin: 0 0 14px 0;
-  }
-
-  .board-members-list {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-
-  .board-item {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-
-    .board-avatar {
-      width: 38px;
-      height: 38px;
-      border-radius: 50%;
-      object-fit: cover;
-    }
-
-    .board-info {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-
-      .board-name { font-size: 0.8125rem; color: var(--secondary); }
-      .board-role { font-family: var(--font-mono); font-size: 0.6875rem; color: var(--primary); font-weight: 600; }
-      .board-sub { font-size: 0.7rem; color: var(--neutral-500); }
-    }
-
-    .btn-mail-icon {
-      border: none;
-      background: transparent;
-      color: #94a3b8;
-      cursor: pointer;
-      padding: 4px;
-      &:hover { color: var(--secondary); }
-    }
-  }
-
-  .logistics-box {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-
-    .log-item {
-      display: flex;
-      gap: 10px;
-      mat-icon { font-size: 20px; flex-shrink: 0; }
-      strong { display: block; font-size: 0.8125rem; color: var(--secondary); margin-bottom: 2px; }
-      p { font-size: 0.75rem; color: var(--neutral-600); margin: 0 0 4px 0; }
-    }
-  }
-
-  .connect-links-list {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-
+  .connect-links-list { display: flex; flex-direction: column; gap: 8px; }
   .connect-link {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 8px 10px;
-    border-radius: 6px;
-    font-size: 0.775rem;
-    color: var(--secondary);
-    text-decoration: none;
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
-
-    mat-icon { font-size: 16px; width: 16px; height: 16px; color: #64748b; }
-    .ext-icon { margin-left: auto; font-size: 14px; }
-
-    &:hover { background: #f1f5f9; color: var(--primary); }
+    display: flex; align-items: center; gap: 8px; padding: 0 12px; min-height: 40px; border-radius: 8px; font-size: 14px;
+    color: var(--ink); background: transparent; border: 1px solid var(--line); overflow-wrap: anywhere;
+    transition: border-color 0.2s ease, color 0.2s ease;
   }
+  .connect-link mat-icon { font-size: 16px; width: 16px; height: 16px; color: var(--mute); }
+  .connect-link .ext-icon { margin-left: auto; }
+  .connect-link:hover { border-color: var(--hot); color: var(--hot); }
 
-  .sponsor-card {
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
+  .action-link { font-size: 14px; color: var(--ink); font-weight: 600; text-decoration: underline !important; text-underline-offset: 3px; text-decoration-color: var(--hot) !important; }
+  .action-link:hover { color: var(--hot); }
 
-    .sponsor-top {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      margin-bottom: 6px;
-      .sponsor-label { font-family: var(--font-mono); font-size: 0.65rem; font-weight: 700; color: var(--primary); }
-    }
-    .sponsor-name { font-size: 0.875rem; color: var(--secondary); margin-bottom: 4px; display: block; }
-    .sponsor-desc { font-size: 0.75rem; color: var(--neutral-600); line-height: 1.45; margin: 0 0 10px 0; }
-    .sponsor-footer { display: flex; justify-content: space-between; font-size: 0.725rem; color: var(--neutral-500); }
+  .text-crimson, .text-blue, .text-purple { color: var(--hot); }
+
+  .state-card { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; margin-top: 24px; }
+  .state-card .about-text { margin: 0; }
+  .membership-error { max-width: 260px; margin: 0; font-size: 14px; color: var(--error); }
+
+  .review-banner { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 20px; }
+  .review-banner strong { display: block; font-size: 16px; color: var(--ink); margin-bottom: 4px; }
+  .review-banner p { font-size: 14px; color: var(--mute); margin: 0 0 4px; line-height: 1.5; }
+
+  .panel-note { font-size: 14px; color: var(--mute); margin: 0 0 8px; }
+  .people-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+  .person-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .person-info { display: flex; flex-direction: column; min-width: 0; }
+  .person-info strong { font-size: 15px; color: var(--ink); overflow-wrap: anywhere; }
+  .person-info span { font-size: 13px; color: var(--mute); }
+  .person-actions { display: flex; gap: 6px; flex-shrink: 0; }
+  .person-actions button { min-height: 34px; }
+
+  @media (max-width: 1000px) {
+    .club-content-grid { grid-template-columns: minmax(0, 1fr); }
+    .club-quick-stats { grid-template-columns: repeat(2, 1fr); }
   }
-
-  .action-link {
-    font-size: 0.75rem;
-    color: var(--primary);
-    font-weight: 600;
-    text-decoration: none;
-    &:hover { text-decoration: underline; }
+  @media (max-width: 850px) {
+    .header-card-main { flex-direction: column; }
+    .header-action-col { align-self: stretch; }
   }
-
-  .text-crimson { color: var(--primary); }
-  .text-blue { color: #2563eb; }
-  .text-purple { color: #7e22ce; }
-
-  .state-card {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 12px;
+  @media (max-width: 640px) {
+    .club-cover-container { height: 200px; }
+    .club-page-body { margin-top: -48px; }
+    .club-header-card { padding: 20px 16px; }
+    .detail-block { padding: 20px 16px; }
+    .club-quick-stats { grid-template-columns: 1fr; }
+    .research-focus-grid { grid-template-columns: 1fr; }
+    .gallery-grid { grid-template-columns: repeat(2, 1fr); }
+    .club-hero-title { font-size: 44px; }
+    .cover-actions-top { right: 16px; }
   }
-
-  .membership-error {
-    max-width: 260px;
-    margin: 0;
-    font-size: 0.775rem;
-    color: var(--primary);
-  }
-
-  .review-banner {
-    display: flex;
-    align-items: flex-start;
-    gap: 12px;
-
-    strong { display: block; font-size: 0.9375rem; color: var(--secondary); margin-bottom: 4px; }
-    p { font-size: 0.8125rem; color: var(--neutral-700); margin: 0 0 4px 0; line-height: 1.5; }
-  }
-
-  .panel-note {
-    font-size: 0.8125rem;
-    color: var(--neutral-600);
-    margin: 0 0 8px 0;
-  }
-
-  .people-list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-
-  .person-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-
-    .person-info {
-      display: flex;
-      flex-direction: column;
-      strong { font-size: 0.8125rem; color: var(--secondary); }
-      span { font-size: 0.7rem; color: var(--neutral-500); }
-    }
-
-    .person-actions { display: flex; gap: 6px; flex-shrink: 0; }
+  @media (prefers-reduced-motion: reduce) {
+    .cover-glass-btn, .connect-link { transition: none; }
   }
   `]
 })

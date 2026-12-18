@@ -4,7 +4,7 @@ import { ACCOUNTS, PASSWORD, signInAs } from './fixtures/auth';
 test.describe('Authentication', () => {
   test('signs in with a seeded account and its real password', async ({ page }) => {
     await signInAs(page, 'student');
-    await expect(page.getByRole('heading', { name: /Welcome back, Priya/ })).toBeVisible();
+    await expect(page.getByText(/Priya, you have/)).toBeVisible();
   });
 
   test('rejects a wrong password, shows an error and stays on the login page', async ({ page }) => {
@@ -41,14 +41,14 @@ test.describe('Authentication', () => {
     // The server revoked the refresh cookie too: a fresh load cannot restore the session from it.
     await page.reload();
     await expect(page).toHaveURL(/\/auth\/login/);
-    await expect(page.getByRole('heading', { name: /Welcome back, Priya/ })).toHaveCount(0);
+    await expect(page.getByText(/Priya, you have/)).toHaveCount(0);
   });
 
   test('keeps the session across a reload', async ({ page }) => {
     await signInAs(page, 'student');
     await page.reload();
     await expect(page).toHaveURL(/\/dashboard/);
-    await expect(page.getByRole('heading', { name: /Welcome back, Priya/ })).toBeVisible();
+    await expect(page.getByText(/Priya, you have/)).toBeVisible();
   });
 
   test('shows the not-found page for an unknown route', async ({ page }) => {

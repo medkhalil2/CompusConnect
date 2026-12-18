@@ -48,7 +48,7 @@ const TYPE_ORDER: AnnouncementType[] = ['global', 'club', 'event', 'academic', '
   <div class="announcement-form-page">
     <header class="page-header">
       <div>
-        <h1>{{ isEditing() ? 'Edit Announcement' : 'Create Announcement' }}</h1>
+        <h1>{{ isEditing() ? 'Edit' : 'Create' }}<br><em>announcement</em></h1>
         <p class="subtitle">{{ isEditing() ? 'Update announcement details' : 'Post a new announcement to the campus community' }}</p>
       </div>
     </header>
@@ -186,72 +186,35 @@ const TYPE_ORDER: AnnouncementType[] = ['global', 'club', 'event', 'academic', '
   </div>
   `,
   styles: [`
-  .announcement-form-page {
-    max-width: 800px;
-    margin: 0 auto;
-  }
-
-  .page-header {
-    margin-bottom: 24px;
-  }
-
+  :host { display: block; font-family: var(--font-body); }
+  .announcement-form-page { max-width: 800px; margin: 0 auto; padding: 24px 24px 64px; color: var(--ink); }
+  .page-header { margin-bottom: 24px; }
   .page-header h1 {
-    margin: 0 0 4px;
-    font-size: 1.75rem;
-    font-weight: 700;
+    margin: 0 0 12px; font-family: var(--font-display); font-weight: 800; text-transform: uppercase;
+    line-height: 0.86; font-size: clamp(48px, 7vw, 72px); color: var(--ink);
   }
-
-  .subtitle {
-    margin: 0;
-    color: #6b7280;
-    font-size: 1rem;
-  }
-
-  .announcement-form {
-    display: flex;
-    flex-direction: column;
-    gap: 20px;
-  }
-
+  .page-header h1 em { font-style: normal; color: var(--hot); }
+  .subtitle { margin: 0; color: var(--mute); font-size: 15px; }
+  .announcement-form { display: flex; flex-direction: column; gap: 20px; }
   .form-section {
-    overflow: visible;
+    overflow: visible; background: var(--bg-card); color: var(--ink);
+    border: 1px solid var(--line); border-radius: 12px; box-shadow: none;
   }
-
-  .full-width {
-    width: 100%;
-  }
-
-  .form-row {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 16px;
-  }
-
-  .checkbox-row {
-    margin-top: 8px;
-  }
-
-  .options-error {
-    margin: 0;
-    color: #b91c1c;
-    font-size: 0.875rem;
-  }
-
-  .form-actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 12px;
-    padding-top: 8px;
-  }
-
-  .form-actions button[mat-raised-button] {
-    min-width: 180px;
-  }
-
+  .form-section mat-card-title { font-size: 18px; font-weight: 600; color: var(--ink); }
+  .form-section mat-card-header { padding-bottom: 8px; }
+  .full-width { width: 100%; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .checkbox-row { margin-top: 8px; }
+  .options-error { margin: 0; color: var(--hot); font-size: 14px; }
+  .form-actions { display: flex; justify-content: flex-end; gap: 12px; padding-top: 8px; }
+  .form-actions button { min-height: 40px; }
+  .form-actions button[mat-button] { color: var(--ink); text-decoration: underline; text-decoration-color: var(--hot); text-underline-offset: 3px; }
+  .form-actions button[mat-raised-button] { min-width: 180px; }
   @media (max-width: 640px) {
-    .form-row {
-      grid-template-columns: 1fr;
-    }
+    .announcement-form-page { padding: 16px 16px 48px; }
+    .form-row { grid-template-columns: 1fr; }
+    .form-actions { flex-direction: column-reverse; }
+    .form-actions button { width: 100%; }
   }
   `],
 })

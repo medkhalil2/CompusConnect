@@ -2,17 +2,13 @@ import { Component, inject, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
-import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTabsModule } from '@angular/material/tabs';
-import { MatChipsModule } from '@angular/material/chips';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { MatDividerModule } from '@angular/material/divider';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { AuthService } from '../../core/services/auth.service';
 import { EventService } from '../../core/services/event.service';
 import { ClubService } from '../../core/services/club.service';
@@ -26,138 +22,118 @@ import { Event as EventModel } from '../../core/models';
     CommonModule,
     RouterModule,
     ReactiveFormsModule,
-    MatCardModule,
     MatButtonModule,
     MatIconModule,
     MatInputModule,
     MatFormFieldModule,
     MatSelectModule,
     MatTabsModule,
-    MatChipsModule,
-    MatDividerModule,
-    MatProgressSpinnerModule,
   ],
   template: `
   <div class="profile-page">
     <header class="page-header">
       <h1>Profile</h1>
-      <p class="subtitle">Manage your account and view your activity</p>
     </header>
 
-    <mat-tab-group class="profile-tabs" animationDuration="200ms">
+    <mat-tab-group class="profile-tabs" animationDuration="0ms">
       <mat-tab label="Overview">
         <div class="tab-content">
-          <div class="profile-header">
-            <div class="avatar-section">
-              <div class="avatar" [style.background-image]="'url(' + (auth.currentUser()?.avatarUrl || '') + ')'">
-                @if (!auth.currentUser()?.avatarUrl) { <mat-icon>person</mat-icon> }
-              </div>
-              <div class="avatar-actions">
-                <button mat-stroked-button (click)="fileInput.click()">
-                  <mat-icon>camera_alt</mat-icon>
-                  Change Photo
-                </button>
-                <input #fileInput type="file" accept="image/*" (change)="onAvatarChange($event)" hidden>
-              </div>
+          <section class="id-card" aria-label="Student identity">
+            <div class="id-photo" [style.background-image]="'url(' + (auth.currentUser()?.avatarUrl || '') + ')'">
+              @if (!auth.currentUser()?.avatarUrl) { <mat-icon>person</mat-icon> }
             </div>
-            <div class="profile-info">
+            <div class="id-body">
+              <p class="caption">Episup University</p>
               <h2>{{ auth.currentUser()?.firstName }} {{ auth.currentUser()?.lastName }}</h2>
-              <p class="email">{{ auth.currentUser()?.email }}</p>
-              <div class="role-badge" [style.background-color]="getRoleColor()">
-                {{ getRoleLabel() }}
-              </div>
-              <p class="member-since">Member since {{ formatDate(auth.currentUser()?.createdAt) }}</p>
+              <p class="id-email">{{ auth.currentUser()?.email }}</p>
+              <dl class="id-meta">
+                <div><dt class="caption">Role</dt><dd>{{ getRoleLabel() }}</dd></div>
+                <div><dt class="caption">Member since</dt><dd>{{ formatDate(auth.currentUser()?.createdAt) }}</dd></div>
+              </dl>
             </div>
-          </div>
+            <button type="button" class="btn-quiet" (click)="fileInput.click()">Change photo</button>
+            <input #fileInput type="file" accept="image/*" (change)="onAvatarChange($event)" hidden>
+          </section>
 
-          <mat-divider></mat-divider>
-
-          <div class="stats-grid">
-            <mat-card class="stat-card" appearance="outlined">
-              <mat-card-content>
-                <div class="stat-icon events"><mat-icon>event</mat-icon></div>
-                <div class="stat-value">{{ myEvents().length }}</div>
-                <div class="stat-label">Registered Events</div>
-              </mat-card-content>
-            </mat-card>
-            <mat-card class="stat-card" appearance="outlined">
-              <mat-card-content>
-                <div class="stat-icon clubs"><mat-icon>groups</mat-icon></div>
-                <div class="stat-value">{{ myClubs().length }}</div>
-                <div class="stat-label">Joined Clubs</div>
-              </mat-card-content>
-            </mat-card>
-            <mat-card class="stat-card" appearance="outlined">
-              <mat-card-content>
-                <div class="stat-icon notifications"><mat-icon>notifications</mat-icon></div>
-                <div class="stat-value">{{ notificationService.unreadCount() }}</div>
-                <div class="stat-label">Unread Notifications</div>
-              </mat-card-content>
-            </mat-card>
-          </div>
+          <dl class="stats">
+            <div class="stat">
+              <dt>Registered events</dt>
+              <dd>{{ myEvents().length }}</dd>
+            </div>
+            <div class="stat">
+              <dt>Joined clubs</dt>
+              <dd>{{ myClubs().length }}</dd>
+            </div>
+            <div class="stat">
+              <dt>Unread notifications</dt>
+              <dd>{{ notificationService.unreadCount() }}</dd>
+            </div>
+          </dl>
         </div>
       </mat-tab>
 
-      <mat-tab label="My Events">
+      <mat-tab label="My events">
         <div class="tab-content">
           @if (myEvents().length > 0) {
-            <div class="events-list">
+            <div class="rows">
               @for (event of myEvents(); track event.id) {
-                <a routerLink="/events/{{ event.id }}" class="event-item">
-                  <div class="event-date" [style.background-color]="EventService.getCategoryColor(event.category)">
+                <a routerLink="/events/{{ event.id }}" class="row">
+                  <div class="event-date">
                     <span class="day">{{ getDay(event.startDate) }}</span>
                     <span class="month">{{ getMonth(event.startDate) }}</span>
                   </div>
-                  <div class="event-details">
+                  <div class="row-main">
                     <h3>{{ event.title }}</h3>
-                    <p class="event-meta">
-                      <mat-icon>schedule</mat-icon>{{ formatEventTime(event.startDate, event.endDate) }}
-                      <span class="separator">•</span>
-                      <mat-icon>location_on</mat-icon>{{ event.location }}
+                    <p class="meta">
+                      {{ formatEventTime(event.startDate, event.endDate) }}
+                      <span class="dot" aria-hidden="true"></span>
+                      {{ event.location }}
                     </p>
-                    <div class="event-tags">
-                      @for (tag of event.tags.slice(0, 3); track tag) { <mat-chip>{{ tag }}</mat-chip> }
-                    </div>
+                    @if (event.tags.length) {
+                      <p class="tags">
+                        @for (tag of event.tags.slice(0, 3); track tag) { <span>{{ tag }}</span> }
+                      </p>
+                    }
                   </div>
-                  <button mat-icon-button (click)="$event.preventDefault(); $event.stopPropagation(); cancelRegistration(event)" matTooltip="Cancel registration">
-                    <mat-icon>cancel</mat-icon>
+                  <button type="button" class="btn-quiet" [attr.aria-label]="'Cancel registration for ' + event.title"
+                          (click)="$event.preventDefault(); $event.stopPropagation(); cancelRegistration(event)">
+                    Cancel
                   </button>
                 </a>
               }
             </div>
           } @else {
-            <div class="empty-state">
-              <mat-icon>event_available</mat-icon>
+            <div class="empty">
               <h3>No registered events</h3>
-              <p>Browse events and register to see them here</p>
-              <a mat-raised-button color="primary" routerLink="/events">Explore Events</a>
+              <p>Events you register for appear here.</p>
+              <a class="btn-primary" routerLink="/events">Browse events</a>
             </div>
           }
         </div>
       </mat-tab>
-      <mat-tab label="My Clubs">
+
+      <mat-tab label="My clubs">
         <div class="tab-content">
           @if (myClubs().length > 0) {
-            <div class="clubs-list">
+            <div class="rows">
               @for (club of myClubs(); track club.id) {
-                <a routerLink="/clubs/{{ club.id }}" class="club-item">
+                <a routerLink="/clubs/{{ club.id }}" class="row">
                   <div class="club-logo" [style.background-image]="'url(' + (club.logoUrl || '') + ')'">
                     @if (!club.logoUrl) { <mat-icon>groups</mat-icon> }
                   </div>
-                  <div class="club-info">
+                  <div class="row-main">
                     <h3>{{ club.name }}</h3>
-                    <p class="club-meta">{{ club.memberCount }} members · {{ getRole(club.id) }}</p>
+                    <p class="meta">{{ club.memberCount }} members<span class="dot" aria-hidden="true"></span>{{ getRole(club.id) }}</p>
                   </div>
-                  <mat-icon>chevron_right</mat-icon>
+                  <mat-icon class="chev">chevron_right</mat-icon>
                 </a>
               }
             </div>
           } @else {
-            <div class="empty-state">
-              <mat-icon>groups</mat-icon>
+            <div class="empty">
               <h3>No clubs joined</h3>
-              <p>Join clubs to connect with communities</p>
-              <a mat-raised-button color="primary" routerLink="/clubs">Explore Clubs</a>
+              <p>Clubs you join appear here.</p>
+              <a class="btn-primary" routerLink="/clubs">Browse clubs</a>
             </div>
           }
         </div>
@@ -166,17 +142,17 @@ import { Event as EventModel } from '../../core/models';
       <mat-tab label="Settings">
         <div class="tab-content">
           <form [formGroup]="profileForm" (ngSubmit)="saveProfile()" class="settings-form">
-            <h3>Personal Information</h3>
+            <h3>Personal information</h3>
             <div class="form-row">
               <mat-form-field appearance="outline" class="full-width">
-                <mat-label>First Name</mat-label>
+                <mat-label>First name</mat-label>
                 <input matInput formControlName="firstName" required>
                 @if (profileForm.get('firstName')?.hasError('required')) {
                   <mat-error>First name is required</mat-error>
                 }
               </mat-form-field>
               <mat-form-field appearance="outline" class="full-width">
-                <mat-label>Last Name</mat-label>
+                <mat-label>Last name</mat-label>
                 <input matInput formControlName="lastName" required>
                 @if (profileForm.get('lastName')?.hasError('required')) {
                   <mat-error>Last name is required</mat-error>
@@ -186,461 +162,184 @@ import { Event as EventModel } from '../../core/models';
             <mat-form-field appearance="outline" class="full-width">
               <mat-label>Email</mat-label>
               <input matInput type="email" formControlName="email" readonly>
-              <mat-hint>Your email is your sign-in and cannot be changed here.</mat-hint>
+              <mat-hint>Your email is your sign-in and cannot be changed here</mat-hint>
             </mat-form-field>
 
             <div class="form-actions">
-              <button mat-button type="button" (click)="resetForm()">Cancel</button>
-              <button mat-raised-button color="primary" type="submit" [disabled]="profileForm.invalid || saving()">
-                <mat-spinner diameter="20" *ngIf="saving()"></mat-spinner>
-                <span *ngIf="!saving()">Save Changes</span>
+              <button type="button" class="btn-quiet" (click)="resetForm()">Cancel</button>
+              <button type="submit" class="btn-primary" [disabled]="profileForm.invalid || saving()">
+                {{ saving() ? 'Saving' : 'Save changes' }}
               </button>
             </div>
           </form>
 
-          <mat-divider style="margin: 24px 0;"></mat-divider>
-
-          <div class="danger-zone">
-            <h3>Danger Zone</h3>
-            <p>Irreversible actions</p>
-            <button mat-stroked-button color="warn" (click)="deleteAccount()">
-              <mat-icon>delete_forever</mat-icon>
-              Delete Account
-            </button>
-          </div>
+          <section class="danger-zone">
+            <div>
+              <h3>Delete account</h3>
+              <p>Permanently deletes your account. This cannot be undone.</p>
+            </div>
+            <button type="button" class="btn-danger" (click)="deleteAccount()">Delete account</button>
+          </section>
         </div>
       </mat-tab>
     </mat-tab-group>
   </div>
   `,
   styles: [`
-  .profile-page {
-    max-width: 900px;
-    margin: 0 auto;
+  :host {
+    display: block;
+    --ink-2: var(--mute);
+    --ink-3: var(--mute);
+    --hairline: var(--line);
+    --ease: ease;
   }
 
-  .page-header {
-    margin-bottom: 24px;
-  }
+  .profile-page { max-width: 1280px; margin: 0 auto; padding: 32px 0 64px; color: var(--ink); }
 
+  .page-header { margin-bottom: 24px; }
   .page-header h1 {
-    margin: 0 0 4px;
-    font-size: 1.75rem;
-    font-weight: 700;
+    margin: 0; font-family: var(--font-display); font-weight: 800; text-transform: uppercase; line-height: 0.86;
+    font-size: clamp(48px, 7vw, 88px); color: var(--ink);
   }
 
-  .subtitle {
-    margin: 0;
-    color: #6b7280;
-    font-size: 1rem;
-  }
+  .caption { margin: 0; font-size: 13px; line-height: 16px; font-weight: 500; color: var(--mute); }
 
   .profile-tabs {
-    background: white;
+    --mat-tab-header-active-label-text-color: var(--ink);
+    --mat-tab-header-active-focus-label-text-color: var(--ink);
+    --mat-tab-header-active-hover-label-text-color: var(--ink);
+    --mat-tab-header-inactive-label-text-color: var(--mute);
+    --mat-tab-header-inactive-focus-label-text-color: var(--ink);
+    --mat-tab-header-inactive-hover-label-text-color: var(--ink);
+    --mat-tab-header-divider-color: var(--line);
+    --mat-tab-header-active-ripple-color: var(--hot);
+    --mat-tab-header-inactive-ripple-color: var(--hot);
+    --mdc-tab-indicator-active-indicator-color: var(--hot);
+    --mat-tab-header-label-text-font: 'Figtree', sans-serif;
+    --mat-tab-header-label-text-size: 15px;
+    --mat-tab-header-label-text-weight: 600;
+    background: var(--bg-card);
+    border: 1px solid var(--line);
     border-radius: 12px;
-    box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+    overflow: hidden;
   }
+  ::ng-deep .profile-tabs .mat-mdc-tab-header { background: transparent; }
+  ::ng-deep .profile-tabs .mat-mdc-tab { min-width: 0; height: 48px; padding: 0 20px; }
+  ::ng-deep .profile-tabs .mat-mdc-tab-header { padding: 0 4px; }
+  ::ng-deep .profile-tabs .mat-mdc-tab-body-wrapper { background: transparent; }
 
-  ::ng-deep .profile-tabs .mat-mdc-tab-header {
-    background: #f9fafb;
-    border-radius: 12px 12px 0 0;
+  .tab-content { padding: 24px; }
+
+  .btn-primary, .btn-quiet, .btn-danger {
+    display: inline-flex; align-items: center; justify-content: center; height: 36px; min-height: 36px;
+    padding: 0 16px; border-radius: 8px; font: inherit; font-size: 14px; font-weight: 600; line-height: 1;
+    text-decoration: none; white-space: nowrap; flex-shrink: 0; cursor: pointer;
+    transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, opacity 0.2s ease;
   }
+  .btn-primary { background: var(--burgundy); color: #fff; border: 1px solid var(--burgundy); }
+  .btn-primary:hover:not(:disabled) { background: #b32039; border-color: #b32039; }
+  .btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
+  .btn-quiet { background: transparent; color: var(--ink); border: 1.5px solid var(--hot); }
+  .btn-quiet:hover { background: var(--hot); color: var(--bg-page); }
+  .btn-danger { background: transparent; color: #ff8a8a; border: 1.5px solid #ff8a8a; }
+  .btn-danger:hover { background: #ff8a8a; color: var(--bg-page); }
+  .btn-primary:focus-visible, .btn-quiet:focus-visible, .btn-danger:focus-visible,
+  .row:focus-visible { outline: 2px solid var(--hot); outline-offset: 2px; }
 
-  ::ng-deep .profile-tabs .mat-mdc-tab {
-    min-width: 140px;
-    height: 48px;
-    font-weight: 500;
+  /* Identity card */
+  .id-card {
+    display: grid; grid-template-columns: 140px 1fr auto; align-items: end; column-gap: 28px;
+    padding: 0; background: transparent; border: 0;
   }
-
-  .tab-content {
-    padding: 24px;
+  .id-photo {
+    width: 140px; height: 175px; border-radius: 12px; background-color: rgba(246, 238, 236, 0.08);
+    background-size: cover; background-position: center; display: flex; align-items: center;
+    justify-content: center; color: var(--mute); border: 1px solid var(--line);
   }
-
-  /* Profile Header */
-  .profile-header {
-    display: flex;
-    gap: 24px;
-    padding-bottom: 24px;
-    margin-bottom: 24px;
-    border-bottom: 1px solid #e5e7eb;
-    flex-wrap: wrap;
+  .id-photo mat-icon { font-size: 48px; width: 48px; height: 48px; }
+  .id-body h2 {
+    margin: 6px 0 8px; font-family: var(--font-display); font-weight: 800; text-transform: uppercase;
+    line-height: 0.86; font-size: clamp(44px, 6vw, 72px); color: var(--ink);
   }
+  .id-email { margin: 0 0 20px; font-size: 15px; line-height: 20px; color: var(--mute); }
+  .id-meta { display: flex; gap: 32px; margin: 0; }
+  .id-meta dt { margin-bottom: 4px; }
+  .id-meta dd { margin: 0; font-size: 15px; line-height: 20px; font-weight: 600; color: var(--ink); }
+  .id-card .btn-quiet { align-self: end; }
 
-  .avatar-section {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 12px;
-  }
-
-  .avatar {
-    width: 120px;
-    height: 120px;
-    border-radius: 50%;
-    background-size: cover;
-    background-position: center;
-    background-color: #f3f4f6;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: #9ca3af;
-    box-shadow: 0 4px 16px rgba(0,0,0,0.1);
-  }
-
-  .avatar mat-icon {
-    font-size: 48px;
-    width: 48px;
-    height: 48px;
-  }
-
-  .avatar-actions button {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-
-  .profile-info {
-    flex: 1;
-    min-width: 200px;
-  }
-
-  .profile-info h2 {
-    margin: 0 0 4px;
-    font-size: 1.75rem;
-    font-weight: 600;
-    color: #1f2937;
-  }
-
-  .email {
-    margin: 0 0 12px;
-    font-size: 1rem;
-    color: #6b7280;
-  }
-
-  .role-badge {
-    display: inline-block;
-    padding: 4px 12px;
-    border-radius: 16px;
-    font-size: 0.75rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: white;
-    margin-bottom: 8px;
-  }
-
-  .member-since {
-    margin: 0;
-    font-size: 0.875rem;
-    color: #9ca3af;
-  }
-
-  /* Stats Grid */
-  .stats-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-    gap: 16px;
-  }
-
-  .stat-card {
-    text-align: center;
-    padding: 24px 16px;
-  }
-
-  .stat-icon {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 48px;
-    height: 48px;
-    border-radius: 12px;
-    margin-bottom: 12px;
-  }
-
-  .stat-icon mat-icon {
-    font-size: 24px;
-    width: 24px;
-    height: 24px;
-    color: white;
-  }
-
-  .stat-icon.events { background: #3b82f6; }
-  .stat-icon.clubs { background: #8b5cf6; }
-  .stat-icon.notifications { background: #f97316; }
-
-  .stat-value {
-    font-size: 2rem;
-    font-weight: 700;
-    color: #1f2937;
-    line-height: 1;
-    margin-bottom: 4px;
-  }
-
-  .stat-label {
-    font-size: 0.875rem;
-    color: #6b7280;
-    font-weight: 500;
+  /* Stats */
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin: 32px 0 0; }
+  .stat { padding: 20px; border: 1px solid var(--line); border-radius: 12px; background: rgba(246, 238, 236, 0.03); }
+  .stat dt { font-size: 13px; line-height: 20px; color: var(--mute); order: 2; }
+  .stat { display: flex; flex-direction: column; }
+  .stat dd {
+    order: 1; margin: 0 0 6px; font-family: var(--font-display); font-weight: 800; font-size: 64px; line-height: 0.9;
+    color: var(--ink); font-variant-numeric: tabular-nums;
   }
 
   /* Lists */
-  .events-list, .clubs-list {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
+  .rows { display: flex; flex-direction: column; }
+  .row {
+    display: flex; align-items: center; gap: 16px; padding: 16px 8px; margin: 0 -8px; border-radius: 8px;
+    border-bottom: 1px solid var(--line); text-decoration: none; color: inherit; transition: background-color 0.2s ease;
   }
-
-  .event-item {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    padding: 16px;
-    border-radius: 12px;
-    background: white;
-    box-shadow: 0 1px 4px rgba(0,0,0,0.04);
-    border: 1px solid #f3f4f6;
-    text-decoration: none;
-    color: inherit;
-    transition: all 0.2s;
-  }
-
-  .event-item:hover {
-    box-shadow: 0 4px 12px rgba(0,0,0,0.08);
-    border-color: #e5e7eb;
-  }
+  .row:last-child { border-bottom-color: transparent; }
+  .row:hover { background: rgba(246, 238, 236, 0.05); }
+  .row:hover h3 { color: var(--hot); }
 
   .event-date {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    padding: 8px 12px;
-    border-radius: 10px;
-    color: white;
-    min-width: 56px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; width: 64px; height: 64px;
+    border-radius: 8px; background: transparent; border-left: 3px solid var(--hot); color: var(--ink); flex-shrink: 0;
   }
+  .event-date .day { font-family: var(--font-display); font-weight: 900; font-size: 36px; line-height: 0.85; font-variant-numeric: tabular-nums; }
+  .event-date .month { margin-top: 4px; font-size: 13px; font-weight: 600; line-height: 14px; color: var(--hot); }
 
-  .event-date .day {
-    font-size: 1.5rem;
-    font-weight: 700;
-    line-height: 1;
-  }
-
-  .event-date .month {
-    font-size: 0.6875rem;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    opacity: 0.9;
-  }
-
-  .event-details {
-    flex: 1;
-    min-width: 0;
-  }
-
-  .event-details h3 {
-    margin: 0 0 8px;
-    font-size: 1rem;
-    font-weight: 600;
-    color: #1f2937;
-  }
-
-  .event-meta {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 12px;
-    font-size: 0.8125rem;
-    color: #6b7280;
-    margin-bottom: 8px;
-  }
-
-  .event-meta mat-icon {
-    font-size: 18px;
-    width: 18px;
-    height: 18px;
-    margin-right: 6px;
-    vertical-align: middle;
-  }
-
-  .separator { color: #d1d5db; }
-
-  .event-tags {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-
-  .event-tags mat-chip {
-    font-size: 0.6875rem;
-    height: 24px;
-  }
-
-  .club-item {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    padding: 16px;
-    border-radius: 12px;
-    background: white;
-    box-shadow: 0 1px 4px rgba(0,0,0,0.04);
-    border: 1px solid #f3f4f6;
-    text-decoration: none;
-    color: inherit;
-    transition: all 0.2s;
-  }
-
-  .club-item:hover {
-    box-shadow: 0 4px 12px rgba(0,0,0,0.08);
-    border-color: #e5e7eb;
-  }
+  .row-main { flex: 1; min-width: 0; }
+  .row-main h3 { margin: 0 0 4px; font-size: 17px; line-height: 24px; font-weight: 600; color: var(--ink); transition: color 0.2s ease; }
+  .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; font-size: 14px; line-height: 20px; color: var(--mute); }
+  .dot { width: 3px; height: 3px; border-radius: 50%; background: var(--mute); }
+  .tags { display: flex; flex-wrap: wrap; gap: 12px; margin: 8px 0 0; font-size: 13px; line-height: 16px; color: var(--mute); }
 
   .club-logo {
-    width: 56px;
-    height: 56px;
-    border-radius: 12px;
-    background-size: cover;
-    background-position: center;
-    background-color: #f3f4f6;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: #9ca3af;
-    flex-shrink: 0;
+    width: 64px; height: 64px; border-radius: 8px; background-color: rgba(246, 238, 236, 0.08);
+    background-size: cover; background-position: center; display: flex; align-items: center;
+    justify-content: center; color: var(--mute); flex-shrink: 0;
   }
+  .club-logo mat-icon { font-size: 24px; width: 24px; height: 24px; }
+  .chev { color: var(--mute); }
 
-  .club-logo mat-icon {
-    font-size: 28px;
-    width: 28px;
-    height: 28px;
-  }
+  /* Settings */
+  .settings-form { display: flex; flex-direction: column; gap: 16px; max-width: 560px; }
+  .settings-form h3 { margin: 0 0 4px; font-size: 18px; line-height: 24px; font-weight: 600; color: var(--ink); }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .full-width { width: 100%; }
+  .form-actions { display: flex; justify-content: flex-end; gap: 8px; }
 
-  .club-info {
-    flex: 1;
-    min-width: 0;
-  }
-
-  .club-info h3 {
-    margin: 0 0 4px;
-    font-size: 1rem;
-    font-weight: 600;
-    color: #1f2937;
-  }
-
-  .club-meta {
-    margin: 0;
-    font-size: 0.8125rem;
-    color: #6b7280;
-  }
-
-  /* Settings Form */
-  .settings-form {
-    display: flex;
-    flex-direction: column;
-    gap: 20px;
-    max-width: 600px;
-  }
-
-  .settings-form h3 {
-    margin: 0;
-    font-size: 1.125rem;
-    font-weight: 600;
-    color: #1f2937;
-  }
-
-  .form-row {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 16px;
-  }
-
-  .full-width {
-    width: 100%;
-  }
-
-  .form-actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 12px;
-    padding-top: 8px;
-  }
-
-  .form-actions button[mat-raised-button] {
-    min-width: 140px;
-  }
-
-  .form-actions mat-spinner {
-    margin-right: 8px;
-  }
-
-  /* Danger Zone */
   .danger-zone {
-    padding: 24px;
-    background: #fef2f1;
-    border-radius: 12px;
-    border: 1px solid #fecaca;
+    display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-top: 32px;
+    padding-top: 24px; border-top: 1px solid var(--line); max-width: 560px;
   }
+  .danger-zone h3 { margin: 0 0 4px; font-size: 16px; line-height: 24px; font-weight: 600; color: var(--ink); }
+  .danger-zone p { margin: 0; font-size: 14px; line-height: 20px; color: var(--mute); }
 
-  .danger-zone h3 {
-    margin: 0 0 8px;
-    font-size: 1.125rem;
-    font-weight: 600;
-    color: #991b1b;
-  }
+  .empty { display: flex; flex-direction: column; align-items: flex-start; padding: 24px 0; }
+  .empty h3 { margin: 0 0 4px; font-size: 18px; line-height: 24px; font-weight: 600; color: var(--ink); }
+  .empty p { margin: 0 0 20px; font-size: 14px; line-height: 20px; color: var(--mute); }
 
-  .danger-zone p {
-    margin: 0 0 16px;
-    font-size: 0.875rem;
-    color: #991b1b;
-  }
-
-  .danger-zone button {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  /* Empty States */
-  .empty-state {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: 64px 32px;
-    text-align: center;
-    color: #9ca3af;
-  }
-
-  .empty-state mat-icon {
-    font-size: 64px;
-    width: 64px;
-    height: 64px;
-    margin-bottom: 16px;
-    opacity: 0.5;
-  }
-
-  .empty-state h3 {
-    margin: 0 0 8px;
-    font-size: 1.125rem;
-    color: #374151;
-  }
-
-  .empty-state p {
-    margin: 0 0 24px;
-    font-size: 0.875rem;
+  @media (prefers-reduced-motion: reduce) {
+    .btn-primary, .btn-quiet, .btn-danger, .row, .row-main h3 { transition: none; }
   }
 
   @media (max-width: 768px) {
-    .tab-content {
-      padding: 16px;
-    }
-
-    .profile-header {
-      flex-direction: column;
-      align-items: center;
-      text-align: center;
-    }
-
-    .form-row {
-      grid-template-columns: 1fr;
-    }
+    .profile-page { padding: 24px 16px 48px; }
+    .tab-content { padding: 16px; }
+    .id-card { grid-template-columns: 96px 1fr; row-gap: 16px; column-gap: 16px; align-items: start; }
+    .id-photo { width: 96px; height: 120px; }
+    .id-card .btn-quiet { grid-column: 1 / -1; justify-self: start; }
+    .id-meta { flex-direction: column; gap: 12px; }
+    .stats { grid-template-columns: 1fr; }
+    .form-row { grid-template-columns: 1fr; }
+    .danger-zone { flex-direction: column; align-items: flex-start; }
   }
   `],
 })
@@ -677,17 +376,6 @@ export class ProfileComponent {
       admin: 'Administrator',
     };
     return labels[role || ''] || role || '';
-  }
-
-  getRoleColor(): string {
-    const role = this.auth.currentUser()?.role;
-    const colors: Record<string, string> = {
-      student: '#3b82f6',
-      club_admin: '#8b5cf6',
-      faculty: '#22c55e',
-      admin: '#ef4444',
-    };
-    return colors[role || ''] || '#6b7280';
   }
 
   getRole(clubId: string): string {
@@ -727,7 +415,7 @@ export class ProfileComponent {
     const reader = new FileReader();
     reader.onload = async () => {
       try {
-        await this.auth.updateProfile({ avatarUrl: reader.result as string });
+        await this.auth.updateProfile({ avatarUrl: await this.downscale(reader.result as string) });
         this.snackBar.open('Photo updated', 'OK', { duration: 3000 });
       } catch {
         this.snackBar.open('Could not save photo', 'OK', { duration: 3000 });
@@ -735,6 +423,26 @@ export class ProfileComponent {
     };
     reader.readAsDataURL(file);
     input.value = '';
+  }
+
+  /** Shrinks a photo to a 256px JPEG so it fits the API's avatar size limit. */
+  private downscale(src: string): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => {
+        const side = 256;
+        const scale = Math.min(1, side / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return reject(new Error('canvas unavailable'));
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/jpeg', 0.85));
+      };
+      img.onerror = () => reject(new Error('unreadable image'));
+      img.src = src;
+    });
   }
 
   async saveProfile(): Promise<void> {

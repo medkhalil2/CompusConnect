@@ -25,8 +25,8 @@ import { Club } from '../../core/models';
       <!-- Page Header -->
       <div class="page-header-row">
         <div>
-          <span class="sub-breadcrumb">EPISUP STUDENT ENGAGEMENT DIVISION • REGISTERED STUDENT ORGANIZATIONS (RSO)</span>
-          <h1 class="page-title">Student Organizations & Clubs</h1>
+          <span class="sub-breadcrumb">Episup student engagement · Registered student organizations</span>
+          <h1 class="page-title">Student organizations <em>&amp; clubs</em></h1>
           <p class="page-subtitle">
             Connect with active student clubs across academic, cultural, athletic, and creative fields. Engage in peer leadership, hands-on labs, and collaborative campus initiatives.
           </p>
@@ -34,11 +34,11 @@ import { Club } from '../../core/models';
         <div class="header-btn-group">
           <button class="btn-ghost" (click)="clearFilters()">
             <mat-icon>refresh</mat-icon>
-            <span>Clear Filters</span>
+            <span>Clear filters</span>
           </button>
           <button class="btn-primary" routerLink="/clubs/new">
             <mat-icon>add</mat-icon>
-            <span>Start a Club</span>
+            <span>Start a club</span>
           </button>
         </div>
       </div>
@@ -52,7 +52,7 @@ import { Club } from '../../core/models';
       <section class="kpi-grid" aria-label="Club metrics">
         <div class="kpi-card">
           <div class="kpi-content">
-            <span class="kpi-label">ACTIVE CHAPTERS</span>
+            <span class="kpi-label">Active chapters</span>
             <span class="kpi-number" data-testid="kpi-chapters">{{ totalClubs() ?? '—' }}</span>
           </div>
           <div class="kpi-icon-pill blue">
@@ -62,7 +62,7 @@ import { Club } from '../../core/models';
 
         <div class="kpi-card">
           <div class="kpi-content">
-            <span class="kpi-label">{{ allListed() ? 'TOTAL MEMBERS' : 'MEMBERS (LISTED CLUBS)' }}</span>
+            <span class="kpi-label">{{ allListed() ? 'Total members' : 'Members (listed clubs)' }}</span>
             <span class="kpi-number" data-testid="kpi-members">{{ totalClubs() === null ? '—' : (totalMembers() | number) }}</span>
           </div>
           <div class="kpi-icon-pill purple">
@@ -117,7 +117,7 @@ import { Club } from '../../core/models';
           
           <!-- Image Banner & Floating Avatar -->
           <div class="card-cover">
-            <img [src]="club.coverImageUrl" [alt]="club.name" />
+            <img [src]="club.coverImageUrl" [alt]="club.name" (error)="$any($event.target).remove()" />
             
             <div class="cover-top-badge">
               <span class="privacy-badge" [ngClass]="club.requiresApproval ? 'badge-approval' : 'badge-public'">
@@ -140,7 +140,7 @@ import { Club } from '../../core/models';
           <div class="card-body">
             <div class="meta-tag-line">
               <span class="cat-label">{{ getCategoryLabel(club) }}</span>
-              <span class="founded-label" *ngIf="club.foundedYear">• Founded {{ club.foundedYear }}</span>
+              <span class="founded-label" *ngIf="club.foundedYear"> · Founded {{ club.foundedYear }}</span>
             </div>
 
             <h3 class="club-title">
@@ -159,7 +159,7 @@ import { Club } from '../../core/models';
             <div class="info-grid">
               <div class="info-cell">
                 <mat-icon>group</mat-icon>
-                <span>{{ club.memberCount }} members</span>
+                <span>{{ club.memberCount }} {{ club.memberCount === 1 ? 'member' : 'members' }}</span>
               </div>
               <div class="info-cell" *ngIf="club.meetingTime">
                 <mat-icon>schedule</mat-icon>
@@ -198,7 +198,7 @@ import { Club } from '../../core/models';
 
                 <button *ngIf="!club.isJoined && !club.myMembershipStatus" class="btn-primary w-full" [disabled]="isJoining(club)" (click)="joinClub(club)" data-testid="join-button">
                   <mat-icon>{{ club.requiresApproval ? 'send' : 'add' }}</mat-icon>
-                  <span>{{ club.requiresApproval ? (club.category === 'technology' ? 'Apply for Team' : 'Apply to Join') : '+ Join Club' }}</span>
+                  <span>{{ club.requiresApproval ? (club.category === 'technology' ? 'Apply for Team' : 'Apply to Join') : 'Join club' }}</span>
                 </button>
               </ng-container>
             </div>
@@ -218,462 +218,128 @@ import { Club } from '../../core/models';
   </div>
   `,
   styles: [`
-  .clubs-page {
-    padding-bottom: 36px;
-  }
+  :host { display: block; }
+  .clubs-page { padding-bottom: 36px; color: var(--ink); }
+  .clubs-page a { text-decoration: none; }
+  .clubs-page :is(a, button, input, select):focus-visible { outline: 2px solid var(--hot); outline-offset: 2px; }
+  .clubs-page mat-icon { flex: none; }
 
-  .page-header-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    margin-bottom: 24px;
-    gap: 20px;
-
-    @media (max-width: 800px) {
-      flex-direction: column;
-    }
-  }
-
-  .sub-breadcrumb {
-    font-family: var(--font-mono);
-    font-size: 0.725rem;
-    font-weight: 700;
-    color: var(--primary);
-    letter-spacing: 0.05em;
-    display: block;
-    margin-bottom: 6px;
-  }
-
+  .page-header-row { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 28px; gap: 24px; }
+  .page-header-row > div:first-child { min-width: 0; }
+  .sub-breadcrumb { display: block; font-size: 13px; font-weight: 600; color: var(--mute); margin-bottom: 12px; }
   .page-title {
-    font-size: 1.875rem;
-    font-weight: 800;
-    margin: 0 0 6px 0;
-    letter-spacing: -0.02em;
+    font-family: var(--font-display); font-weight: 800; text-transform: uppercase; line-height: 0.86;
+    font-size: clamp(48px, 7vw, 88px); margin: 0 0 16px; color: var(--ink); letter-spacing: 0;
   }
+  .page-title em { font-style: normal; color: var(--hot); }
+  .page-subtitle { font-size: 15px; color: var(--mute); max-width: 640px; margin: 0; line-height: 1.5; }
+  .header-btn-group { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
+  .header-btn-group button { min-height: 40px; }
 
-  .page-subtitle {
-    font-size: 0.875rem;
-    color: var(--neutral-600);
-    max-width: 760px;
-    margin: 0;
-    line-height: 1.5;
-  }
-
-  .header-btn-group {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    flex-shrink: 0;
-  }
-
-  /* 4 Top KPI Cards */
-  .kpi-grid {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 16px;
-    margin-bottom: 24px;
-
-    @media (max-width: 992px) {
-      grid-template-columns: repeat(2, 1fr);
-    }
-    @media (max-width: 550px) {
-      grid-template-columns: 1fr;
-    }
-  }
-
+  .kpi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin-bottom: 24px; }
   .kpi-card {
-    background: #ffffff;
-    border: 1px solid #e2e8f0;
-    border-radius: 12px;
-    padding: 18px 20px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
+    background: var(--bg-card); border: 1px solid var(--line); border-radius: 12px; padding: 20px;
+    display: flex; justify-content: space-between; align-items: flex-end; gap: 12px;
   }
-
-  .kpi-label {
-    font-family: var(--font-mono);
-    font-size: 0.6875rem;
-    font-weight: 700;
-    color: var(--neutral-500);
-    letter-spacing: 0.04em;
-    display: block;
-    margin-bottom: 4px;
-  }
-
-  .kpi-number {
-    font-family: var(--font-headline);
-    font-size: 1.875rem;
-    font-weight: 800;
-    color: var(--secondary);
-    line-height: 1;
-  }
-
+  .kpi-label { display: block; font-size: 13px; font-weight: 500; color: var(--mute); margin-bottom: 8px; }
+  .kpi-number { font-family: var(--font-display); font-size: 64px; font-weight: 800; color: var(--ink); line-height: 0.85; }
   .kpi-icon-pill {
-    width: 38px;
-    height: 38px;
-    border-radius: 10px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-
-    mat-icon { font-size: 20px; width: 20px; height: 20px; }
-
-    &.blue { background: #eff6ff; color: #2563eb; }
-    &.purple { background: #f5f3ff; color: #7c3aed; }
-    &.cyan { background: #ecfeff; color: #0891b2; }
-    &.coral { background: #fff1f2; color: #e11d48; }
+    width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center;
+    border: 1px solid var(--line); color: var(--hot);
   }
+  .kpi-icon-pill mat-icon { font-size: 20px; width: 20px; height: 20px; }
 
-  /* Filter Toolbar */
-  .clubs-filter-bar {
-    padding: 12px 18px;
-    margin-bottom: 16px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    flex-wrap: wrap;
-  }
-
+  .clubs-filter-bar { padding: 12px 16px; margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
   .search-input-wrap {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
-    border-radius: 8px;
-    padding: 8px 12px;
-    flex: 1;
-    min-width: 320px;
-
-    .search-icon { font-size: 18px; color: #94a3b8; }
-
-    input {
-      border: none;
-      background: transparent;
-      outline: none;
-      font-size: 0.85rem;
-      width: 100%;
-    }
+    display: flex; align-items: center; gap: 8px; background: var(--bg-page); border: 1px solid var(--line);
+    border-radius: 8px; padding: 0 12px; min-height: 40px; flex: 1; min-width: 260px;
   }
-
-  .filter-actions-right {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    flex-wrap: wrap;
+  .search-input-wrap:focus-within { border-color: var(--hot); }
+  .search-input-wrap .search-icon { font-size: 18px; width: 18px; height: 18px; color: var(--mute); }
+  .search-input-wrap input { border: none; background: transparent; outline: none; font: inherit; font-size: 14px; color: var(--ink); width: 100%; min-height: 38px; }
+  .search-input-wrap input::placeholder { color: var(--mute); opacity: 1; }
+  .filter-actions-right { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .select-wrapper { position: relative; display: flex; align-items: center; }
+  .select-wrapper select {
+    appearance: none; color-scheme: dark; background: var(--bg-page); color: var(--ink); border: 1px solid var(--line);
+    border-radius: 8px; padding: 0 34px 0 12px; min-height: 40px; font: inherit; font-size: 14px; cursor: pointer;
   }
-
-  .select-wrapper {
-    position: relative;
-    display: flex;
-    align-items: center;
-
-    select {
-      appearance: none;
-      background: #f8fafc;
-      border: 1px solid #e2e8f0;
-      border-radius: 8px;
-      padding: 8px 30px 8px 12px;
-      font-size: 0.8125rem;
-      font-weight: 500;
-      cursor: pointer;
-      outline: none;
-    }
-
-    .caret {
-      position: absolute;
-      right: 8px;
-      pointer-events: none;
-      font-size: 16px;
-      color: #64748b;
-    }
-  }
-
-  .tab-pills-group {
-    display: flex;
-    background: #f1f5f9;
-    border-radius: 8px;
-    padding: 2px;
-  }
-
+  .select-wrapper select option { background: var(--bg-card); color: var(--ink); }
+  .select-wrapper .caret { position: absolute; right: 8px; pointer-events: none; font-size: 18px; width: 18px; height: 18px; color: var(--mute); }
+  .tab-pills-group { display: flex; border: 1px solid var(--line); border-radius: 8px; padding: 2px; gap: 2px; }
   .tab-btn {
-    border: none;
-    background: transparent;
-    padding: 6px 12px;
-    border-radius: 6px;
-    font-size: 0.775rem;
-    font-weight: 600;
-    color: #64748b;
-    cursor: pointer;
-
-    &.active {
-      background: #ffffff;
-      color: var(--secondary);
-      box-shadow: 0 1px 2px rgba(0,0,0,0.06);
-    }
+    border: none; background: transparent; padding: 0 14px; min-height: 34px; border-radius: 6px; font: inherit;
+    font-size: 14px; font-weight: 600; color: var(--mute); cursor: pointer; transition: color 0.2s ease, background-color 0.2s ease;
   }
+  .tab-btn:hover { color: var(--ink); }
+  .tab-btn.active { background: var(--burgundy); color: #fff; }
 
-  /* Sort Info Bar */
-  .sort-info-bar {
-    display: flex;
-    justify-content: space-between;
-    font-size: 0.75rem;
-    font-family: var(--font-mono);
-    color: var(--neutral-500);
-    margin-bottom: 20px;
+  .sort-info-bar { font-size: 14px; color: var(--mute); margin-bottom: 20px; }
+
+  .clubs-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-bottom: 32px; }
+  .club-card { display: flex; flex-direction: column; overflow: hidden; min-width: 0; }
+  .card-cover { position: relative; height: 170px; background: var(--bg-page); isolation: isolate; }
+  .card-cover img { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; }
+  .card-cover::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgba(18, 11, 13, 0.15) 20%, rgba(18, 11, 13, 0.92)); }
+  .cover-top-badge { position: absolute; top: 12px; right: 12px; }
+  .privacy-badge {
+    display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 6px; font-size: 12px; font-weight: 600;
+    background: rgba(18, 11, 13, 0.78); border: 1.5px solid var(--hot); color: var(--ink);
   }
-
-  /* Clubs Grid */
-  .clubs-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 20px;
-    margin-bottom: 32px;
-
-    @media (max-width: 1024px) {
-      grid-template-columns: repeat(2, 1fr);
-    }
-    @media (max-width: 640px) {
-      grid-template-columns: 1fr;
-    }
+  .privacy-badge .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--hot); }
+  .privacy-badge.badge-public .dot { background: var(--ink); }
+  .privacy-badge.badge-public { border-color: var(--line); }
+  .floating-club-badge {
+    position: absolute; bottom: 12px; left: 16px; width: 40px; height: 40px; border-radius: 8px; background: var(--burgundy);
+    color: #fff; display: flex; align-items: center; justify-content: center;
   }
+  .floating-club-badge mat-icon { font-size: 22px; width: 22px; height: 22px; }
 
-  .club-card {
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-  }
-
-  .card-cover {
-    position: relative;
-    height: 140px;
-    background: #0f172a;
-
-    img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-    }
-
-    .cover-top-badge {
-      position: absolute;
-      top: 10px;
-      right: 10px;
-    }
-
-    .privacy-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      padding: 3px 8px;
-      border-radius: 20px;
-      font-family: var(--font-mono);
-      font-size: 0.6875rem;
-      font-weight: 600;
-
-      .dot {
-        width: 6px;
-        height: 6px;
-        border-radius: 50%;
-      }
-
-      &.badge-public {
-        background: rgba(16, 185, 129, 0.9);
-        color: #ffffff;
-        .dot { background: #ffffff; }
-      }
-      &.badge-approval {
-        background: rgba(245, 158, 11, 0.9);
-        color: #ffffff;
-        .dot { background: #ffffff; }
-      }
-    }
-
-    .floating-club-badge {
-      position: absolute;
-      bottom: -16px;
-      left: 16px;
-      width: 38px;
-      height: 38px;
-      border-radius: 8px;
-      background: var(--primary);
-      color: #ffffff;
-      border: 2px solid #ffffff;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      box-shadow: 0 2px 6px rgba(0,0,0,0.1);
-
-      mat-icon { font-size: 20px; }
-    }
-  }
-
-  .card-body {
-    padding: 24px 16px 16px;
-    display: flex;
-    flex-direction: column;
-    flex: 1;
-  }
-
-  .meta-tag-line {
-    font-family: var(--font-mono);
-    font-size: 0.6875rem;
-    font-weight: 700;
-    color: var(--neutral-500);
-    margin-bottom: 6px;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-  }
-
-  .club-title {
-    font-size: 1rem;
-    font-weight: 700;
-    margin: 0 0 6px 0;
-    line-height: 1.35;
-
-    a {
-      color: var(--secondary);
-      text-decoration: none;
-      &:hover { color: var(--primary); }
-    }
-  }
-
+  .card-body { padding: 16px; display: flex; flex-direction: column; flex: 1; }
+  .meta-tag-line { font-size: 13px; font-weight: 600; color: var(--hot); margin-bottom: 6px; }
+  .founded-label { color: var(--mute); font-weight: 500; margin-left: 4px; }
+  .club-title { font-size: 20px; font-weight: 700; margin: 0 0 8px; line-height: 1.2; }
+  .club-title a { color: var(--ink); text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px; transition: text-decoration-color 0.2s ease; }
+  .club-title a:hover { text-decoration-color: var(--hot); }
   .club-desc {
-    font-size: 0.775rem;
-    line-height: 1.45;
-    color: var(--neutral-600);
-    margin: 0 0 10px 0;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
+    font-size: 14px; line-height: 1.5; color: var(--mute); margin: 0 0 12px;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
   }
-
-  .tags-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-    margin-bottom: 14px;
-  }
-
-  .club-tag {
-    background: #f1f5f9;
-    color: #475569;
-    font-family: var(--font-mono);
-    font-size: 0.675rem;
-    padding: 2px 7px;
-    border-radius: 4px;
-  }
-
-  .info-grid {
-    display: flex;
-    justify-content: space-between;
-    margin-top: auto;
-    margin-bottom: 6px;
-    font-size: 0.725rem;
-    color: var(--neutral-600);
-
-    .info-cell {
-      display: flex;
-      align-items: center;
-      gap: 4px;
-      mat-icon { font-size: 14px; width: 14px; height: 14px; color: #94a3b8; }
-    }
-  }
-
-  .location-row {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    font-size: 0.725rem;
-    color: var(--neutral-500);
-    margin-bottom: 14px;
-
-    mat-icon { font-size: 14px; width: 14px; height: 14px; }
-  }
-
-  .card-btn-footer {
-    .w-full { width: 100%; }
-  }
-
+  .tags-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+  .club-tag { border: 1px solid var(--line); color: var(--mute); font-size: 12px; padding: 2px 8px; border-radius: 4px; }
+  .info-grid { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: auto; margin-bottom: 6px; font-size: 13px; color: var(--mute); }
+  .info-cell, .location-row { display: flex; align-items: center; gap: 6px; }
+  .info-grid mat-icon, .location-row mat-icon { font-size: 16px; width: 16px; height: 16px; color: var(--mute); }
+  .location-row { font-size: 13px; color: var(--mute); margin-bottom: 14px; }
+  .card-btn-footer .w-full { width: 100%; justify-content: center; min-height: 40px; }
+  .card-btn-footer a.w-full { display: inline-flex; align-items: center; gap: 6px; }
   .btn-joined {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    background: #eff6ff;
-    color: #1d4ed8;
-    border: 1px solid #bfdbfe;
-    padding: 8px 14px;
-    border-radius: 8px;
-    font-size: 0.8125rem;
-    font-weight: 600;
-    cursor: pointer;
-    text-decoration: none;
-
-    mat-icon { font-size: 16px; }
-
-    &:hover { background: #dbeafe; }
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px; background: transparent; color: var(--ink);
+    border: 1.5px solid var(--hot); padding: 0 14px; border-radius: 8px; font: inherit; font-size: 14px; font-weight: 600;
+    cursor: pointer; transition: background-color 0.2s ease, color 0.2s ease;
   }
+  .btn-joined mat-icon { font-size: 18px; width: 18px; height: 18px; color: var(--hot); }
+  .btn-joined:hover { background: rgba(255, 74, 99, 0.12); }
 
-  /* Pagination */
-  .pagination-footer {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    border-top: 1px solid #e2e8f0;
-    padding-top: 20px;
-    font-size: 0.8rem;
-    color: var(--neutral-600);
-    flex-wrap: wrap;
-    gap: 16px;
+  .pagination-footer { border-top: 1px solid var(--line); padding-top: 20px; font-size: 14px; color: var(--mute); }
+
+  @media (max-width: 1000px) {
+    .clubs-grid { grid-template-columns: repeat(2, 1fr); }
+    .page-header-row { flex-direction: column; align-items: flex-start; }
   }
-
-  .pag-left {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-
-    select {
-      border: 1px solid #e2e8f0;
-      background: #ffffff;
-      border-radius: 6px;
-      padding: 3px 8px;
-      font-size: 0.8rem;
-    }
+  @media (max-width: 640px) {
+    .clubs-grid { grid-template-columns: 1fr; }
+    .kpi-grid { grid-template-columns: 1fr; }
+    .page-title { font-size: 48px; }
+    .kpi-number { font-size: 52px; }
+    .header-btn-group { flex-wrap: wrap; }
+    .search-input-wrap { min-width: 0; flex-basis: 100%; }
+    .filter-actions-right { width: 100%; }
+    .tab-pills-group { width: 100%; overflow-x: auto; }
+    .tab-btn { flex: 1; white-space: nowrap; padding: 0 10px; }
   }
-
-  .pag-right {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-  }
-
-  .pag-btn {
-    border: 1px solid #e2e8f0;
-    background: #ffffff;
-    min-width: 32px;
-    height: 32px;
-    border-radius: 6px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-family: var(--font-mono);
-    font-size: 0.8rem;
-    cursor: pointer;
-
-    &.active {
-      background: var(--primary);
-      color: #ffffff;
-      border-color: var(--primary);
-    }
-  }
-
-  .pag-dots {
-    padding: 0 4px;
-    color: var(--neutral-400);
+  @media (prefers-reduced-motion: reduce) {
+    .tab-btn, .btn-joined, .club-title a { transition: none; }
   }
   `]
 })
@@ -750,12 +416,12 @@ export class ClubsComponent implements OnInit {
   }
 
   getCategoryLabel(club: Club): string {
-    if (club.category === 'technology') return 'TECHNOLOGY';
-    if (club.category === 'academic') return 'ACADEMIC';
-    if (club.category === 'arts') return 'ARTS & CULTURE';
-    if (club.category === 'service') return 'COMMUNITY SERVICE';
-    if (club.category === 'sports') return 'SPORTS & RECREATION';
-    return club.category.toUpperCase();
+    if (club.category === 'technology') return 'Technology';
+    if (club.category === 'academic') return 'Academic';
+    if (club.category === 'arts') return 'Arts & culture';
+    if (club.category === 'service') return 'Community service';
+    if (club.category === 'sports') return 'Sports & recreation';
+    return club.category.charAt(0).toUpperCase() + club.category.slice(1);
   }
 
   private toast = inject(ToastService);

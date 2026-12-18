@@ -49,6 +49,6 @@ export async function signInAsFreshStudent(page: Page): Promise<FreshStudent> {
   // Signup set the httpOnly refresh cookie on this context, so the app bootstraps a real session from it.
   await page.goto('/dashboard');
   await expect(page).toHaveURL(/\/dashboard/);
-  await expect(page.getByRole('heading', { name: /Welcome back, Eve/ })).toBeVisible();
+  await expect(page.getByText(/Eve, you have/)).toBeVisible();
   return { email, name: `Eve ${lastName}` };
 }

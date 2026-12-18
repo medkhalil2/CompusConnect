@@ -181,7 +181,7 @@ describe('ClubsComponent', () => {
     fixture.detectChanges();
 
     expect(el.querySelector('[data-testid="kpi-chapters"]')?.textContent?.trim()).toBe('50');
-    expect(el.textContent).toContain('MEMBERS (LISTED CLUBS)');
+    expect(el.textContent).toContain('Members (listed clubs)');
   });
 
   it('shows a placeholder, not a number, before the first load completes', () => {

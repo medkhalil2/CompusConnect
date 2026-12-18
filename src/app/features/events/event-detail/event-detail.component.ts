@@ -18,15 +18,15 @@ import { Event } from '../../../core/models';
   ],
   template: `
   <div class="event-detail-page" *ngIf="view() === 'loading'">
-    <div class="page-container">
-      <div class="episup-card content-card" role="status">Loading event…</div>
+    <div class="wrap">
+      <div class="panel" role="status">Loading event…</div>
     </div>
   </div>
 
   <div class="event-detail-page" *ngIf="view() === 'notFound'">
-    <div class="page-container">
-      <div class="episup-card content-card state-card" role="alert" data-testid="event-not-found">
-        <h1 class="card-heading">Event not found</h1>
+    <div class="wrap">
+      <div class="panel state-card" role="alert" data-testid="event-not-found">
+        <h1 class="disp state-title">Event not found</h1>
         <p class="overview-body">This event does not exist or is no longer available.</p>
         <a routerLink="/events" class="btn-primary">Back to events</a>
       </div>
@@ -34,56 +34,53 @@ import { Event } from '../../../core/models';
   </div>
 
   <div class="event-detail-page" *ngIf="view() === 'error'">
-    <div class="page-container">
-      <div class="episup-card content-card state-card" role="alert" data-testid="event-load-error">
-        <h1 class="card-heading">Could not load this event</h1>
+    <div class="wrap">
+      <div class="panel state-card" role="alert" data-testid="event-load-error">
+        <h1 class="disp state-title">Could not load this event</h1>
         <p class="overview-body">{{ loadError() }}</p>
-        <button class="btn-primary" (click)="retry()">Try again</button>
+        <button type="button" class="btn-primary" (click)="retry()">Try again</button>
       </div>
     </div>
   </div>
 
   <div class="event-detail-page" *ngIf="view() === 'ready' && event() as ev">
-    <div class="page-container">
+    <div class="wrap">
 
-      <!-- Breadcrumbs -->
       <nav class="breadcrumb-nav" aria-label="Breadcrumb">
         <a routerLink="/events">Events</a>
-        <span class="bc-sep">/</span>
+        <span class="bc-sep" aria-hidden="true">/</span>
         <span class="bc-current">{{ ev.title }}</span>
       </nav>
 
-      <!-- Hero Banner with Cover Photo & Overlays -->
       <div class="hero-cover-block">
-        <img *ngIf="ev.coverImageUrl" [src]="ev.coverImageUrl" [alt]="ev.title" class="cover-img" />
-        <div class="cover-gradient"></div>
-        
+        <img *ngIf="ev.coverImageUrl" [src]="ev.coverImageUrl" alt="" class="cover-img" (error)="$any($event.target).remove()" />
+
         <div class="cover-content">
           <div class="cover-tags-row">
-            <span class="cover-tag badge-dark">{{ categoryLabel(ev) }}</span>
-            <span class="cover-tag badge-dark" *ngIf="ev.badge">{{ ev.badge }}</span>
-            <span class="cover-tag badge-crimson" *ngIf="spotsLeft(ev) !== null">{{ spotsLeft(ev) }} SPOTS LEFT</span>
+            <span class="cover-tag">{{ categoryLabel(ev) }}</span>
+            <span class="cover-tag" *ngIf="ev.badge">{{ ev.badge }}</span>
+            <span class="cover-tag hot" *ngIf="spotsLeft(ev) !== null">{{ spotsLeft(ev) }} {{ spotsLeft(ev) === 1 ? 'spot' : 'spots' }} left</span>
           </div>
 
-          <h1 class="cover-title">{{ ev.title }}</h1>
+          <div class="cover-date disp">{{ ev.startDate | date: 'dd' }}<span>{{ ev.startDate | date: 'MMM' | uppercase }}</span></div>
+          <h1 class="cover-title disp">{{ ev.title }}</h1>
         </div>
       </div>
 
-      <!-- Summary Info Bar -->
-      <div class="episup-card summary-bar">
+      <div class="summary-bar">
         <div class="summary-item">
-          <span class="sum-label">DATE & SCHEDULE</span>
+          <span class="sum-label">Date and schedule</span>
           <strong class="sum-val">{{ ev.startDate | date:'MMMM d, y • h:mm a' }} - {{ ev.endDate | date:'h:mm a' }}</strong>
         </div>
 
         <div class="summary-item">
-          <span class="sum-label">LOCATION</span>
+          <span class="sum-label">Location</span>
           <strong class="sum-val">{{ ev.location }}<ng-container *ngIf="ev.isOnline"> • Online</ng-container></strong>
         </div>
 
         <div class="summary-item capacity-item">
           <div class="sum-cap-top">
-            <span class="sum-label">CAPACITY</span>
+            <span class="sum-label">Capacity</span>
             <span class="sum-val-mono" *ngIf="ev.maxCapacity; else unlimitedSum">{{ ev.currentRegistrations }} / {{ ev.maxCapacity }} Filled</span>
             <ng-template #unlimitedSum><span class="sum-val-mono">{{ ev.currentRegistrations }} registered</span></ng-template>
           </div>
@@ -93,35 +90,22 @@ import { Event } from '../../../core/models';
         </div>
 
         <div class="summary-item" *ngIf="ev.perks?.length">
-          <span class="sum-label">PERKS INCLUDED</span>
+          <span class="sum-label">Perks included</span>
           <strong class="sum-val">{{ ev.perks!.join(' • ') }}</strong>
         </div>
       </div>
 
-      <!-- Main 2-Column Layout -->
       <div class="detail-columns-grid">
-        
-        <!-- Left Column: Overview, Agenda, Prerequisites, Speakers (65%) -->
-        <div class="left-content">
-          
-          <!-- Overview & Mission -->
-          <div class="episup-card content-card">
-            <div class="card-title-row">
-              <mat-icon class="card-icon text-crimson">flag</mat-icon>
-              <h2 class="card-heading">Overview & Mission</h2>
-            </div>
-            
-            <p class="overview-body">{{ ev.description }}</p>
-          </div>
 
-          <!-- Sprint Agenda -->
-          <div class="episup-card content-card" *ngIf="ev.agenda?.length">
-            <div class="card-title-row">
-              <div class="title-left">
-                <mat-icon class="card-icon text-crimson">timeline</mat-icon>
-                <h2 class="card-heading">Sprint Agenda</h2>
-              </div>
-            </div>
+        <div class="left-content">
+
+          <section class="panel">
+            <h2 class="card-heading">About this event</h2>
+            <p class="overview-body">{{ ev.description }}</p>
+          </section>
+
+          <section class="panel" *ngIf="ev.agenda?.length">
+            <h2 class="card-heading">Agenda</h2>
 
             <div class="agenda-timeline">
               <div class="agenda-item" *ngFor="let ag of ev.agenda">
@@ -138,14 +122,10 @@ import { Event } from '../../../core/models';
                 </div>
               </div>
             </div>
-          </div>
+          </section>
 
-          <!-- Prerequisites & Environment -->
-          <div class="episup-card content-card" *ngIf="ev.prerequisites?.length">
-            <div class="card-title-row">
-              <mat-icon class="card-icon text-crimson">tune</mat-icon>
-              <h2 class="card-heading">Prerequisites & Environment</h2>
-            </div>
+          <section class="panel" *ngIf="ev.prerequisites?.length">
+            <h2 class="card-heading">Prerequisites and environment</h2>
 
             <div class="prereqs-grid">
               <div class="prereq-box" *ngFor="let pre of ev.prerequisites">
@@ -156,41 +136,33 @@ import { Event } from '../../../core/models';
                 <p>{{ pre.desc }}</p>
               </div>
             </div>
-          </div>
+          </section>
 
-          <!-- Keynote Speakers & Lead Mentors -->
-          <div class="episup-card content-card" *ngIf="ev.speakers?.length">
-            <div class="card-title-row">
-              <mat-icon class="card-icon text-crimson">record_voice_over</mat-icon>
-              <h2 class="card-heading">Keynote Speakers & Lead Mentors</h2>
-            </div>
+          <section class="panel" *ngIf="ev.speakers?.length">
+            <h2 class="card-heading">Speakers and mentors</h2>
 
             <div class="speakers-grid">
               <div class="speaker-card" *ngFor="let spk of ev.speakers">
-                <img [src]="spk.avatarUrl" [alt]="spk.name" class="speaker-avatar" />
+                <img *ngIf="spk.avatarUrl" [src]="spk.avatarUrl" [alt]="spk.name" class="speaker-avatar" (error)="$any($event.target).remove()" />
                 <strong class="speaker-name">{{ spk.name }}</strong>
                 <span class="speaker-role">{{ spk.role }}</span>
                 <span class="speaker-org">{{ spk.org }}</span>
               </div>
             </div>
-          </div>
+          </section>
 
         </div>
 
-        <!-- Right Column: RSVP Widget, Attendee Perks, Host Club, Admin (35%) -->
-        <div class="right-sidebar">
-          
-          <!-- Registration Card -->
-          <div class="episup-card rsvp-widget">
-            <div class="rsvp-top-row">
-              <span class="rsvp-sublabel">REGISTRATION STATUS</span>
-            </div>
+        <aside class="right-sidebar">
 
-            <h3 class="admission-title" *ngIf="ev.statusLabel" data-testid="registration-status">{{ ev.statusLabel }}</h3>
+          <div class="panel rsvp-widget">
+            <span class="rsvp-sublabel">Registration status</span>
+
+            <h3 class="admission-title disp" *ngIf="ev.statusLabel" data-testid="registration-status">{{ ev.statusLabel }}</h3>
 
             <div class="capacity-stat-box">
               <div class="cap-header">
-                <span>COMMUNITY</span>
+                <span>Community</span>
                 <strong *ngIf="ev.maxCapacity; else unlimitedCap">{{ ev.currentRegistrations }} / {{ ev.maxCapacity }} Filled</strong>
                 <ng-template #unlimitedCap><strong>{{ ev.currentRegistrations }} registered</strong></ng-template>
               </div>
@@ -214,71 +186,61 @@ import { Event } from '../../../core/models';
               </ng-template>
             </div>
 
-            <button class="btn-primary w-full rsvp-confirm-btn" data-testid="rsvp-button"
+            <button type="button" class="btn-primary rsvp-confirm-btn" data-testid="rsvp-button"
                     [disabled]="submitting() || !!registration() || !auth.isAuthenticated()"
                     (click)="confirmRsvp()">
               <mat-icon>confirmation_number</mat-icon>
-              <span>{{ submitting() ? 'REGISTERING…' : (registration() ? 'ALREADY REGISTERED' : 'CONFIRM RSVP & CLAIM TICKET') }}</span>
+              <span>{{ submitting() ? 'Registering…' : (registration() ? 'Already registered' : 'Confirm RSVP and claim ticket') }}</span>
             </button>
 
             <div class="quick-action-row">
-              <button class="btn-ghost btn-sm" (click)="addToCalendar()">
+              <button type="button" class="btn-ghost btn-sm" (click)="addToCalendar()">
                 <mat-icon>calendar_month</mat-icon>
-                <span>Add to Cal</span>
+                <span>Add to calendar</span>
               </button>
-              <button class="btn-ghost btn-sm" (click)="shareEvent()">
+              <button type="button" class="btn-ghost btn-sm" (click)="shareEvent()">
                 <mat-icon>share</mat-icon>
-                <span>Share Event</span>
+                <span>Share event</span>
               </button>
             </div>
           </div>
 
-          <!-- Included Attendee Perks -->
-          <div class="episup-card widget-box" *ngIf="ev.perks?.length">
-            <h4 class="widget-heading">
-              <mat-icon class="text-crimson">redeem</mat-icon>
-              Included Attendee Perks
-            </h4>
+          <div class="panel widget-box" *ngIf="ev.perks?.length">
+            <h4 class="widget-heading">Included attendee perks</h4>
 
             <ul class="perks-list">
               <li *ngFor="let perk of ev.perks">
                 <mat-icon class="perk-check">check_circle</mat-icon>
-                <div>
-                  <strong>{{ perk }}</strong>
-                </div>
+                <strong>{{ perk }}</strong>
               </li>
             </ul>
           </div>
 
-          <!-- Organized by Club Card -->
-          <div class="episup-card widget-box" *ngIf="ev.clubName || ev.host">
+          <div class="panel widget-box" *ngIf="ev.clubName || ev.host">
             <div class="club-host-top">
-              <div>
-                <strong class="host-club-name">{{ ev.clubName || ev.host }}</strong>
-                <span class="host-club-sub">Organized by {{ ev.organizerName }}</span>
-              </div>
+              <strong class="host-club-name">{{ ev.clubName || ev.host }}</strong>
+              <span class="host-club-sub">Organized by {{ ev.organizerName }}</span>
             </div>
           </div>
 
-          <!-- Host Administrative Console -->
-          <div class="episup-card widget-box admin-widget" *ngIf="canManage()" data-testid="organizer-tools">
+          <div class="panel widget-box admin-widget" *ngIf="canManage()" data-testid="organizer-tools">
             <div class="admin-top-row">
-              <span class="admin-title">HOST ADMINISTRATIVE CONSOLE</span>
+              <h4 class="widget-heading">Organizer tools</h4>
               <span class="badge-tag badge-neutral">Organizer</span>
             </div>
             <div class="admin-btns-row">
-              <button class="btn-secondary btn-sm" [routerLink]="['/events', ev.id, 'edit']">
+              <button type="button" class="btn-secondary btn-sm" [routerLink]="['/events', ev.id, 'edit']">
                 <mat-icon>edit</mat-icon>
-                <span>Edit Event</span>
+                <span>Edit event</span>
               </button>
-              <button class="btn-secondary btn-sm" (click)="exportCsv()">
+              <button type="button" class="btn-secondary btn-sm" (click)="exportCsv()">
                 <mat-icon>download</mat-icon>
                 <span>Export CSV</span>
               </button>
             </div>
           </div>
 
-        </div>
+        </aside>
 
       </div>
 
@@ -286,707 +248,152 @@ import { Event } from '../../../core/models';
   </div>
   `,
   styles: [`
+  :host { display: flex; flex: 1; flex-direction: column; }
+
   .event-detail-page {
-    padding-bottom: 40px;
-  }
-
-  .breadcrumb-nav {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 0.8125rem;
-    font-family: var(--font-body);
-    margin-bottom: 16px;
-    color: var(--neutral-500);
-
-    a {
-      color: var(--neutral-600);
-      text-decoration: none;
-      &:hover { color: var(--primary); }
-    }
-    .bc-sep { color: #cbd5e1; }
-    .bc-current { color: var(--secondary); font-weight: 600; }
-  }
-
-  /* Hero Cover */
-  .hero-cover-block {
-    position: relative;
-    border-radius: 16px;
-    height: 280px;
-    overflow: hidden;
-    margin-bottom: 20px;
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
-
-    .cover-img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-    }
-
-    .cover-gradient {
-      position: absolute;
-      inset: 0;
-      background: linear-gradient(to top, rgba(15, 23, 42, 0.95) 0%, rgba(15, 23, 42, 0.4) 60%, rgba(15, 23, 42, 0.2) 100%);
-    }
-
-    .cover-content {
-      position: absolute;
-      bottom: 24px;
-      left: 28px;
-      right: 28px;
-      color: #ffffff;
-    }
-
-    .cover-tags-row {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-      margin-bottom: 10px;
-    }
-
-    .cover-tag {
-      font-family: var(--font-mono);
-      font-size: 0.7rem;
-      font-weight: 700;
-      padding: 3px 10px;
-      border-radius: 4px;
-      letter-spacing: 0.04em;
-
-      &.badge-dark {
-        background: rgba(255, 255, 255, 0.2);
-        backdrop-filter: blur(4px);
-        color: #ffffff;
-      }
-      &.badge-crimson {
-        background: var(--primary);
-        color: #ffffff;
-      }
-    }
-
-    .cover-title {
-      font-family: var(--font-headline);
-      font-size: 2rem;
-      font-weight: 800;
-      margin: 0;
-      color: #ffffff;
-      letter-spacing: -0.02em;
-      line-height: 1.25;
-
-      @media (max-width: 768px) {
-        font-size: 1.5rem;
-      }
-    }
-  }
-
-  /* Summary Bar */
-  .summary-bar {
-    padding: 16px 24px;
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 20px;
-    margin-bottom: 24px;
-
-    @media (max-width: 900px) {
-      grid-template-columns: repeat(2, 1fr);
-    }
-    @media (max-width: 550px) {
-      grid-template-columns: 1fr;
-    }
-  }
-
-  .summary-item {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-
-    .sum-label {
-      font-family: var(--font-mono);
-      font-size: 0.6875rem;
-      font-weight: 700;
-      color: var(--neutral-500);
-      letter-spacing: 0.05em;
-    }
-    .sum-val {
-      font-size: 0.8125rem;
-      color: var(--secondary);
-      font-weight: 600;
-    }
-    .sum-val-mono {
-      font-family: var(--font-mono);
-      font-size: 0.75rem;
-      font-weight: 700;
-      color: var(--secondary);
-    }
-  }
-
-  .capacity-item {
-    .sum-cap-top {
-      display: flex;
-      justify-content: space-between;
-    }
-  }
-
-  /* 2-Column Detail Grid */
-  .detail-columns-grid {
-    display: grid;
-    grid-template-columns: 1fr 380px;
-    gap: 24px;
-    align-items: start;
-
-    @media (max-width: 1024px) {
-      grid-template-columns: 1fr;
-    }
-  }
-
-  /* Content Cards */
-  .content-card {
-    padding: 24px;
-    margin-bottom: 24px;
-  }
-
-  .card-title-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 18px;
-
-    .title-left {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-  }
-
-  .card-icon {
-    font-size: 22px;
-    margin-right: 8px;
-  }
-
-  .card-heading {
-    font-size: 1.125rem;
-    font-weight: 700;
-    margin: 0;
-  }
-
-  .overview-body {
-    font-size: 0.875rem;
-    line-height: 1.6;
-    color: var(--neutral-700);
-    margin: 0 0 14px 0;
-  }
-
-  /* 3 Highlight Pills */
-  .highlight-pills-row {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 14px;
-    margin-top: 20px;
-
-    @media (max-width: 640px) {
-      grid-template-columns: 1fr;
-    }
-  }
-
-  .highlight-pill {
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
-    border-radius: 10px;
-    padding: 14px;
-    display: flex;
-    gap: 12px;
-
-    mat-icon { font-size: 22px; flex-shrink: 0; }
-
-    strong {
-      display: block;
-      font-size: 0.8125rem;
-      color: var(--secondary);
-      margin-bottom: 4px;
-    }
-    p {
-      font-size: 0.75rem;
-      color: var(--neutral-600);
-      margin: 0;
-      line-height: 1.4;
-    }
-  }
-
-  /* Agenda Timeline */
-  .agenda-timeline {
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-  }
-
-  .agenda-item {
-    display: flex;
-    gap: 16px;
-    padding-bottom: 16px;
-    border-bottom: 1px solid #f1f5f9;
-
-    &:last-child {
-      border-bottom: none;
-      padding-bottom: 0;
-    }
-
-    @media (max-width: 600px) {
-      flex-direction: column;
-      gap: 8px;
-    }
-  }
-
-  .agenda-time-box {
-    display: flex;
-    flex-direction: column;
-    min-width: 90px;
-    font-family: var(--font-mono);
-
-    .ag-time {
-      font-size: 0.8125rem;
-      font-weight: 700;
-      color: var(--secondary);
-    }
-    .ag-duration {
-      font-size: 0.7rem;
-      color: var(--neutral-500);
-    }
-  }
-
-  .agenda-details {
     flex: 1;
-  }
-
-  .ag-title-line {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 4px;
-    gap: 10px;
-
-    .ag-title {
-      font-size: 0.875rem;
-      color: var(--secondary);
-    }
-    .ag-badge {
-      font-family: var(--font-mono);
-      font-size: 0.6875rem;
-      background: #eff6ff;
-      color: #1d4ed8;
-      border: 1px solid #bfdbfe;
-      padding: 2px 8px;
-      border-radius: 4px;
-      flex-shrink: 0;
-    }
-  }
-
-  .ag-desc {
-    font-size: 0.775rem;
-    color: var(--neutral-600);
+    background: var(--bg-page);
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: 15px;
     line-height: 1.45;
-    margin: 0;
+    padding-bottom: 64px;
   }
+  .event-detail-page :is(a, button):focus-visible { outline: 2px solid var(--hot); outline-offset: 2px; }
+  .wrap { max-width: 1440px; margin: 0 auto; padding: 24px 40px 0; }
+  .disp { font-family: var(--font-display); font-weight: 800; text-transform: uppercase; line-height: 0.86; margin: 0; }
 
-  /* Prerequisites Grid */
-  .prereqs-grid {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 16px;
+  .breadcrumb-nav { display: flex; align-items: center; gap: 8px; font-size: 14px; margin-bottom: 16px; color: var(--mute); min-width: 0; }
+  .breadcrumb-nav a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--hot); flex: none; }
+  .breadcrumb-nav a:hover { color: var(--hot); }
+  .bc-current { color: var(--mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-    @media (max-width: 600px) {
-      grid-template-columns: 1fr;
-    }
+  .panel { background: var(--bg-card); border: 1px solid var(--line); border-radius: 12px; padding: 24px; }
+  .left-content .panel { margin-bottom: 16px; }
+
+  /* Poster hero */
+  .hero-cover-block {
+    position: relative; isolation: isolate; border-radius: 12px; overflow: hidden; min-height: 420px; margin-bottom: 16px;
+    background: var(--bg-card); border: 1px solid var(--line); display: flex; align-items: flex-end;
   }
-
-  .prereq-box {
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
-    border-radius: 10px;
-    padding: 14px;
-
-    .prereq-top {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      margin-bottom: 6px;
-
-      mat-icon { font-size: 18px; width: 18px; height: 18px; }
-      strong { font-size: 0.8125rem; color: var(--secondary); }
-    }
-
-    p {
-      font-size: 0.75rem;
-      color: var(--neutral-600);
-      line-height: 1.45;
-      margin: 0;
-    }
+  .cover-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; }
+  .hero-cover-block::before {
+    content: ''; position: absolute; inset: 0; z-index: -1;
+    background: linear-gradient(180deg, rgba(18, 11, 13, 0.15) 20%, rgba(18, 11, 13, 0.92) 100%);
   }
-
-  /* Speakers Grid */
-  .speakers-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 16px;
-
-    @media (max-width: 600px) {
-      grid-template-columns: 1fr;
-    }
+  .cover-content { padding: 32px; width: 100%; color: var(--ink); }
+  .cover-tags-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+  .cover-tag {
+    background: rgba(18, 11, 13, 0.78); border-left: 3px solid var(--hot); border-radius: 2px;
+    padding: 3px 8px; font-size: 12px; font-weight: 600; color: var(--ink);
   }
+  .cover-tag.hot { border-left-color: var(--ink); color: var(--hot); }
+  .cover-date { font-weight: 900; font-size: 160px; line-height: 0.8; color: var(--ink); margin-bottom: 14px; }
+  .cover-date span { font-size: 0.28em; letter-spacing: 0.02em; margin-left: 14px; }
+  .cover-title { font-size: clamp(40px, 5vw, 72px); color: var(--ink); max-width: 18em; overflow-wrap: anywhere; }
 
-  .speaker-card {
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
-    border-radius: 10px;
-    padding: 16px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
-
-    .speaker-avatar {
-      width: 64px;
-      height: 64px;
-      border-radius: 50%;
-      object-fit: cover;
-      margin-bottom: 10px;
-      border: 2px solid #ffffff;
-      box-shadow: 0 2px 6px rgba(0,0,0,0.06);
-    }
-
-    .speaker-name {
-      font-size: 0.875rem;
-      color: var(--secondary);
-      margin-bottom: 2px;
-    }
-
-    .speaker-role {
-      font-size: 0.725rem;
-      color: var(--neutral-500);
-      margin-bottom: 2px;
-    }
-
-    .speaker-org {
-      font-family: var(--font-mono);
-      font-size: 0.6875rem;
-      color: var(--primary);
-      font-weight: 600;
-    }
+  /* Summary strip */
+  .summary-bar {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; margin-bottom: 24px;
+    background: var(--bg-card); border: 1px solid var(--line); border-radius: 12px; padding: 20px 24px;
   }
+  .summary-item { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .sum-label { font-size: 13px; font-weight: 500; color: var(--mute); }
+  .sum-val { font-size: 15px; color: var(--ink); font-weight: 600; }
+  .sum-val-mono { font-size: 14px; font-weight: 600; color: var(--ink); }
+  .sum-cap-top { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 4px; flex-wrap: wrap; }
 
-  /* Q&A */
-  .qa-input-box {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
-    border-radius: 10px;
-    padding: 8px 12px;
-    margin-bottom: 20px;
+  .detail-columns-grid { display: grid; grid-template-columns: 1fr 380px; gap: 24px; align-items: start; }
+  .left-content { min-width: 0; }
 
-    .user-mini-avatar {
-      width: 28px;
-      height: 28px;
-      border-radius: 50%;
-    }
+  .card-heading { font-size: 18px; font-weight: 600; margin: 0 0 16px; color: var(--ink); }
+  .overview-body { font-size: 15px; line-height: 1.6; color: var(--ink); margin: 0; white-space: pre-line; }
 
-    input {
-      flex: 1;
-      border: none;
-      background: transparent;
-      outline: none;
-      font-size: 0.8125rem;
-    }
-  }
+  .agenda-timeline { display: flex; flex-direction: column; }
+  .agenda-item { display: flex; gap: 16px; padding: 14px 0; border-top: 1px solid var(--line); }
+  .agenda-item:first-child { border-top: 0; padding-top: 0; }
+  .agenda-item:last-child { padding-bottom: 0; }
+  .agenda-time-box { display: flex; flex-direction: column; min-width: 96px; }
+  .ag-time { font-family: var(--font-display); font-weight: 800; font-size: 22px; line-height: 1; color: var(--ink); }
+  .ag-duration { font-size: 13px; color: var(--mute); margin-top: 4px; }
+  .agenda-details { flex: 1; min-width: 0; }
+  .ag-title-line { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; gap: 10px; flex-wrap: wrap; }
+  .ag-title { font-size: 15px; color: var(--ink); }
+  .ag-badge { font-size: 12px; border: 1px solid var(--line); color: var(--mute); padding: 2px 8px; border-radius: 6px; }
+  .ag-desc { font-size: 14px; color: var(--mute); margin: 0; }
 
-  .qa-thread-list {
-    display: flex;
-    flex-direction: column;
-    gap: 20px;
-  }
+  .prereqs-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  .prereq-box { border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+  .prereq-top { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .prereq-top mat-icon { font-size: 18px; width: 18px; height: 18px; }
+  .prereq-top strong { font-size: 15px; color: var(--ink); }
+  .prereq-box p { font-size: 14px; color: var(--mute); margin: 0; }
 
-  .qa-thread-item {
-    border-bottom: 1px solid #f1f5f9;
-    padding-bottom: 16px;
-    &:last-child { border-bottom: none; padding-bottom: 0; }
-  }
+  .speakers-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .speaker-card { border: 1px solid var(--line); border-radius: 10px; padding: 16px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+  .speaker-avatar { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; margin-bottom: 10px; border: 1.5px solid var(--line); }
+  .speaker-name { font-size: 15px; color: var(--ink); margin-bottom: 2px; }
+  .speaker-role { font-size: 14px; color: var(--mute); margin-bottom: 2px; }
+  .speaker-org { font-size: 13px; color: var(--hot); font-weight: 600; }
 
-  .qa-author-header {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 6px;
-
-    .qa-author-name {
-      font-size: 0.8125rem;
-      font-weight: 700;
-      color: var(--secondary);
-    }
-    .qa-meta {
-      font-size: 0.725rem;
-      color: var(--neutral-500);
-    }
-  }
-
-  .qa-question-text {
-    font-size: 0.8125rem;
-    color: var(--neutral-700);
-    line-height: 1.5;
-    margin: 0 0 12px 0;
-  }
-
-  .qa-reply-box {
-    background: #f8fafc;
-    border-left: 3px solid var(--primary);
-    border-radius: 0 8px 8px 0;
-    padding: 10px 14px;
-
-    .reply-header {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      margin-bottom: 4px;
-      font-size: 0.75rem;
-
-      .reply-icon { font-size: 16px; width: 16px; height: 16px; }
-      .reply-meta { color: var(--neutral-500); margin-left: auto; }
-    }
-
-    .reply-text {
-      font-size: 0.775rem;
-      color: var(--neutral-600);
-      line-height: 1.45;
-      margin: 0;
-    }
-  }
-
-  /* Right Sidebar */
-  .right-sidebar {
-    display: flex;
-    flex-direction: column;
-    gap: 20px;
-  }
-
-  .rsvp-widget {
-    padding: 24px;
-    background: #ffffff;
-  }
-
-  .rsvp-top-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 8px;
-
-    .rsvp-sublabel {
-      font-family: var(--font-mono);
-      font-size: 0.6875rem;
-      font-weight: 700;
-      color: var(--neutral-500);
-    }
-  }
-
-  .admission-title {
-    font-size: 1.5rem;
-    font-weight: 800;
-    margin: 0 0 16px 0;
-    color: var(--secondary);
-  }
-
-  .capacity-stat-box {
-    margin-bottom: 18px;
-
-    .cap-header {
-      display: flex;
-      justify-content: space-between;
-      font-family: var(--font-mono);
-      font-size: 0.725rem;
-      color: var(--neutral-600);
-      margin-bottom: 6px;
-    }
-
-    .cap-footnote {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-      margin-top: 6px;
-      font-size: 0.725rem;
-
-      .remaining-highlight {
-        font-weight: 600;
-        color: var(--primary);
-      }
-      .waitlist-warning {
-        color: var(--neutral-500);
-      }
-    }
-  }
-
-  .rsvp-confirm-btn {
-    padding: 12px 18px;
-    font-size: 0.875rem;
-    font-weight: 700;
-    letter-spacing: 0.02em;
-    margin-bottom: 12px;
-  }
-
-  .quick-action-row {
-    display: flex;
-    justify-content: space-around;
-    border-top: 1px solid #f1f5f9;
-    padding-top: 12px;
-  }
-
-  /* Widget Box */
-  .widget-box {
-    padding: 20px;
-  }
-
-  .widget-heading {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 0.9375rem;
-    font-weight: 700;
-    margin: 0 0 16px 0;
-  }
-
-  .perks-list {
-    list-style: none;
-    padding: 0;
-    margin: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-
-    li {
-      display: flex;
-      gap: 10px;
-
-      .perk-check {
-        font-size: 18px;
-        color: var(--primary);
-        flex-shrink: 0;
-        margin-top: 2px;
-      }
-
-      strong {
-        display: block;
-        font-size: 0.8125rem;
-        color: var(--secondary);
-      }
-      p {
-        font-size: 0.725rem;
-        color: var(--neutral-500);
-        margin: 2px 0 0 0;
-        line-height: 1.35;
-      }
-    }
-  }
-
-  /* Club Host Top */
-  .club-host-top {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    margin-bottom: 14px;
-
-    .club-crest-logo {
-      width: 40px;
-      height: 40px;
-      border-radius: 8px;
-      background: var(--primary);
-      color: #ffffff;
-      font-family: var(--font-headline);
-      font-weight: 800;
-      font-size: 0.875rem;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .host-club-name {
-      display: block;
-      font-size: 0.875rem;
-      color: var(--secondary);
-    }
-    .host-club-sub {
-      font-size: 0.725rem;
-      color: var(--neutral-500);
-    }
-  }
-
-  .host-club-details {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    font-size: 0.75rem;
-
-    .club-contact-line {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      color: var(--neutral-600);
-
-      mat-icon { font-size: 16px; width: 16px; height: 16px; color: #94a3b8; }
-      .ext-icon { margin-left: auto; font-size: 14px; }
-    }
-
-    .officer-line {
-      margin-top: 6px;
-      padding-top: 8px;
-      border-top: 1px solid #f1f5f9;
-      display: flex;
-      justify-content: space-between;
-      color: var(--neutral-500);
-
-      strong { color: var(--secondary); }
-    }
-  }
-
-  .admin-widget {
-    background: #f8fafc;
-
-    .admin-top-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 12px;
-
-      .admin-title {
-        font-family: var(--font-mono);
-        font-size: 0.6875rem;
-        font-weight: 700;
-        color: var(--neutral-600);
-      }
-    }
-
-    .admin-btns-row {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-    }
-  }
-
-  .text-crimson { color: var(--primary); }
-  .text-blue { color: #2563eb; }
-  .text-purple { color: #7e22ce; }
-  .text-amber { color: #d97706; }
-  .text-secondary { color: var(--secondary); }
-
-  .state-card {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 12px;
-  }
+  /* Sidebar */
+  .right-sidebar { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .rsvp-sublabel { display: block; font-size: 13px; font-weight: 500; color: var(--mute); margin-bottom: 8px; }
+  .admission-title { font-size: 40px; font-weight: 800; margin: 0 0 16px; color: var(--ink); }
+  .capacity-stat-box { margin-bottom: 18px; }
+  .cap-header { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; color: var(--mute); margin-bottom: 8px; }
+  .cap-header strong { color: var(--ink); font-weight: 600; }
+  .cap-footnote { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; font-size: 14px; }
+  .remaining-highlight { font-weight: 600; color: var(--hot); }
+  .waitlist-warning { color: var(--mute); }
 
   .rsvp-result {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    margin-bottom: 12px;
-    font-size: 0.875rem;
-    color: var(--secondary);
+    display: flex; flex-direction: column; gap: 2px; margin-bottom: 12px; font-size: 14px; color: var(--ink);
+    border: 1px solid var(--line); border-left: 3px solid var(--hot); border-radius: 8px; padding: 10px 12px; background: var(--bg-page);
+  }
+  .rsvp-confirm-btn { width: 100%; min-height: 44px; margin-bottom: 12px; font-weight: 600; }
+  .quick-action-row { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 12px; }
+  .quick-action-row button { min-height: 36px; }
+
+  .widget-box { padding: 20px; }
+  .widget-heading { font-size: 16px; font-weight: 600; margin: 0 0 14px; color: var(--ink); }
+  .perks-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; }
+  .perks-list li { display: flex; gap: 10px; align-items: flex-start; }
+  .perk-check { font-size: 18px; width: 18px; height: 18px; color: var(--hot); flex: none; margin-top: 2px; }
+  .perks-list strong { font-size: 14px; font-weight: 500; color: var(--ink); }
+
+  .club-host-top { display: flex; flex-direction: column; gap: 2px; }
+  .host-club-name { font-size: 16px; color: var(--ink); }
+  .host-club-sub { font-size: 14px; color: var(--mute); }
+
+  .admin-top-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 8px; }
+  .admin-top-row .widget-heading { margin: 0; }
+  .admin-btns-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .admin-btns-row button { min-height: 36px; }
+
+  .text-crimson { color: var(--hot); }
+
+  .state-card { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
+  .state-title { font-size: clamp(40px, 6vw, 64px); color: var(--ink); }
+
+  @media (max-width: 1000px) {
+    .wrap { padding: 16px 20px 0; }
+    .detail-columns-grid { grid-template-columns: 1fr; }
+    .right-sidebar { order: -1; }
+    .summary-bar { grid-template-columns: repeat(2, 1fr); }
+    .hero-cover-block { min-height: 360px; }
+    .cover-content { padding: 20px; }
+    .cover-date { font-size: 110px; }
+  }
+
+  @media (max-width: 600px) {
+    .summary-bar { grid-template-columns: 1fr; padding: 16px; }
+    .panel { padding: 18px; }
+    .prereqs-grid, .speakers-grid { grid-template-columns: 1fr; }
+    .agenda-item { flex-direction: column; gap: 6px; }
+    .cover-date { font-size: 88px; }
+    .admission-title { font-size: 34px; }
+    .admin-btns-row { grid-template-columns: 1fr; }
   }
   `]
 })

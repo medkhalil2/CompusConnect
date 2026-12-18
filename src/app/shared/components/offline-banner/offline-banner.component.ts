@@ -16,7 +16,7 @@ import { MatSnackBarModule } from '@angular/material/snack-bar';
           <span class="banner-text">You're offline. Some features may be unavailable.</span>
           <button mat-button class="retry-btn" (click)="checkConnection()" aria-label="Retry connection">
             <mat-icon>refresh</mat-icon>
-            Try Again
+            Try again
           </button>
         </div>
       </div>
@@ -29,10 +29,12 @@ import { MatSnackBarModule } from '@angular/material/snack-bar';
       left: 0;
       right: 0;
       z-index: 1000;
-      background: #FEF2F2;
-      border-bottom: 1px solid #FECACA;
+      background: var(--bg-card);
+      border-bottom: 1px solid var(--line);
+      border-left: 4px solid var(--error);
       padding: 12px 24px;
       animation: slideDown 0.3s ease-out;
+      box-shadow: none;
     }
 
     @keyframes slideDown {
@@ -56,7 +58,7 @@ import { MatSnackBarModule } from '@angular/material/snack-bar';
     }
 
     .banner-icon {
-      color: #DC2626;
+      color: var(--error);
       font-size: 20px;
       width: 20px;
       height: 20px;
@@ -65,23 +67,23 @@ import { MatSnackBarModule } from '@angular/material/snack-bar';
     .banner-text {
       font-family: var(--font-body);
       font-size: 0.875rem;
-      color: #7F1D1D;
+      color: var(--ink);
       flex: 1;
       min-width: 200px;
     }
 
     .retry-btn {
-      color: #9E1B32;
+      color: var(--ink);
       font-weight: 500;
-      border: 1px solid #9E1B32;
+      border: 1.5px solid var(--hot);
       border-radius: 6px;
       padding: 6px 12px;
-      transition: all 0.2s;
+      transition: background-color 0.2s, color 0.2s;
     }
 
     .retry-btn:hover {
-      background: #9E1B32;
-      color: white;
+      background: var(--burgundy);
+      color: #fff;
     }
 
     .retry-btn mat-icon {
@@ -89,6 +91,10 @@ import { MatSnackBarModule } from '@angular/material/snack-bar';
       width: 18px;
       height: 18px;
       margin-right: 4px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .offline-banner { animation: none; }
     }
 
     @media (max-width: 599px) {

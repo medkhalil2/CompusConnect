@@ -44,54 +44,44 @@ import { Announcement, AnnouncementType, AnnouncementFilters } from '../../core/
   template: `
   <div class="announcements-page">
     <header class="page-header">
-      <div>
-        <h1>Announcements</h1>
-        <p class="subtitle">Stay informed with campus updates</p>
-      </div>
+      <h1 class="disp">Campus<br><em>announcements</em></h1>
       <div class="header-actions">
-        <button mat-stroked-button (click)="clearFilters()">
-          <mat-icon>filter_alt_off</mat-icon>
-          Clear Filters
-        </button>
-        @if (auth.isAdmin() || auth.isFaculty() || auth.isClubAdmin()) {
-          <button mat-raised-button color="primary" routerLink="/announcements/new">
-            <mat-icon>add</mat-icon>
-            Create Announcement
-          </button>
-        }
+        <p class="subtitle">Stay informed with campus updates</p>
+        <div class="buttons">
+          <button class="btn-outline" (click)="clearFilters()">Clear filters</button>
+          @if (auth.isAdmin() || auth.isFaculty() || auth.isClubAdmin()) {
+            <button class="btn-solid" routerLink="/announcements/new">Create announcement</button>
+          }
+        </div>
       </div>
     </header>
 
-    <mat-card class="filters-card" appearance="outlined">
-      <mat-card-content>
-        <div class="filters-row">
-          <mat-form-field appearance="outline" class="search-field">
-            <mat-label>Search announcements</mat-label>
-            <input matInput [formControl]="searchControl" placeholder="Search by title, content...">
-            <mat-icon matSuffix>search</mat-icon>
-          </mat-form-field>
+    <section class="filters-card" aria-label="Filters">
+      <mat-form-field appearance="outline" class="search-field" subscriptSizing="dynamic">
+        <mat-label>Search announcements</mat-label>
+        <input matInput [formControl]="searchControl" placeholder="Search by title, content...">
+        <mat-icon matSuffix>search</mat-icon>
+      </mat-form-field>
 
-          <mat-form-field appearance="outline" class="filter-field">
-            <mat-label>Type</mat-label>
-            <mat-select [formControl]="typeControl">
-              <mat-option value="">All Types</mat-option>
-              @for (type of types; track type) {
-                <mat-option [value]="type">{{ AnnouncementService.getTypeLabel(type) }}</mat-option>
-              }
-            </mat-select>
-          </mat-form-field>
+      <mat-form-field appearance="outline" class="filter-field" subscriptSizing="dynamic">
+        <mat-label>Type</mat-label>
+        <mat-select [formControl]="typeControl">
+          <mat-option value="">All types</mat-option>
+          @for (type of types; track type) {
+            <mat-option [value]="type">{{ AnnouncementService.getTypeLabel(type) }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
 
-          <mat-form-field appearance="outline" class="filter-field">
-            <mat-label>Pinned</mat-label>
-            <mat-select [formControl]="pinnedControl">
-              <mat-option value="">All</mat-option>
-              <mat-option value="true">Pinned Only</mat-option>
-              <mat-option value="false">Not Pinned</mat-option>
-            </mat-select>
-          </mat-form-field>
-        </div>
-      </mat-card-content>
-    </mat-card>
+      <mat-form-field appearance="outline" class="filter-field" subscriptSizing="dynamic">
+        <mat-label>Pinned</mat-label>
+        <mat-select [formControl]="pinnedControl">
+          <mat-option value="">All</mat-option>
+          <mat-option value="true">Pinned only</mat-option>
+          <mat-option value="false">Not pinned</mat-option>
+        </mat-select>
+      </mat-form-field>
+    </section>
 
     @if (isLoading()) {
       <div class="loading-state">
@@ -102,7 +92,7 @@ import { Announcement, AnnouncementType, AnnouncementFilters } from '../../core/
       <div class="empty-state" role="alert" data-testid="announcements-load-error">
         <h3>Could not load announcements</h3>
         <p>{{ loadError() }}</p>
-        <button mat-raised-button color="primary" (click)="loadAnnouncements()">Try again</button>
+        <button class="btn-solid" (click)="loadAnnouncements()">Try again</button>
       </div>
     } @else {
       <div class="announcements-list">
@@ -111,20 +101,16 @@ import { Announcement, AnnouncementType, AnnouncementFilters } from '../../core/
           <div class="pinned-section">
             <h2 class="section-title">
               <mat-icon>push_pin</mat-icon>
-              Pinned Announcements
+              Pinned announcements
             </h2>
             <div class="announcements-grid">
               @for (ann of pinnedAnnouncements(); track ann.id) {
-                <article class="announcement-card pinned" [routerLink]="['/announcements', ann.id]">
+                <article class="announcement-card pinned" [class.emergency]="ann.type === 'emergency'" [routerLink]="['/announcements', ann.id]">
                   <div class="announcement-header">
-                    <div class="announcement-type" [style.background-color]="AnnouncementService.getTypeColor(ann.type)">
-                      <mat-icon>{{ getAnnouncementIcon(ann.type) }}</mat-icon>
-                    </div>
+                    <span class="type"><mat-icon>{{ getAnnouncementIcon(ann.type) }}</mat-icon>{{ AnnouncementService.getTypeLabel(ann.type) }}</span>
                     <div class="announcement-badges">
                       <span class="badge pinned">Pinned</span>
-                      <span class="badge priority" [style.background-color]="AnnouncementService.getPriorityColor(ann.priority)">
-                        {{ ann.priority }}
-                      </span>
+                      <span class="badge priority" [class.hot]="ann.priority === 'high' || ann.priority === 'urgent'">{{ ann.priority }}</span>
                     </div>
                   </div>
                   <div class="announcement-content">
@@ -141,7 +127,6 @@ import { Announcement, AnnouncementType, AnnouncementFilters } from '../../core/
                     </div>
                     @if (ann.expireAt) {
                       <span class="expires" [class.soon]="isExpiringSoon(ann.expireAt)">
-                        <mat-icon>event_busy</mat-icon>
                         Expires {{ formatDate(ann.expireAt) }}
                       </span>
                     }
@@ -155,22 +140,18 @@ import { Announcement, AnnouncementType, AnnouncementFilters } from '../../core/
         <!-- Regular Announcements -->
         <div class="regular-section">
           @if (pinnedAnnouncements().length > 0) {
-            <h2 class="section-title">All Announcements</h2>
+            <h2 class="section-title">All announcements</h2>
           }
           <div class="announcements-grid">
             @for (ann of announcements(); track ann.id) {
-              <article class="announcement-card" [routerLink]="['/announcements', ann.id]">
+              <article class="announcement-card" [class.pinned]="ann.isPinned" [class.emergency]="ann.type === 'emergency'" [routerLink]="['/announcements', ann.id]">
                 <div class="announcement-header">
-                  <div class="announcement-type" [style.background-color]="AnnouncementService.getTypeColor(ann.type)">
-                    <mat-icon>{{ getAnnouncementIcon(ann.type) }}</mat-icon>
-                  </div>
+                  <span class="type"><mat-icon>{{ getAnnouncementIcon(ann.type) }}</mat-icon>{{ AnnouncementService.getTypeLabel(ann.type) }}</span>
                   <div class="announcement-badges">
                     @if (ann.isPinned) {
                       <span class="badge pinned">Pinned</span>
                     }
-                    <span class="badge priority" [style.background-color]="AnnouncementService.getPriorityColor(ann.priority)">
-                      {{ ann.priority }}
-                    </span>
+                    <span class="badge priority" [class.hot]="ann.priority === 'high' || ann.priority === 'urgent'">{{ ann.priority }}</span>
                   </div>
                 </div>
                 <div class="announcement-content">
@@ -187,7 +168,6 @@ import { Announcement, AnnouncementType, AnnouncementFilters } from '../../core/
                   </div>
                   @if (ann.expireAt) {
                     <span class="expires" [class.soon]="isExpiringSoon(ann.expireAt)">
-                      <mat-icon>event_busy</mat-icon>
                       Expires {{ formatDate(ann.expireAt) }}
                     </span>
                   }
@@ -198,7 +178,7 @@ import { Announcement, AnnouncementType, AnnouncementFilters } from '../../core/
                 <mat-icon>article</mat-icon>
                 <h3>No announcements found</h3>
                 <p>Try adjusting your filters or search terms</p>
-                <button mat-button color="primary" (click)="clearFilters()">Clear filters</button>
+                <button class="btn-outline" (click)="clearFilters()">Clear filters</button>
               </div>
             }
           </div>
@@ -220,269 +200,99 @@ import { Announcement, AnnouncementType, AnnouncementFilters } from '../../core/
   </div>
   `,
   styles: [`
-  .announcements-page {
-    max-width: 1240px;
-    margin: 0 auto;
-    padding: 24px 24px 48px;
+  :host { display: block; font-family: var(--font-body); }
+  .announcements-page { max-width: 1240px; margin: 0 auto; padding: 24px 24px 64px; color: var(--ink); font-size: 15px; line-height: 1.45; }
+  .disp { font-family: var(--font-display); font-weight: 800; text-transform: uppercase; line-height: 0.86; margin: 0; }
+  .page-header { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; margin-bottom: 24px; flex-wrap: wrap; }
+  .page-header h1 { font-size: clamp(48px, 7vw, 88px); color: var(--ink); }
+  .page-header h1 em { font-style: normal; color: var(--hot); }
+  .header-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 16px; }
+  .subtitle { margin: 0; color: var(--mute); }
+  .buttons { display: flex; gap: 12px; flex-wrap: wrap; }
+  .btn-outline, .btn-solid {
+    min-height: 40px; padding: 0 18px; border-radius: 8px; font: inherit; font-weight: 600; cursor: pointer;
+    transition: background-color 0.2s, color 0.2s;
   }
-
-  .page-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    gap: 24px;
-    margin-bottom: 24px;
-    flex-wrap: wrap;
-  }
-
-  .page-header h1 {
-    margin: 0 0 4px;
-    font-size: 1.875rem;
-    font-weight: 800;
-    font-family: var(--font-headline);
-    color: var(--secondary);
-  }
-
-  .subtitle {
-    margin: 0;
-    color: var(--neutral-600);
-    font-size: 0.9375rem;
-  }
-
-  .header-actions {
-    display: flex;
-    gap: 12px;
-    flex-wrap: wrap;
-  }
+  .btn-outline { border: 1.5px solid var(--hot); background: transparent; color: var(--ink); }
+  .btn-outline:hover { background: var(--hot); color: var(--bg-page); }
+  .btn-solid { border: 0; background: #9E1B32; color: #fff; }
+  .btn-solid:hover { background: #b3203a; }
+  :is(button, .announcement-card):focus-visible { outline: 2px solid var(--hot); outline-offset: 2px; }
 
   .filters-card {
-    margin-bottom: 24px;
-    border-radius: 12px;
-    border: 1px solid var(--border-subtle);
+    display: flex; flex-wrap: wrap; gap: 16px; padding: 16px; margin-bottom: 24px;
+    background: var(--bg-card); border: 1px solid var(--line); border-radius: 12px;
   }
-
-  .filters-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 16px;
-    align-items: flex-end;
-  }
-
-  .search-field {
-    flex: 1;
-    min-width: 280px;
-    max-width: 480px;
-  }
-
-  .filter-field {
-    min-width: 180px;
-  }
+  .search-field { flex: 1; min-width: 240px; max-width: 480px; }
+  .filter-field { min-width: 180px; }
 
   .section-title {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 1.125rem;
-    font-weight: 700;
-    color: var(--secondary);
-    margin: 24px 0 16px;
-    padding-bottom: 8px;
-    border-bottom: 1px solid #e2e8f0;
+    display: flex; align-items: center; gap: 8px; font-size: 18px; font-weight: 600; color: var(--ink);
+    margin: 32px 0 16px; padding-bottom: 8px; border-bottom: 1px solid var(--line);
   }
+  .section-title mat-icon { color: var(--mute); }
+  .pinned-section .section-title { margin-top: 0; }
 
-  .section-title mat-icon {
-    color: var(--primary);
-  }
-
-  .announcements-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
-    gap: 16px;
-  }
+  .announcements-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 16px; }
 
   .announcement-card {
-    border-radius: 12px;
-    overflow: hidden;
-    background: white;
-    box-shadow: 0 2px 8px rgba(0,0,0,0.06);
-    transition: transform 0.2s, box-shadow 0.2s;
-    cursor: pointer;
-    text-decoration: none;
-    color: inherit;
-    display: flex;
-    flex-direction: column;
-    border-left: 4px solid transparent;
+    display: flex; flex-direction: column; cursor: pointer; overflow: hidden;
+    background: var(--bg-card); border: 1px solid var(--line); border-left: 3px solid var(--line); border-radius: 12px;
+    transition: border-color 0.2s, transform 0.2s;
   }
+  .announcement-card:hover { border-color: var(--hot); transform: translateY(-2px); }
+  .announcement-card.pinned { border-left-color: #9E1B32; }
+  .announcement-card.emergency { border-left-color: var(--hot); }
 
-  .announcement-card:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 8px 24px rgba(0,0,0,0.1);
-  }
-
-  .announcement-card.pinned {
-    border-left-color: #f97316;
-    background: #fffbeb;
-  }
-
-  .announcement-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    padding: 16px 16px 0;
-  }
-
-  .announcement-type {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 40px;
-    height: 40px;
-    border-radius: 10px;
-    color: white;
-  }
-
-  .announcement-type mat-icon {
-    font-size: 20px;
-    width: 20px;
-    height: 20px;
-  }
-
-  .announcement-badges {
-    display: flex;
-    gap: 6px;
-    flex-wrap: wrap;
-  }
-
+  .announcement-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 16px 16px 0; }
+  .type { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--mute); }
+  .type mat-icon { font-size: 18px; width: 18px; height: 18px; }
+  .emergency .type { color: var(--hot); }
+  .announcement-badges { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
   .badge {
-    display: inline-block;
-    padding: 3px 8px;
-    border-radius: 12px;
-    font-size: 0.625rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: white;
+    display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 600;
+    text-transform: capitalize; border: 1px solid var(--line); color: var(--mute);
   }
+  .badge.pinned { background: #9E1B32; border-color: #9E1B32; color: #fff; }
+  .badge.priority.hot { border-color: var(--hot); color: var(--hot); }
 
-  .badge.pinned {
-    background: #f97316;
-  }
-
-  .announcement-content {
-    padding: 12px 16px 16px;
-    flex: 1;
-  }
-
-  .announcement-content h3 {
-    margin: 0 0 8px;
-    font-size: 1rem;
-    font-weight: 600;
-    color: #1f2937;
-    line-height: 1.4;
-  }
-
+  .announcement-content { padding: 12px 16px 16px; flex: 1; }
+  .announcement-content h3 { margin: 0 0 8px; font-size: 18px; font-weight: 600; color: var(--ink); line-height: 1.25; }
   .excerpt {
-    margin: 0;
-    font-size: 0.875rem;
-    color: #6b7280;
-    line-height: 1.5;
-    display: -webkit-box;
-    -webkit-line-clamp: 3;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
+    margin: 0; font-size: 14px; color: var(--mute); line-height: 1.5;
+    display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
   }
 
   .announcement-footer {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 12px 16px 16px;
-    border-top: 1px solid #f3f4f6;
+    display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+    padding: 12px 16px 16px; border-top: 1px solid var(--line);
   }
-
-  .meta {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 12px;
-    font-size: 0.75rem;
-    color: #6b7280;
-  }
-
-  .meta mat-icon {
-    font-size: 16px;
-    width: 16px;
-    height: 16px;
-    margin-right: 4px;
-    vertical-align: middle;
-  }
-
-  .expires {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    font-size: 0.75rem;
-    font-weight: 500;
-    color: #92400e;
-    background: #fef3c7;
-    padding: 4px 10px;
-    border-radius: 12px;
-  }
-
-  .expires mat-icon {
-    font-size: 14px;
-    width: 14px;
-    height: 14px;
-  }
-
-  .expires.soon {
-    color: #991b1b;
-    background: #fee2e2;
-  }
+  .meta { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: var(--mute); }
+  .meta span { display: inline-flex; align-items: center; }
+  .meta mat-icon { font-size: 16px; width: 16px; height: 16px; margin-right: 4px; }
+  .expires { font-size: 13px; font-weight: 600; color: var(--mute); }
+  .expires.soon { color: var(--hot); }
 
   .empty-state {
-    grid-column: 1 / -1;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: 64px 32px;
-    text-align: center;
-    color: #9ca3af;
+    grid-column: 1 / -1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 64px 24px; text-align: center; color: var(--mute);
   }
+  .empty-state mat-icon { font-size: 48px; width: 48px; height: 48px; margin-bottom: 12px; }
+  .empty-state h3 { margin: 0 0 8px; font-size: 18px; color: var(--ink); }
+  .empty-state p { margin: 0 0 24px; }
+  .loading-state { display: flex; flex-direction: column; align-items: center; padding: 64px; gap: 16px; color: var(--mute); }
+  mat-paginator { margin-top: 24px; background: transparent; }
 
-  .empty-state mat-icon {
-    font-size: 64px;
-    width: 64px;
-    height: 64px;
-    margin-bottom: 16px;
-    opacity: 0.5;
+  @media (prefers-reduced-motion: reduce) {
+    .announcement-card, .btn-outline, .btn-solid { transition: none; }
+    .announcement-card:hover { transform: none; }
   }
-
-  .empty-state h3 {
-    margin: 0 0 8px;
-    font-size: 1.125rem;
-    color: #374151;
+  @media (max-width: 1000px) {
+    .header-actions { align-items: flex-start; }
   }
-
-  .empty-state p {
-    margin: 0 0 24px;
-    font-size: 0.875rem;
-  }
-
-  .loading-state {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: 64px;
-    gap: 16px;
-    color: #6b7280;
-  }
-
-  @media (max-width: 768px) {
-    .announcements-grid {
-      grid-template-columns: 1fr;
-    }
+  @media (max-width: 640px) {
+    .announcements-page { padding: 16px 16px 48px; }
+    .filters-card > * { flex: 1 1 100%; max-width: none; }
   }
   `],
 })

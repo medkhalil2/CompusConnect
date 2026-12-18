@@ -45,10 +45,8 @@ function toLocalInput(d: Date): string {
   template: `
   <div class="event-form-page">
     <header class="page-header">
-      <div>
-        <h1>{{ isEditing() ? 'Edit Event' : 'Create Event' }}</h1>
-        <p class="subtitle">{{ isEditing() ? 'Update event details' : 'Create a new event for the campus community' }}</p>
-      </div>
+      <h1 class="disp">{{ isEditing() ? 'Edit' : 'Create' }}<br><em>event</em></h1>
+      <p class="subtitle">{{ isEditing() ? 'Update event details' : 'Create a new event for the campus community' }}</p>
     </header>
 
     <form [formGroup]="eventForm" (ngSubmit)="onSubmit()" class="event-form">
@@ -130,7 +128,7 @@ function toLocalInput(d: Date): string {
 
       <mat-card appearance="outlined" class="form-section">
         <mat-card-header>
-          <mat-card-title>Date & Location</mat-card-title>
+          <mat-card-title>Date and location</mat-card-title>
         </mat-card-header>
         <mat-card-content>
           <div class="form-row">
@@ -222,95 +220,76 @@ function toLocalInput(d: Date): string {
   </div>
   `,
   styles: [`
+  :host { display: flex; flex: 1; flex-direction: column; }
+
   .event-form-page {
-    max-width: 800px;
-    margin: 0 auto;
+    flex: 1;
+    background: var(--bg-page);
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: 15px;
+    line-height: 1.45;
+    padding: 24px 40px 64px;
   }
+  .event-form-page > * { max-width: 860px; margin-left: auto; margin-right: auto; }
 
-  .page-header {
-    margin-bottom: 24px;
-  }
+  .disp { font-family: var(--font-display); font-weight: 800; text-transform: uppercase; line-height: 0.86; margin: 0; }
+  .page-header { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; margin-bottom: 24px; }
+  .page-header h1 { font-size: clamp(48px, 7vw, 88px); color: var(--ink); }
+  .page-header h1 em { font-style: normal; color: var(--hot); }
+  .subtitle { margin: 0; color: var(--mute); text-align: right; max-width: 22em; }
 
-  .page-header h1 {
-    margin: 0 0 4px;
-    font-size: 1.75rem;
-    font-weight: 700;
-  }
-
-  .subtitle {
-    margin: 0;
-    color: #6b7280;
-    font-size: 1rem;
-  }
-
-  .event-form {
-    display: flex;
-    flex-direction: column;
-    gap: 20px;
-  }
+  .event-form { display: flex; flex-direction: column; gap: 16px; }
 
   .form-section {
     overflow: visible;
+    --mdc-outlined-card-container-color: var(--bg-card);
+    --mdc-outlined-card-outline-color: var(--line);
+    --mdc-outlined-card-container-shape: 12px;
+    --mdc-outlined-card-outline-width: 1px;
+    --mat-card-title-text-color: var(--ink);
+    --mat-card-title-text-size: 18px;
+    --mat-card-title-text-weight: 600;
+    --mat-card-subtitle-text-color: var(--mute);
+    color: var(--ink);
+    padding: 8px 0 0;
   }
+  .form-section mat-card-header { padding-bottom: 8px; }
 
-  .full-width {
-    width: 100%;
-  }
+  .full-width { width: 100%; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .form-section mat-card-content { padding-top: 8px; }
+  .checkbox-row { margin-top: 12px; display: flex; gap: 24px; flex-wrap: wrap; }
 
-  .form-row {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 16px;
-  }
+  .form-error { margin: 0; color: var(--error, #ff8a8a); font-size: 14px; }
 
-  .checkbox-row {
-    display: flex;
-    gap: 24px;
-    flex-wrap: wrap;
-  }
+  .tags-input { display: flex; flex-direction: column; gap: 12px; }
+  .tag-field { width: 300px; max-width: 100%; }
+  .tags-list { display: flex; flex-wrap: wrap; gap: 8px; }
 
-  .form-error {
-    margin: 0;
-    color: #b91c1c;
-    font-size: 0.875rem;
-  }
-
-  .tags-input {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-
-  .tag-field {
-    width: 300px;
-  }
-
-  .tags-list {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-
-  .form-actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 12px;
-    padding-top: 8px;
-  }
-
+  .form-actions { display: flex; justify-content: flex-end; gap: 12px; padding-top: 8px; }
+  .form-actions button { min-height: 44px; }
+  .form-actions button[mat-button] { color: var(--ink); }
   .form-actions button[mat-raised-button] {
     min-width: 160px;
+    --mdc-protected-button-container-color: #9E1B32;
+    --mdc-protected-button-label-text-color: #ffffff;
+    --mdc-protected-button-disabled-container-color: rgba(246, 238, 236, 0.12);
+    --mdc-protected-button-disabled-label-text-color: var(--mute);
+  }
+  .event-form-page :is(a, button):focus-visible { outline: 2px solid var(--hot); outline-offset: 2px; }
+
+  @media (max-width: 800px) {
+    .event-form-page { padding: 16px 20px 48px; }
+    .page-header { flex-direction: column; align-items: flex-start; }
+    .subtitle { text-align: left; }
   }
 
   @media (max-width: 640px) {
-    .form-row {
-      grid-template-columns: 1fr;
-    }
-
-    .checkbox-row {
-      flex-direction: column;
-      gap: 8px;
-    }
+    .form-row { grid-template-columns: 1fr; }
+    .checkbox-row { flex-direction: column; gap: 8px; }
+    .form-actions { flex-direction: column-reverse; }
+    .form-actions button { width: 100%; }
   }
   `],
 })

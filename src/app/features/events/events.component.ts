@@ -22,52 +22,46 @@ const SEARCH_DEBOUNCE_MS = 300;
   ],
   template: `
   <div class="events-page">
-    <div class="page-container">
-      
-      <!-- Top Header & Breadcrumb -->
-      <div class="page-header-row">
-        <div>
-          <span class="sub-breadcrumb">CAMPUS LIFE & PROFESSIONAL ENGAGEMENT</span>
-          <h1 class="page-title">University Events & Activities</h1>
-          <p class="page-subtitle">
-            Discover, RSVP, and participate in campus workshops, social gatherings, competitions, and symposiums curated across Episup faculties.
-          </p>
+    <div class="wrap">
+
+      <header class="top">
+        <h1 class="disp">Upcoming<br><em>events</em></h1>
+        <div class="top-side">
+          <p class="lede">Workshops, talks, competitions and gatherings across Episup. Register to hold your place.</p>
+          <div class="header-btn-group">
+            <button type="button" class="btn-ghost" (click)="clearFilters()">
+              <mat-icon>refresh</mat-icon>
+              <span>Clear filters</span>
+            </button>
+            <button type="button" class="btn-primary" routerLink="/events/new">
+              <mat-icon>add</mat-icon>
+              <span>Create event</span>
+            </button>
+          </div>
         </div>
-        <div class="header-btn-group">
-          <button class="btn-ghost" (click)="clearFilters()">
-            <mat-icon>refresh</mat-icon>
-            <span>Clear Filters</span>
-          </button>
-          <button class="btn-primary" routerLink="/events/new">
-            <mat-icon>add</mat-icon>
-            <span>Create Event</span>
-          </button>
-        </div>
+      </header>
+
+      <div class="notice" role="alert" data-testid="events-load-error" *ngIf="loadError() as msg">
+        <span><strong>Could not load events.</strong> {{ msg }}</span>
+        <button type="button" class="btn-ghost" (click)="load()">Try again</button>
       </div>
 
-      <div class="episup-card" role="alert" data-testid="events-load-error" *ngIf="loadError() as msg">
-        <strong>Could not load events.</strong> {{ msg }}
-        <button class="btn-ghost" (click)="load()">Try again</button>
-      </div>
-
-      <!-- Search & Filters Toolbar -->
-      <div class="episup-card toolbar-card">
+      <div class="toolbar">
         <div class="search-box">
           <mat-icon class="search-icon">search</mat-icon>
-          <input 
-            type="text" 
-            [(ngModel)]="searchQuery" 
-            (input)="onSearchInput()" 
-            placeholder="Search by title, club, host, keyword..." 
+          <input
+            type="text"
+            [(ngModel)]="searchQuery"
+            (input)="onSearchInput()"
+            placeholder="Search by title, club, host or keyword"
             aria-label="Search events"
           />
-          <kbd class="slash-kbd">/</kbd>
         </div>
 
         <div class="filter-dropdowns">
           <div class="select-wrap">
             <select [(ngModel)]="selectedCategory" (change)="applyFilters()" aria-label="Select Category">
-              <option value="">All Categories</option>
+              <option value="">All categories</option>
               <option value="workshop">Workshops</option>
               <option value="career">Career</option>
               <option value="academic">Academic</option>
@@ -79,19 +73,18 @@ const SEARCH_DEBOUNCE_MS = 300;
 
           <div class="select-wrap">
             <select [(ngModel)]="selectedDateOrder" (change)="applyFilters()" aria-label="Date Sort">
-              <option value="soonest">Date: Soonest</option>
-              <option value="latest">Date: Latest</option>
+              <option value="soonest">Date: soonest</option>
+              <option value="latest">Date: latest</option>
             </select>
             <mat-icon class="caret">unfold_more</mat-icon>
           </div>
 
-          <!-- View Toggle -->
-          <div class="view-toggle">
-            <button class="toggle-btn" [class.active]="viewMode === 'grid'" (click)="viewMode = 'grid'" aria-label="Grid View">
+          <div class="view-toggle" role="group" aria-label="Layout">
+            <button type="button" class="toggle-btn" [class.active]="viewMode === 'grid'" (click)="viewMode = 'grid'" aria-label="Grid View" [attr.aria-pressed]="viewMode === 'grid'">
               <mat-icon>grid_view</mat-icon>
               <span>Grid</span>
             </button>
-            <button class="toggle-btn" [class.active]="viewMode === 'list'" (click)="viewMode = 'list'" aria-label="List View">
+            <button type="button" class="toggle-btn" [class.active]="viewMode === 'list'" (click)="viewMode = 'list'" aria-label="List View" [attr.aria-pressed]="viewMode === 'list'">
               <mat-icon>view_list</mat-icon>
               <span>List</span>
             </button>
@@ -99,10 +92,8 @@ const SEARCH_DEBOUNCE_MS = 300;
         </div>
       </div>
 
-      <!-- Active Criteria Bar -->
       <div class="active-criteria-row">
         <div class="criteria-chips">
-          <span class="criteria-label">ACTIVE CRITERIA:</span>
           <span class="criteria-chip">Upcoming</span>
           <span class="criteria-chip" *ngIf="activeSearch()">Search: {{ activeSearch() }}</span>
           <span class="criteria-chip" *ngIf="activeCategory()">Category: {{ activeCategory() }}</span>
@@ -112,126 +103,78 @@ const SEARCH_DEBOUNCE_MS = 300;
         </div>
       </div>
 
-      <!-- Events Grid (3 columns x 2 rows) -->
-      <div class="events-grid" [class.list-layout]="viewMode === 'list'">
-        <div class="episup-card event-card" *ngFor="let evt of events()">
-          
-          <!-- Image Container with Overlays -->
-          <div class="card-media">
-            <img [src]="evt.coverImageUrl" [alt]="evt.title" />
-            <span class="cat-badge" [ngClass]="evt.category">{{ evt.category | uppercase }}</span>
-            
-            <div class="status-badge" [ngClass]="getStatusClass(evt)">
-              <span class="status-dot"></span>
-              <span>{{ getStatusLabel(evt) }}</span>
-            </div>
+      <p class="empty-note" *ngIf="total() === 0 && !loadError()">No upcoming events match these filters.</p>
 
-            <div class="host-badge-overlay">
-              <span>Host: {{ evt.host || evt.clubName || evt.organizerName }}</span>
-            </div>
+      <div class="events-grid" [class.list-layout]="viewMode === 'list'">
+        <article class="poster event-card" *ngFor="let evt of events()">
+          <img class="bg" *ngIf="evt.coverImageUrl" [src]="evt.coverImageUrl" alt="" loading="lazy" (error)="$any($event.target).remove()" />
+
+          <div class="chips">
+            <span class="cat-badge">{{ evt.category }}</span>
+            <span class="status-badge" [ngClass]="getStatusClass(evt)">{{ getStatusLabel(evt) }}</span>
           </div>
 
-          <!-- Card Content Body -->
-          <div class="card-content">
-            <div class="date-time-line">
-              <mat-icon class="mini-icon">event</mat-icon>
-              <span>{{ formatEventDate(evt.startDate) }} • {{ formatEventTime(evt.startDate, evt.endDate) }}</span>
+          <div class="in">
+            <div class="d">{{ evt.startDate | date: 'dd' }}<span>{{ evt.startDate | date: 'MMM' | uppercase }}</span></div>
+
+            <div class="what">
+              <div class="date-time-line">{{ evt.startDate | date: 'EEE' }} · {{ formatEventTime(evt.startDate, evt.endDate) }}</div>
+              <h3 class="event-title">
+                <a [routerLink]="['/events', evt.id]">{{ evt.title }}</a>
+              </h3>
+              <div class="location-line">{{ evt.location }}</div>
+              <div class="host-line"><span>Host: {{ evt.host || evt.clubName || evt.organizerName }}</span></div>
+              <p class="event-description">{{ evt.description }}</p>
+              <div class="event-tags-list" *ngIf="evt.tags?.length">
+                <span class="tag-pill" *ngFor="let tag of evt.tags">{{ tag }}</span>
+              </div>
             </div>
 
-            <h3 class="event-title">
-              <a [routerLink]="['/events', evt.id]">{{ evt.title }}</a>
-            </h3>
-
-            <p class="event-description">
-              {{ evt.description }}
-            </p>
-
-            <div class="location-line">
-              <mat-icon class="mini-icon">place</mat-icon>
-              <span>{{ evt.location }}</span>
-            </div>
-
-            <!-- Tags -->
-            <div class="event-tags-list">
-              <span class="tag-pill" *ngFor="let tag of evt.tags">{{ tag }}</span>
-            </div>
-
-            <!-- Capacity Progress -->
-            <div class="capacity-section">
-              <div class="capacity-info">
-                <span>Capacity</span>
+            <div class="tail">
+              <div class="capacity-section">
                 <span class="capacity-nums" *ngIf="evt.maxCapacity; else unlimited">{{ evt.currentRegistrations }}/{{ evt.maxCapacity }} registered</span>
                 <ng-template #unlimited><span class="capacity-nums">{{ evt.currentRegistrations }} registered · no limit</span></ng-template>
+                <div class="episup-progress-track" *ngIf="evt.maxCapacity">
+                  <div class="episup-progress-fill" [style.width.%]="getCapacityPercent(evt)"></div>
+                </div>
               </div>
-              <div class="episup-progress-track" *ngIf="evt.maxCapacity">
-                <div class="episup-progress-fill" [style.width.%]="getCapacityPercent(evt)"></div>
-              </div>
-            </div>
-
-            <!-- Button CTA based on status -->
-            <div class="cta-wrapper">
-              <button 
-                *ngIf="getStatusType(evt) === 'open' || getStatusType(evt) === 'few'" 
-                class="btn-primary w-full"
-                [routerLink]="['/events', evt.id]"
-              >
-                <span>Register Now</span>
-                <mat-icon>arrow_forward</mat-icon>
-              </button>
-
-              <button 
-                *ngIf="getStatusType(evt) === 'waitlist'" 
-                class="btn-waitlist w-full"
-                [routerLink]="['/events', evt.id]"
-              >
-                <mat-icon>hourglass_top</mat-icon>
-                <span>Join Waitlist</span>
-              </button>
-
-              <button 
-                *ngIf="getStatusType(evt) === 'closed'" 
-                class="btn-closed w-full" 
-                disabled
-              >
-                <mat-icon>lock</mat-icon>
-                <span>Registration Closed</span>
-              </button>
+              <span class="cta" [class.closed]="getStatusType(evt) === 'closed'">
+                {{ getStatusType(evt) === 'closed' ? 'Registration closed' : getStatusType(evt) === 'waitlist' ? 'Join waitlist' : 'Register now' }}
+              </span>
             </div>
           </div>
-
-        </div>
+        </article>
       </div>
 
-      <!-- Pagination Footer -->
       <div class="pagination-bar">
         <div class="pagination-left">
           <span data-testid="events-range">Showing {{ events().length }} of {{ total() ?? '—' }} events</span>
           <div class="per-page-select">
-            <span>Per page:</span>
-            <select [(ngModel)]="pageSize" (change)="applyFilters()" aria-label="Events per page">
+            <label for="events-per-page">Per page</label>
+            <select id="events-per-page" [(ngModel)]="pageSize" (change)="applyFilters()" aria-label="Events per page">
               <option [ngValue]="12">12</option>
               <option [ngValue]="24">24</option>
             </select>
           </div>
         </div>
 
-        <!-- Page buttons are derived from the real result count; they were
-             previously hardcoded to 1-4 regardless of how many events existed. -->
+        <!-- Page buttons are derived from the real result count. -->
         <div class="pagination-controls">
-          <button class="page-btn nav-btn" aria-label="First page"
+          <button type="button" class="page-btn nav-btn" aria-label="First page"
             [disabled]="currentPage() === 1" (click)="goToPage(1)">|&lt;</button>
-          <button class="page-btn nav-btn" aria-label="Previous page"
+          <button type="button" class="page-btn nav-btn" aria-label="Previous page"
             [disabled]="currentPage() === 1" (click)="goToPage(currentPage() - 1)">&lt;</button>
           <button
+            type="button"
             *ngFor="let n of pageNumbers()"
             class="page-btn"
             [class.active]="n === currentPage()"
             [attr.aria-current]="n === currentPage() ? 'page' : null"
             (click)="goToPage(n)"
           >{{ n }}</button>
-          <button class="page-btn nav-btn" aria-label="Next page"
+          <button type="button" class="page-btn nav-btn" aria-label="Next page"
             [disabled]="currentPage() === totalPages()" (click)="goToPage(currentPage() + 1)">&gt;</button>
-          <button class="page-btn nav-btn" aria-label="Last page"
+          <button type="button" class="page-btn nav-btn" aria-label="Last page"
             [disabled]="currentPage() === totalPages()" (click)="goToPage(totalPages())">&gt;|</button>
         </div>
       </div>
@@ -240,531 +183,189 @@ const SEARCH_DEBOUNCE_MS = 300;
   </div>
   `,
   styles: [`
+  :host { display: flex; flex: 1; flex-direction: column; }
+
   .events-page {
-    padding-bottom: 32px;
-  }
-
-  .page-header-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    margin-bottom: 24px;
-    gap: 20px;
-
-    @media (max-width: 800px) {
-      flex-direction: column;
-    }
-  }
-
-  .sub-breadcrumb {
-    font-family: var(--font-mono);
-    font-size: 0.725rem;
-    font-weight: 700;
-    color: var(--primary);
-    letter-spacing: 0.05em;
-    display: block;
-    margin-bottom: 6px;
-  }
-
-  .page-title {
-    font-size: 1.875rem;
-    font-weight: 800;
-    margin: 0 0 6px 0;
-    letter-spacing: -0.02em;
-  }
-
-  .page-subtitle {
-    font-size: 0.875rem;
-    color: var(--neutral-600);
-    max-width: 720px;
-    margin: 0;
-    line-height: 1.5;
-  }
-
-  .header-btn-group {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    flex-shrink: 0;
-  }
-
-  /* Toolbar */
-  .toolbar-card {
-    padding: 12px 18px;
-    margin-bottom: 16px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    flex-wrap: wrap;
-  }
-
-  .search-box {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
-    border-radius: 8px;
-    padding: 8px 12px;
     flex: 1;
-    min-width: 280px;
-
-    .search-icon { font-size: 18px; color: #94a3b8; }
-
-    input {
-      border: none;
-      background: transparent;
-      outline: none;
-      font-size: 0.875rem;
-      color: var(--secondary);
-      width: 100%;
-    }
-
-    .slash-kbd {
-      font-family: var(--font-mono);
-      font-size: 0.6875rem;
-      background: #e2e8f0;
-      color: #64748b;
-      padding: 1px 6px;
-      border-radius: 4px;
-    }
-  }
-
-  .filter-dropdowns {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    flex-wrap: wrap;
-  }
-
-  .select-wrap {
-    position: relative;
-    display: flex;
-    align-items: center;
-
-    select {
-      appearance: none;
-      background: #f8fafc;
-      border: 1px solid #e2e8f0;
-      border-radius: 8px;
-      padding: 8px 30px 8px 12px;
-      font-size: 0.8125rem;
-      font-weight: 500;
-      color: var(--secondary);
-      outline: none;
-      cursor: pointer;
-
-      &:focus {
-        border-color: var(--primary);
-      }
-    }
-
-    .caret {
-      position: absolute;
-      right: 8px;
-      pointer-events: none;
-      font-size: 16px;
-      color: #64748b;
-    }
-  }
-
-  .view-toggle {
-    display: flex;
-    background: #f1f5f9;
-    border-radius: 8px;
-    padding: 2px;
-  }
-
-  .toggle-btn {
-    border: none;
-    background: transparent;
-    padding: 6px 10px;
-    border-radius: 6px;
-    font-size: 0.775rem;
-    font-weight: 600;
-    color: #64748b;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    gap: 4px;
-
-    mat-icon { font-size: 16px; width: 16px; height: 16px; }
-
-    &.active {
-      background: #ffffff;
-      color: var(--primary);
-      box-shadow: 0 1px 2px rgba(0,0,0,0.06);
-    }
-  }
-
-  /* Criteria row */
-  .active-criteria-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 20px;
-    font-size: 0.75rem;
-    flex-wrap: wrap;
-    gap: 10px;
-  }
-
-  .criteria-chips {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-  }
-
-  .criteria-label {
-    font-family: var(--font-mono);
-    font-weight: 700;
-    color: var(--neutral-500);
-  }
-
-  .criteria-chip {
-    background: #eff6ff;
-    border: 1px solid #bfdbfe;
-    color: #1d4ed8;
-    font-family: var(--font-mono);
-    padding: 2px 8px;
-    border-radius: 4px;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-
-    .chip-remove {
-      border: none;
-      background: transparent;
-      color: #1d4ed8;
-      cursor: pointer;
-      font-weight: bold;
-      padding: 0;
-    }
-  }
-
-  .results-badge {
-    background: #e0f2fe;
-    color: #0369a1;
-    font-family: var(--font-mono);
-    font-weight: 600;
-    padding: 3px 10px;
-    border-radius: 4px;
-  }
-
-  /* Grid */
-  .events-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 20px;
-    margin-bottom: 28px;
-
-    @media (max-width: 1024px) {
-      grid-template-columns: repeat(2, 1fr);
-    }
-    @media (max-width: 640px) {
-      grid-template-columns: 1fr;
-    }
-
-    &.list-layout {
-      grid-template-columns: 1fr;
-      .event-card {
-        flex-direction: row;
-        .card-media { width: 300px; height: auto; }
-      }
-    }
-  }
-
-  .event-card {
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-  }
-
-  .card-media {
-    position: relative;
-    height: 175px;
-    background: #0f172a;
-
-    img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-    }
-
-    .cat-badge {
-      position: absolute;
-      top: 10px;
-      left: 10px;
-      background: rgba(255, 255, 255, 0.95);
-      font-family: var(--font-mono);
-      font-size: 0.65rem;
-      font-weight: 700;
-      padding: 2px 8px;
-      border-radius: 4px;
-      letter-spacing: 0.04em;
-
-      &.workshop { color: #9e1b32; }
-      &.career { color: #b45309; }
-      &.cultural { color: #7e22ce; }
-      &.academic { color: #0284c7; }
-      &.sports { color: #3730a3; }
-    }
-
-    .status-badge {
-      position: absolute;
-      top: 10px;
-      right: 10px;
-      background: rgba(15, 23, 42, 0.85);
-      backdrop-filter: blur(4px);
-      padding: 3px 9px;
-      border-radius: 20px;
-      font-family: var(--font-mono);
-      font-size: 0.6875rem;
-      font-weight: 600;
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-
-      .status-dot {
-        width: 6px;
-        height: 6px;
-        border-radius: 50%;
-      }
-
-      &.badge-open {
-        color: #34d399;
-        .status-dot { background-color: #10b981; }
-      }
-      &.badge-few {
-        color: #fbbf24;
-        .status-dot { background-color: #f59e0b; }
-      }
-      &.badge-waitlist {
-        color: #93c5fd;
-        .status-dot { background-color: #3b82f6; }
-      }
-      &.badge-closed {
-        color: #f87171;
-        .status-dot { background-color: #ef4444; }
-      }
-    }
-
-    .host-badge-overlay {
-      position: absolute;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      background: linear-gradient(to top, rgba(15, 23, 42, 0.9) 0%, transparent 100%);
-      padding: 16px 12px 6px;
-      color: rgba(255, 255, 255, 0.9);
-      font-family: var(--font-mono);
-      font-size: 0.6875rem;
-      font-weight: 500;
-    }
-  }
-
-  .card-content {
-    padding: 16px;
-    display: flex;
-    flex-direction: column;
-    flex: 1;
-  }
-
-  .date-time-line {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    font-size: 0.725rem;
-    font-family: var(--font-mono);
-    color: var(--neutral-500);
-    margin-bottom: 6px;
-
-    .mini-icon { font-size: 14px; width: 14px; height: 14px; color: #94a3b8; }
-  }
-
-  .event-title {
-    font-size: 0.9375rem;
-    font-weight: 700;
-    margin: 0 0 6px 0;
-    line-height: 1.35;
-
-    a {
-      color: var(--secondary);
-      text-decoration: none;
-      &:hover { color: var(--primary); }
-    }
-  }
-
-  .event-description {
-    font-size: 0.775rem;
+    background: var(--bg-page);
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: 15px;
     line-height: 1.45;
-    color: var(--neutral-600);
-    margin: 0 0 10px 0;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
+    padding-bottom: 64px;
+  }
+  .events-page a { color: inherit; text-decoration: none; }
+  .events-page :is(a, button, select, input):focus-visible { outline: 2px solid var(--hot); outline-offset: 2px; }
+
+  .wrap { max-width: 1440px; margin: 0 auto; padding: 24px 40px 0; }
+
+  .disp { font-family: var(--font-display); font-weight: 800; text-transform: uppercase; line-height: 0.86; margin: 0; }
+  .top { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; margin-bottom: 24px; }
+  .top h1 { font-size: clamp(56px, 7vw, 88px); color: var(--ink); }
+  .top h1 em { font-style: normal; color: var(--hot); }
+  .top-side { display: flex; flex-direction: column; align-items: flex-end; gap: 16px; }
+  .lede { color: var(--mute); text-align: right; max-width: 28em; margin: 0; }
+  .header-btn-group { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: flex-end; }
+  .header-btn-group button { min-height: 36px; }
+
+  .notice {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+    background: var(--bg-card); border: 1px solid var(--line); border-left: 3px solid var(--hot);
+    border-radius: 12px; padding: 12px 16px; margin-bottom: 16px;
   }
 
-  .location-line {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    font-size: 0.75rem;
-    color: var(--neutral-600);
-    margin-bottom: 10px;
-
-    .mini-icon { font-size: 14px; width: 14px; height: 14px; color: #94a3b8; }
+  .toolbar {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    background: var(--bg-card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; margin-bottom: 16px;
   }
-
-  .event-tags-list {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 5px;
-    margin-bottom: 14px;
+  .search-box {
+    display: flex; align-items: center; gap: 8px; flex: 1; min-width: 240px; min-height: 40px;
+    background: var(--bg-page); border: 1px solid var(--line); border-radius: 8px; padding: 0 12px;
   }
-
-  .tag-pill {
-    background: #f1f5f9;
-    color: #475569;
-    font-family: var(--font-mono);
-    font-size: 0.675rem;
-    padding: 2px 7px;
-    border-radius: 4px;
+  .search-box:focus-within { border-color: var(--hot); }
+  .search-icon { font-size: 18px; width: 18px; height: 18px; color: var(--mute); flex: none; }
+  .search-box input {
+    border: 0; background: transparent; outline: none; font: inherit; font-size: 14px; color: var(--ink); width: 100%; min-height: 38px;
   }
+  .search-box input::placeholder { color: var(--mute); opacity: 1; }
 
-  .capacity-section {
-    margin-top: auto;
-    margin-bottom: 14px;
+  .filter-dropdowns { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .select-wrap { position: relative; display: flex; align-items: center; }
+  .select-wrap select {
+    appearance: none; background: var(--bg-page); border: 1px solid var(--line); border-radius: 8px;
+    padding: 0 32px 0 12px; min-height: 40px; font: inherit; font-size: 14px; font-weight: 500; color: var(--ink); cursor: pointer;
   }
+  .select-wrap select:hover, .select-wrap select:focus { border-color: var(--hot); }
+  .select-wrap option { background: var(--bg-card); color: var(--ink); }
+  .select-wrap .caret { position: absolute; right: 8px; pointer-events: none; font-size: 16px; width: 16px; height: 16px; color: var(--mute); }
 
-  .capacity-info {
-    display: flex;
-    justify-content: space-between;
-    font-family: var(--font-mono);
-    font-size: 0.7rem;
-    color: var(--neutral-500);
-    margin-bottom: 4px;
-
-    .capacity-nums {
-      font-weight: 600;
-      color: var(--secondary);
-    }
+  .view-toggle { display: flex; border: 1px solid var(--line); border-radius: 8px; padding: 2px; background: var(--bg-page); }
+  .toggle-btn {
+    border: 0; background: transparent; padding: 0 12px; min-height: 34px; border-radius: 6px; font: inherit; font-size: 14px; font-weight: 600;
+    color: var(--mute); cursor: pointer; display: flex; align-items: center; gap: 6px; transition: color 0.2s, background-color 0.2s;
   }
+  .toggle-btn mat-icon { font-size: 16px; width: 16px; height: 16px; }
+  .toggle-btn:hover { color: var(--ink); }
+  .toggle-btn.active { background: var(--burgundy); color: #fff; }
 
-  .cta-wrapper {
-    .w-full {
-      width: 100%;
-    }
+  .active-criteria-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 10px; }
+  .criteria-chips { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .criteria-chip {
+    border: 1px solid var(--line); color: var(--ink); font-size: 13px; font-weight: 500; padding: 3px 10px; border-radius: 6px;
   }
+  .results-badge { color: var(--mute); font-size: 14px; font-weight: 500; }
+  .empty-note { color: var(--mute); margin: 0 0 16px; }
 
-  .btn-waitlist {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    background-color: #eff6ff;
-    color: #1d4ed8;
-    border: 1px solid #bfdbfe;
-    font-family: var(--font-body);
-    font-weight: 600;
-    font-size: 0.875rem;
-    padding: 9px 16px;
-    border-radius: 8px;
-    cursor: pointer;
-    transition: background-color 0.15s ease;
+  /* Poster cards */
+  .events-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 32px; }
 
-    &:hover {
-      background-color: #dbeafe;
-    }
+  .poster {
+    position: relative; border-radius: 12px; overflow: hidden; background: var(--bg-card); border: 1px solid var(--line);
+    isolation: isolate; min-height: 440px; display: flex; flex-direction: column;
   }
-
-  .btn-closed {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    background-color: #f1f5f9;
-    color: #94a3b8;
-    border: 1px solid #e2e8f0;
-    font-family: var(--font-body);
-    font-weight: 600;
-    font-size: 0.875rem;
-    padding: 9px 16px;
-    border-radius: 8px;
-    cursor: not-allowed;
+  .poster .bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; transition: transform 0.4s ease; }
+  .poster:hover .bg { transform: scale(1.03); }
+  .poster::before {
+    content: ''; position: absolute; inset: 0; z-index: -1;
+    background: linear-gradient(180deg, rgba(18, 11, 13, 0.15) 10%, rgba(18, 11, 13, 0.92) 62%);
   }
+  .chips { position: relative; z-index: 1; display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; padding: 16px 16px 0; }
+  .cat-badge {
+    background: rgba(18, 11, 13, 0.78); border-left: 3px solid var(--hot); border-radius: 2px;
+    padding: 3px 8px; font-size: 12px; font-weight: 600; color: var(--ink); text-transform: capitalize;
+  }
+  .status-badge {
+    background: rgba(18, 11, 13, 0.78); border: 1.5px solid currentColor; border-radius: 6px; padding: 3px 10px;
+    font-size: 12px; font-weight: 600; color: var(--ink);
+  }
+  .status-badge.badge-few { color: #ffc46b; }
+  .status-badge.badge-waitlist { color: #8fbcff; }
+  .status-badge.badge-closed { color: var(--mute); }
+  .status-badge.badge-open { color: #6fe0a0; }
 
-  /* Pagination Bar */
+  .in { position: relative; flex: 1; padding: 16px 20px 20px; display: flex; flex-direction: column; justify-content: flex-end; gap: 12px; }
+  .d { font-family: var(--font-display); font-weight: 900; line-height: 0.8; letter-spacing: -0.01em; font-size: 96px; color: var(--ink); }
+  .d span { font-size: 0.28em; letter-spacing: 0.02em; margin-left: 12px; }
+  .what { display: flex; flex-direction: column; gap: 4px; }
+  .date-time-line { font-size: 14px; font-weight: 600; color: var(--ink); }
+  .event-title { margin: 0; font-size: 22px; font-weight: 600; line-height: 1.15; letter-spacing: -0.01em; }
+  .event-title a { color: var(--ink); }
+  .event-title a::after { content: ''; position: absolute; inset: 0; z-index: 1; }
+  .poster:hover .event-title a { color: var(--hot); }
+  .location-line, .host-line { font-size: 14px; color: rgba(246, 238, 236, 0.82); }
+  .event-description {
+    display: none; margin: 4px 0 0; font-size: 14px; color: rgba(246, 238, 236, 0.82);
+    -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .event-tags-list { display: none; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .tag-pill { border: 1px solid var(--line); color: var(--ink); font-size: 12px; padding: 2px 8px; border-radius: 6px; background: rgba(18, 11, 13, 0.6); }
+
+  .tail { display: flex; flex-direction: column; gap: 10px; }
+  .capacity-section { display: flex; flex-direction: column; gap: 6px; }
+  .capacity-nums { font-size: 14px; font-weight: 500; color: var(--ink); }
+  .cta { font-size: 14px; font-weight: 600; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--hot); }
+  .cta.closed { color: var(--mute); text-decoration: none; }
+
+  /* List view: one wide poster per row */
+  .events-grid.list-layout { grid-template-columns: 1fr; }
+  .list-layout .poster::before { background: linear-gradient(180deg, rgba(18, 11, 13, 0.55), rgba(18, 11, 13, 0.92)); }
+  .list-layout .poster { min-height: 210px; }
+  .list-layout .in { flex-direction: row; align-items: flex-end; gap: 28px; }
+  .list-layout .d { flex: none; min-width: 150px; }
+  .list-layout .what { flex: 1; min-width: 0; }
+  .list-layout .event-description { display: -webkit-box; }
+  .list-layout .event-tags-list { display: flex; }
+  .list-layout .tail { flex: none; width: 240px; }
+
+  /* Pagination */
   .pagination-bar {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    border-top: 1px solid #e2e8f0;
-    padding-top: 20px;
-    font-size: 0.8125rem;
-    color: var(--neutral-600);
-    flex-wrap: wrap;
-    gap: 16px;
+    display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--line);
+    padding-top: 20px; font-size: 14px; color: var(--mute); flex-wrap: wrap; gap: 16px;
   }
-
-  .pagination-left {
-    display: flex;
-    align-items: center;
-    gap: 16px;
+  .pagination-left { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .per-page-select { display: flex; align-items: center; gap: 8px; }
+  .per-page-select select {
+    border: 1px solid var(--line); background: var(--bg-card); color: var(--ink); border-radius: 6px; min-height: 32px; padding: 0 8px; font: inherit; font-size: 14px;
   }
-
-  .per-page-select {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-
-    select {
-      border: 1px solid #e2e8f0;
-      background: #ffffff;
-      border-radius: 6px;
-      padding: 3px 8px;
-      font-size: 0.8rem;
-    }
-  }
-
-  .pagination-controls {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-  }
-
+  .per-page-select option { background: var(--bg-card); color: var(--ink); }
+  .pagination-controls { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
   .page-btn {
-    border: 1px solid #e2e8f0;
-    background: #ffffff;
-    color: var(--secondary);
-    min-width: 32px;
-    height: 32px;
-    border-radius: 6px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-family: var(--font-mono);
-    font-size: 0.8rem;
-    cursor: pointer;
-    transition: all 0.15s ease;
+    border: 1px solid var(--line); background: var(--bg-card); color: var(--ink); min-width: 32px; min-height: 32px; border-radius: 6px;
+    display: flex; align-items: center; justify-content: center; font: inherit; font-size: 14px; cursor: pointer;
+    transition: color 0.2s, background-color 0.2s, border-color 0.2s;
+  }
+  .page-btn:hover:not(:disabled) { border-color: var(--hot); }
+  .page-btn.active { background: var(--burgundy); border-color: var(--burgundy); color: #fff; font-weight: 600; }
+  .page-btn:disabled { color: var(--mute); opacity: 0.6; cursor: not-allowed; }
 
-    &:hover {
-      background: #f8fafc;
-      border-color: #cbd5e1;
-    }
+  @media (prefers-reduced-motion: reduce) {
+    .poster .bg { transition: none; }
+    .poster:hover .bg { transform: none; }
+  }
 
-    &.active {
-      background: var(--primary);
-      border-color: var(--primary);
-      color: #ffffff;
-      font-weight: 700;
-    }
+  @media (max-width: 1100px) {
+    .events-grid { grid-template-columns: repeat(2, 1fr); }
+    .list-layout .tail { width: 200px; }
+  }
 
-    &.nav-btn {
-      color: #64748b;
-    }
+  @media (max-width: 800px) {
+    .wrap { padding: 16px 20px 0; }
+    .top { flex-direction: column; align-items: flex-start; }
+    .top-side { align-items: flex-start; }
+    .lede { text-align: left; }
+    .header-btn-group { justify-content: flex-start; }
+    .top h1 { font-size: 56px; }
+  }
+
+  @media (max-width: 680px) {
+    .events-grid { grid-template-columns: 1fr; }
+    .poster { min-height: 400px; }
+    .list-layout .poster { min-height: 360px; }
+    .list-layout .in { flex-direction: column; align-items: stretch; gap: 12px; }
+    .list-layout .tail { width: auto; }
+    .toolbar { padding: 12px; }
+    .search-box { min-width: 0; flex-basis: 100%; }
+    .toggle-btn span { display: none; }
   }
   `]
 })

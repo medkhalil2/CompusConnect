@@ -52,45 +52,35 @@ import { ToastService, Toast } from '../../core/services/toast.service';
       display: flex;
       align-items: flex-start;
       gap: 12px;
-      background: #ffffff;
+      background: var(--bg-card);
+      color: var(--ink);
       border-radius: 12px;
       padding: 14px 16px;
-      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.16), 0 1px 3px rgba(15, 23, 42, 0.08);
-      border: 1px solid #e2e8f0;
-      cursor: pointer;
+      border: 1px solid var(--line);
       animation: slideInUp 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-      transition: transform 0.15s ease, opacity 0.15s ease;
-
-      &:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 14px 35px rgba(15, 23, 42, 0.22);
-      }
     }
 
     @keyframes slideInUp {
-      from {
-        opacity: 0;
-        transform: translateY(20px);
-      }
-      to {
-        opacity: 1;
-        transform: translateY(0);
-      }
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .toast-item { animation: none; }
     }
 
     .toast-icon {
       flex-shrink: 0;
-      width: 32px;
-      height: 32px;
-      border-radius: 8px;
+      width: 24px;
+      height: 24px;
       display: flex;
       align-items: center;
       justify-content: center;
 
       mat-icon {
-        font-size: 20px;
-        width: 20px;
-        height: 20px;
+        font-size: 22px;
+        width: 22px;
+        height: 22px;
       }
     }
 
@@ -103,30 +93,32 @@ import { ToastService, Toast } from '../../core/services/toast.service';
     }
 
     .toast-title {
-      font-size: 0.875rem;
+      font-size: 0.9375rem;
       font-weight: 600;
-      color: #0f172a;
+      color: var(--ink);
       line-height: 1.3;
-      font-family: var(--font-headline, 'Plus Jakarta Sans', sans-serif);
+      font-family: var(--font-body);
     }
 
     .toast-desc {
-      font-size: 0.8125rem;
-      color: #475569;
-      line-height: 1.35;
-      font-family: var(--font-body, 'Inter', sans-serif);
+      font-size: 0.875rem;
+      color: var(--mute);
+      line-height: 1.4;
+      font-family: var(--font-body);
     }
 
     .toast-close {
       background: transparent;
       border: none;
-      color: #94a3b8;
+      color: var(--mute);
       cursor: pointer;
-      padding: 0;
+      width: 32px;
+      height: 32px;
+      margin: -6px -8px -6px 0;
       display: flex;
       align-items: center;
       justify-content: center;
-      border-radius: 4px;
+      border-radius: 6px;
       transition: color 0.15s ease;
 
       mat-icon {
@@ -135,43 +127,15 @@ import { ToastService, Toast } from '../../core/services/toast.service';
         height: 18px;
       }
 
-      &:hover {
-        color: #0f172a;
-      }
+      &:hover { color: var(--ink); }
+      &:focus-visible { outline: 2px solid var(--hot); }
     }
 
-    /* Type styles */
-    .toast-success {
-      border-left: 4px solid #10b981;
-      .toast-icon {
-        background: #ecfdf5;
-        color: #059669;
-      }
-    }
-
-    .toast-error {
-      border-left: 4px solid #9e1b32;
-      .toast-icon {
-        background: #fdf2f4;
-        color: #9e1b32;
-      }
-    }
-
-    .toast-info {
-      border-left: 4px solid #1e3a8a;
-      .toast-icon {
-        background: #eff6ff;
-        color: #1e3a8a;
-      }
-    }
-
-    .toast-warning {
-      border-left: 4px solid #f59e0b;
-      .toast-icon {
-        background: #fffbeb;
-        color: #d97706;
-      }
-    }
+    /* Severity */
+    .toast-success { border-left: 4px solid var(--success); .toast-icon { color: var(--success); } }
+    .toast-error { border-left: 4px solid var(--error); .toast-icon { color: var(--error); } }
+    .toast-info { border-left: 4px solid var(--info); .toast-icon { color: var(--info); } }
+    .toast-warning { border-left: 4px solid var(--warning); .toast-icon { color: var(--warning); } }
   `]
 })
 export class ToastContainerComponent {

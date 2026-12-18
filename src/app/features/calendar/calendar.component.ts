@@ -55,7 +55,7 @@ const CHIP_TYPE: Record<Event['category'], CalendarEventChip['type']> = {
 
       <div class="calendar-header-row">
         <div>
-          <h1 class="page-title">University Master Calendar & Schedules</h1>
+          <h1 class="page-title">University master <em>calendar &amp; schedules</em></h1>
           <p class="page-subtitle">
             Campus events by month. The ones you have registered for are marked.
           </p>
@@ -88,13 +88,13 @@ const CHIP_TYPE: Record<Event['category'], CalendarEventChip['type']> = {
         <div class="episup-card month-grid-card">
 
           <div class="days-of-week-row">
-            <div class="dow-col">SUN</div>
-            <div class="dow-col">MON</div>
-            <div class="dow-col">TUE</div>
-            <div class="dow-col">WED</div>
-            <div class="dow-col">THU</div>
-            <div class="dow-col">FRI</div>
-            <div class="dow-col">SAT</div>
+            <div class="dow-col">Sun</div>
+            <div class="dow-col">Mon</div>
+            <div class="dow-col">Tue</div>
+            <div class="dow-col">Wed</div>
+            <div class="dow-col">Thu</div>
+            <div class="dow-col">Fri</div>
+            <div class="dow-col">Sat</div>
           </div>
 
           <div class="calendar-days-matrix">
@@ -114,7 +114,7 @@ const CHIP_TYPE: Record<Event['category'], CalendarEventChip['type']> = {
             >
               <div class="cell-top">
                 @if (day.isToday) {
-                  <span class="today-badge">{{ day.dayNum }} TODAY</span>
+                  <span class="today-badge">{{ day.dayNum }} Today</span>
                 } @else {
                   <span class="day-number">{{ day.dayNum }}</span>
                 }
@@ -140,7 +140,7 @@ const CHIP_TYPE: Record<Event['category'], CalendarEventChip['type']> = {
 
             <div class="inspector-header">
               <div>
-                <span class="inspector-sub">INSPECTOR VIEW</span>
+                <span class="inspector-sub">Selected day</span>
                 <h3 class="inspector-date">{{ selectedDate() | date: 'fullDate' }}</h3>
               </div>
               <span class="badge-tag badge-crimson">{{ selectedEvents().length }} {{ selectedEvents().length === 1 ? 'Event' : 'Events' }}</span>
@@ -191,550 +191,134 @@ const CHIP_TYPE: Record<Event['category'], CalendarEventChip['type']> = {
   </div>
   `,
   styles: [`
-  .calendar-page {
-    padding-bottom: 40px;
-  }
+  :host { display: block; }
+  .calendar-page { padding-bottom: 64px; color: var(--ink); }
+  .calendar-page a { text-decoration: none; }
+  .calendar-page :is(a, button, [role='button'], input):focus-visible { outline: 2px solid var(--hot); outline-offset: 2px; }
 
-  .calendar-header-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    margin-bottom: 20px;
-    gap: 20px;
-
-    @media (max-width: 900px) {
-      flex-direction: column;
-    }
-  }
-
-  .sub-breadcrumb {
-    font-family: var(--font-mono);
-    font-size: 0.725rem;
-    font-weight: 700;
-    color: var(--primary);
-    letter-spacing: 0.05em;
-    display: block;
-    margin-bottom: 6px;
-  }
-
+  .calendar-header-row { margin-bottom: 24px; }
   .page-title {
-    font-size: 1.875rem;
-    font-weight: 800;
-    margin: 0 0 6px 0;
+    font-family: var(--font-display); font-weight: 800; text-transform: uppercase; line-height: 0.86;
+    font-size: clamp(48px, 7vw, 88px); margin: 0 0 16px; color: var(--ink);
   }
+  .page-title em { font-style: normal; color: var(--hot); display: block; }
+  .page-subtitle { font-size: 15px; color: var(--mute); max-width: 720px; margin: 0; }
 
-  .page-subtitle {
-    font-size: 0.875rem;
-    color: var(--neutral-600);
-    max-width: 720px;
-    margin: 0;
-  }
+  .episup-card { background: var(--bg-card); border: 1px solid var(--line); border-radius: 12px; box-shadow: none; }
 
-  .view-mode-tabs {
-    display: flex;
-    background: #f1f5f9;
-    border-radius: 8px;
-    padding: 3px;
-    flex-shrink: 0;
-  }
-
-  .mode-tab {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    background: transparent;
-    border: none;
-    padding: 8px 14px;
-    border-radius: 6px;
-    font-size: 0.8125rem;
-    font-weight: 600;
-    color: #64748b;
-    cursor: pointer;
-
-    mat-icon { font-size: 18px; width: 18px; height: 18px; }
-
-    &.active {
-      background: #ffffff;
-      color: var(--secondary);
-      box-shadow: 0 1px 3px rgba(0,0,0,0.06);
-    }
-  }
-
-  /* Calendar Toolbar */
   .calendar-toolbar {
-    padding: 12px 20px;
-    margin-bottom: 16px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 16px;
-    flex-wrap: wrap;
+    padding: 12px 16px; margin-bottom: 16px; display: flex; justify-content: space-between;
+    align-items: center; gap: 16px; flex-wrap: wrap;
   }
-
-  .month-controls {
-    display: flex;
-    align-items: center;
-    gap: 8px;
+  .month-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .btn-icon, .btn-today {
+    background: transparent; border: 1px solid var(--line); border-radius: 8px; min-height: 36px; color: var(--ink);
+    display: inline-flex; align-items: center; justify-content: center; cursor: pointer; font: inherit;
+    transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
   }
-
-  .btn-icon {
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
-    border-radius: 6px;
-    width: 32px;
-    height: 32px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    color: var(--secondary);
-
-    &:hover { background: #e2e8f0; }
-  }
-
-  .btn-today {
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
-    border-radius: 6px;
-    padding: 6px 12px;
-    font-size: 0.8125rem;
-    font-weight: 600;
-    cursor: pointer;
-    color: var(--secondary);
-
-    &:hover { background: #e2e8f0; }
-  }
-
+  .btn-icon { width: 36px; }
+  .btn-today { padding: 0 14px; font-size: 14px; font-weight: 600; }
+  .btn-icon:hover, .btn-today:hover { border-color: var(--hot); color: var(--hot); }
   .current-month-label {
-    font-size: 1.125rem;
-    font-weight: 700;
-    margin: 0 0 0 10px;
-    display: flex;
-    align-items: center;
-    gap: 8px;
+    font-family: var(--font-display); font-weight: 800; text-transform: uppercase; line-height: 1;
+    font-size: 32px; margin: 0 0 0 12px; color: var(--ink);
   }
+  .toolbar-actions { display: flex; align-items: center; gap: 10px; }
+  .toolbar-actions .btn-primary { min-height: 36px; }
 
-  .week-pill {
-    font-family: var(--font-mono);
-    font-size: 0.6875rem;
-    font-weight: 600;
-    background: #f1f5f9;
-    color: #64748b;
-    padding: 2px 8px;
-    border-radius: 4px;
-  }
-
-  .toolbar-actions {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-
-  /* Filter Pills Row */
-  .filter-pills-row {
-    margin-bottom: 20px;
-  }
-
-  .pills-scroll {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    overflow-x: auto;
-    padding-bottom: 4px;
-  }
-
-  .filter-prefix {
-    font-family: var(--font-mono);
-    font-size: 0.725rem;
-    font-weight: 700;
-    color: var(--neutral-500);
-    margin-right: 4px;
-  }
-
-  .filter-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    background: #ffffff;
-    border: 1px solid #e2e8f0;
-    border-radius: 20px;
-    padding: 5px 14px;
-    font-size: 0.775rem;
-    font-weight: 600;
-    color: var(--neutral-700);
-    cursor: pointer;
-    white-space: nowrap;
-
-    &.active {
-      background: var(--secondary);
-      border-color: var(--secondary);
-      color: #ffffff;
-    }
-  }
-
-  .dot-indicator {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    &.blue { background: #2563eb; }
-    &.red { background: #e11d48; }
-    &.dark-blue { background: #1e3a8a; }
-    &.cyan { background: #06b6d4; }
-    &.crimson { background: #9e1b32; }
-  }
-
-  /* Workspace Grid */
-  .calendar-workspace-grid {
-    display: grid;
-    grid-template-columns: 1fr 380px;
-    gap: 24px;
-    align-items: start;
-
-    @media (max-width: 1024px) {
-      grid-template-columns: 1fr;
-    }
-  }
-
-  /* Month Grid */
-  .month-grid-card {
-    padding: 20px;
-  }
+  .calendar-workspace-grid { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 24px; align-items: start; }
+  .month-grid-card { padding: 16px; min-width: 0; }
 
   .days-of-week-row {
-    display: grid;
-    grid-template-columns: repeat(7, 1fr);
-    border-bottom: 1px solid #e2e8f0;
-    padding-bottom: 10px;
-    text-align: center;
-    font-family: var(--font-mono);
-    font-size: 0.75rem;
-    font-weight: 700;
-    color: var(--neutral-500);
+    display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-bottom: 1px solid var(--line);
+    padding-bottom: 10px; text-align: center; font-size: 13px; font-weight: 600; color: var(--mute);
   }
-
   .calendar-days-matrix {
-    display: grid;
-    grid-template-columns: repeat(7, 1fr);
-    border-left: 1px solid #f1f5f9;
-    border-top: 1px solid #f1f5f9;
+    display: grid; grid-template-columns: repeat(7, minmax(0, 1fr));
+    border-left: 1px solid var(--line); border-top: 1px solid var(--line); margin-top: 0;
   }
-
   .calendar-cell {
-    min-height: 100px;
-    border-right: 1px solid #f1f5f9;
-    border-bottom: 1px solid #f1f5f9;
-    padding: 8px;
-    cursor: pointer;
-    background: #ffffff;
-    display: flex;
-    flex-direction: column;
-    transition: background 0.15s ease;
-
-    &:hover { background: #f8fafc; }
-
-    &.not-current {
-      background: #fafafa;
-      .day-number { color: #cbd5e1; }
-    }
-
-    &.is-today {
-      background: #fdf2f4;
-    }
-
-    &.is-selected {
-      box-shadow: inset 0 0 0 2px var(--primary);
-    }
+    min-height: 104px; min-width: 0; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line);
+    padding: 8px; cursor: pointer; background: transparent; display: flex; flex-direction: column;
+    transition: background-color 0.2s ease;
   }
-
-  .cell-top {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 6px;
-  }
-
-  .day-number {
-    font-family: var(--font-mono);
-    font-size: 0.775rem;
-    font-weight: 600;
-    color: var(--secondary);
-  }
-
+  .calendar-cell:hover { background: rgba(246, 238, 236, 0.05); }
+  .calendar-cell.not-current { background: rgba(0, 0, 0, 0.25); }
+  .calendar-cell.not-current .day-number { color: #8f8281; }
+  .calendar-cell.not-current .event-chip { opacity: 0.6; }
+  .calendar-cell.is-today { background: rgba(158, 27, 50, 0.22); }
+  .calendar-cell.is-selected { box-shadow: inset 0 0 0 2px var(--hot); }
+  .cell-top { display: flex; align-items: center; margin-bottom: 6px; }
+  .day-number { font-family: var(--font-display); font-size: 20px; font-weight: 800; line-height: 1; color: var(--ink); }
   .today-badge {
-    background: var(--primary);
-    color: #ffffff;
-    font-family: var(--font-mono);
-    font-size: 0.65rem;
-    font-weight: 700;
-    padding: 2px 6px;
-    border-radius: 4px;
+    background: var(--burgundy); color: #fff; font-size: 12px; font-weight: 600; line-height: 1;
+    padding: 4px 6px; border-radius: 4px;
   }
-
-  .priority-dot {
-    width: 5px;
-    height: 5px;
-    border-radius: 50%;
-    background-color: #ef4444;
-  }
-
-  .cell-events-list {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    flex: 1;
-  }
-
+  .cell-events-list { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
   .event-chip {
-    padding: 2px 6px;
-    border-radius: 4px;
-    font-size: 0.6875rem;
-    line-height: 1.25;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-
-    &.workshop { background: #fdf2f4; color: #9e1b32; font-weight: 600; }
-    &.academic { background: #e0f2fe; color: #0369a1; }
-    &.club { background: #eff6ff; color: #1e3a8a; }
-    &.deadline { background: #fee2e2; color: #991b1b; font-weight: 600; }
-    &.sports { background: #e0e7ff; color: #3730a3; }
+    padding: 2px 6px; border-radius: 4px; font-size: 12px; line-height: 1.3; min-width: 0;
+    display: flex; flex-direction: column; overflow: hidden;
+    background: rgba(246, 238, 236, 0.08); color: var(--ink); border-left: 3px solid var(--mute);
   }
+  .event-chip .chip-title, .event-chip .chip-time { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .event-chip .chip-time { color: var(--mute); }
+  .event-chip.workshop { border-left-color: var(--hot); }
+  .event-chip.academic { border-left-color: #6fb5ff; }
+  .event-chip.club { border-left-color: #e0b04a; }
+  .event-chip.sports { border-left-color: #5fd39a; }
+  .event-chip.registered { background: rgba(255, 74, 99, 0.2); font-weight: 600; }
 
-  .calendar-footer-legend {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    border-top: 1px solid #e2e8f0;
-    padding-top: 14px;
-    margin-top: 14px;
-    font-size: 0.75rem;
-    color: var(--neutral-500);
-    flex-wrap: wrap;
-    gap: 12px;
-  }
-
-  .legend-dots {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-  }
-
-  .legend-item {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-
-  .tz-notice {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    font-family: var(--font-mono);
-    font-size: 0.725rem;
-    mat-icon { font-size: 15px; width: 15px; height: 15px; }
-  }
-
-  /* Right Inspector */
-  .inspector-sidebar {
-    display: flex;
-    flex-direction: column;
-    gap: 20px;
-  }
-
-  .inspector-card {
-    padding: 24px;
-  }
-
+  .inspector-sidebar { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+  .inspector-card { padding: 20px; }
   .inspector-header {
-    border-bottom: 1px solid #f1f5f9;
-    padding-bottom: 16px;
-    margin-bottom: 16px;
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
+    border-bottom: 1px solid var(--line); padding-bottom: 16px; margin-bottom: 16px;
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;
   }
-
-  .inspector-sub {
-    font-family: var(--font-mono);
-    font-size: 0.6875rem;
-    font-weight: 700;
-    color: var(--primary);
-    display: block;
-    margin-bottom: 2px;
-  }
-
+  .inspector-header .badge-tag, .insp-top .badge-tag { text-transform: none; letter-spacing: 0; font-size: 12px; white-space: nowrap; }
+  .inspector-sub { font-size: 13px; font-weight: 600; color: var(--hot); display: block; margin-bottom: 4px; }
   .inspector-date {
-    font-size: 1.125rem;
-    font-weight: 800;
-    margin: 0 0 2px 0;
-    color: var(--secondary);
+    font-family: var(--font-display); font-weight: 800; text-transform: uppercase; line-height: 0.95;
+    font-size: 28px; margin: 0; color: var(--ink);
+  }
+  .filter-registered-row { margin-bottom: 16px; }
+  .custom-checkbox { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--ink); cursor: pointer; min-height: 32px; }
+  .custom-checkbox input { width: 18px; height: 18px; accent-color: var(--burgundy); }
+  .inspector-events-list { display: flex; flex-direction: column; gap: 12px; }
+  .insp-event-card { border: 1px solid var(--line); border-radius: 12px; padding: 14px; background: rgba(246, 238, 236, 0.03); }
+  .insp-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .insp-time { font-size: 13px; font-weight: 600; color: var(--hot); }
+  .insp-title { font-size: 17px; font-weight: 600; margin: 0 0 2px; line-height: 1.25; }
+  .insp-title a { color: var(--ink); }
+  .insp-title a:hover { color: var(--hot); }
+  .insp-type { font-size: 13px; color: var(--mute); margin-bottom: 6px; }
+  .insp-desc { font-size: 14px; line-height: 1.45; color: var(--mute); margin: 0 0 10px; }
+  .insp-footer { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .attendee-count { font-size: 13px; color: var(--mute); }
+  .insp-footer .btn-sm { min-height: 32px; display: inline-flex; align-items: center; }
+  .insp-footer a.btn-ghost, .text-crimson { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--hot); font-weight: 600; font-size: 14px; }
+  .insp-footer a.btn-ghost:hover { color: var(--hot); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .calendar-cell, .btn-icon, .btn-today { transition: none; }
   }
 
-  .inspector-loc {
-    font-size: 0.75rem;
-    color: var(--neutral-500);
+  @media (max-width: 1024px) {
+    .calendar-workspace-grid { grid-template-columns: minmax(0, 1fr); }
   }
-
-  .filter-registered-row {
-    margin-bottom: 16px;
-
-    .custom-checkbox {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 0.8125rem;
-      color: var(--neutral-600);
-      cursor: pointer;
-    }
+  @media (max-width: 700px) {
+    .month-grid-card { padding: 8px; }
+    .calendar-cell { min-height: 56px; padding: 4px; }
+    .day-number { font-size: 16px; }
+    .today-badge { font-size: 12px; padding: 2px 4px; }
+    .event-chip { height: 6px; padding: 0; font-size: 0; border-left-width: 0; background: var(--mute); }
+    .event-chip.workshop { background: var(--hot); }
+    .event-chip.academic { background: #6fb5ff; }
+    .event-chip.club { background: #e0b04a; }
+    .event-chip.sports { background: #5fd39a; }
+    .event-chip .chip-title, .event-chip .chip-time { display: none; }
+    .current-month-label { font-size: 26px; margin-left: 4px; }
+    .inspector-date { font-size: 24px; }
   }
-
-  .inspector-events-list {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-    margin-bottom: 20px;
-  }
-
-  .insp-event-card {
-    border: 1px solid #e2e8f0;
-    border-radius: 10px;
-    padding: 14px;
-    background: #ffffff;
-  }
-
-  .insp-top {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 6px;
-  }
-
-  .insp-time {
-    font-family: var(--font-mono);
-    font-size: 0.725rem;
-    font-weight: 700;
-    color: var(--secondary);
-  }
-
-  .insp-title {
-    font-size: 0.9375rem;
-    font-weight: 700;
-    margin: 0 0 2px 0;
-
-    a {
-      color: var(--secondary);
-      text-decoration: none;
-      &:hover { color: var(--primary); }
-    }
-  }
-
-  .insp-type {
-    font-size: 0.725rem;
-    color: var(--neutral-500);
-    margin-bottom: 6px;
-  }
-
-  .insp-desc {
-    font-size: 0.75rem;
-    line-height: 1.4;
-    color: var(--neutral-600);
-    margin: 0 0 10px 0;
-  }
-
-  .insp-footer {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-  }
-
-  .attendee-count {
-    font-family: var(--font-mono);
-    font-size: 0.725rem;
-    color: var(--neutral-500);
-  }
-
-  .export-day-row {
-    border-top: 1px solid #f1f5f9;
-    padding-top: 14px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    font-size: 0.8rem;
-    color: var(--neutral-500);
-  }
-
-  .export-icons {
-    display: flex;
-    gap: 6px;
-
-    .icon-btn {
-      border: 1px solid #e2e8f0;
-      background: #f8fafc;
-      width: 32px;
-      height: 32px;
-      border-radius: 6px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      color: #64748b;
-      cursor: pointer;
-
-      mat-icon { font-size: 16px; width: 16px; height: 16px; }
-
-      &:hover { background: #e2e8f0; color: var(--secondary); }
-    }
-  }
-
-  /* Highlight Card */
-  .highlight-card {
-    padding: 16px;
-    background: #ffffff;
-  }
-
-  .hl-top {
-    display: flex;
-    justify-content: space-between;
-    margin-bottom: 8px;
-    font-family: var(--font-mono);
-    font-size: 0.6875rem;
-  }
-
-  .hl-tag { color: var(--neutral-500); font-weight: 700; }
-  .hl-date { color: var(--primary); font-weight: 700; }
-
-  .hl-body {
-    display: flex;
-    gap: 12px;
-    align-items: center;
-
-    .hl-thumb {
-      width: 60px;
-      height: 60px;
-      border-radius: 8px;
-      object-fit: cover;
-    }
-
-    .hl-title {
-      font-size: 0.875rem;
-      color: var(--secondary);
-      display: block;
-    }
-    .hl-sub {
-      font-size: 0.75rem;
-      color: var(--neutral-500);
-      margin: 2px 0 4px 0;
-    }
-    .hl-link {
-      font-size: 0.75rem;
-      color: var(--primary);
-      font-weight: 600;
-      text-decoration: none;
-    }
-  }
-
-  .text-crimson { color: var(--primary) !important; }
-
-  .event-chip.registered { box-shadow: inset 3px 0 0 var(--primary); }
   `]
 })
 

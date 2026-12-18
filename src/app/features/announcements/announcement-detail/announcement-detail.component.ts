@@ -45,15 +45,15 @@ import { Announcement, AnnouncementType } from '../../../core/models';
         <button mat-raised-button color="primary" (click)="loadAnnouncement()">Try again</button>
       </div>
     } @else if (announcement()) {
-      <article class="announcement-detail">
+      <article class="announcement-detail" [class.pinned]="announcement()!.isPinned" [class.emergency]="announcement()!.type === 'emergency'">
         <header class="announcement-header">
           <div class="header-badges">
-            <span class="type-badge" [style.background-color]="AnnouncementService.getTypeColor(announcement()!.type)">
+            <span class="type-badge" [class.emergency]="announcement()!.type === 'emergency'">
               <mat-icon>{{ getAnnouncementIcon(announcement()!.type) }}</mat-icon>
               {{ AnnouncementService.getTypeLabel(announcement()!.type) }}
             </span>
-            <span class="priority-badge" [style.background-color]="AnnouncementService.getPriorityColor(announcement()!.priority)">
-              {{ announcement()!.priority | uppercase }}
+            <span class="priority-badge" [class.hot]="announcement()!.priority === 'high' || announcement()!.priority === 'urgent'">
+              {{ announcement()!.priority | titlecase }}
             </span>
             @if (announcement()!.isPinned) {
               <span class="pinned-badge">
@@ -71,7 +71,6 @@ import { Announcement, AnnouncementType } from '../../../core/models';
             }
             @if (announcement()!.expireAt) {
               <span class="expires" [class.soon]="isExpiringSoon(announcement()!.expireAt!)">
-                <mat-icon>event_busy</mat-icon>
                 Expires {{ formatDate(announcement()!.expireAt!) }}
               </span>
             }
@@ -124,291 +123,73 @@ import { Announcement, AnnouncementType } from '../../../core/models';
     } @else {
       <div class="not-found">
         <mat-icon>article</mat-icon>
-        <h2>Announcement Not Found</h2>
+        <h2>Announcement not found</h2>
         <p>The announcement you're looking for doesn't exist or has been removed.</p>
-        <a mat-raised-button color="primary" routerLink="/announcements">Back to Announcements</a>
+        <a mat-raised-button color="primary" routerLink="/announcements">Back to announcements</a>
       </div>
     }
   </div>
   `,
   styles: [`
-  .announcement-detail-page {
-    max-width: 800px;
-    margin: 0 auto;
-  }
-
-  .loading-state {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: 64px;
-    gap: 16px;
-    color: #6b7280;
-  }
-
+  :host { display: block; font-family: var(--font-body); }
+  .announcement-detail-page { max-width: 840px; margin: 0 auto; padding: 24px 24px 64px; color: var(--ink); }
+  .loading-state { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 64px; gap: 16px; color: var(--mute); }
   .announcement-detail {
-    background: white;
-    border-radius: 16px;
-    overflow: hidden;
-    box-shadow: 0 2px 16px rgba(0,0,0,0.08);
+    background: var(--bg-card); border: 1px solid var(--line); border-left: 3px solid var(--line);
+    border-radius: 12px; overflow: hidden;
   }
-
-  .announcement-header {
-    padding: 32px;
-    background: #f9fafb;
-    border-bottom: 1px solid #e5e7eb;
+  .announcement-detail.pinned { border-left-color: #9E1B32; }
+  .announcement-detail.emergency { border-left-color: var(--hot); }
+  .announcement-header { padding: 32px; border-bottom: 1px solid var(--line); }
+  .header-badges { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+  .type-badge, .priority-badge, .pinned-badge {
+    display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 4px;
+    font-size: 13px; font-weight: 600; border: 1px solid var(--line); color: var(--mute);
   }
-
-  .header-badges {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-bottom: 16px;
-  }
-
-  .type-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 6px 12px;
-    border-radius: 20px;
-    font-size: 0.75rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: white;
-  }
-
-  .type-badge mat-icon {
-    font-size: 18px;
-    width: 18px;
-    height: 18px;
-  }
-
-  .priority-badge {
-    display: inline-block;
-    padding: 6px 12px;
-    border-radius: 20px;
-    font-size: 0.6875rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: white;
-  }
-
-  .pinned-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 6px 12px;
-    border-radius: 20px;
-    font-size: 0.75rem;
-    font-weight: 600;
-    color: #f97316;
-    background: #fffbeb;
-    border: 1px solid #fde68a;
-  }
-
-  .pinned-badge mat-icon {
-    font-size: 18px;
-    width: 18px;
-    height: 18px;
-  }
-
+  .type-badge mat-icon, .pinned-badge mat-icon { font-size: 16px; width: 16px; height: 16px; }
+  .type-badge.emergency, .priority-badge.hot { border-color: var(--hot); color: var(--hot); }
+  .pinned-badge { background: #9E1B32; border-color: #9E1B32; color: #fff; }
   .announcement-header h1 {
-    margin: 0 0 16px;
-    font-size: 2rem;
-    font-weight: 700;
-    color: #1f2937;
-    line-height: 1.3;
+    margin: 0 0 20px; font-family: var(--font-display); font-weight: 800; text-transform: uppercase;
+    line-height: 0.9; font-size: clamp(40px, 6vw, 64px); color: var(--ink); overflow-wrap: anywhere;
   }
-
-  .header-meta {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 24px;
-    font-size: 0.9375rem;
-    color: #6b7280;
-  }
-
-  .header-meta mat-icon {
-    font-size: 20px;
-    width: 20px;
-    height: 20px;
-    margin-right: 6px;
-    vertical-align: middle;
-  }
-
-  .expires {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    padding: 4px 10px;
-    border-radius: 12px;
-    font-weight: 500;
-    color: #92400e;
-    background: #fef3c7;
-  }
-
-  .expires mat-icon {
-    font-size: 16px;
-    width: 16px;
-    height: 16px;
-  }
-
-  .expires.soon {
-    color: #991b1b;
-    background: #fee2e2;
-  }
-
-  .announcement-content {
-    padding: 32px;
-  }
-
-  .content-body {
-    font-size: 1.0625rem;
-    color: #374151;
-    line-height: 1.8;
-    white-space: pre-wrap;
-    margin-bottom: 32px;
-  }
-
-  .attachments h3 {
-    margin: 0 0 16px;
-    font-size: 1.125rem;
-    font-weight: 600;
-    color: #1f2937;
-  }
-
-  .attachment-list {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-
+  .header-meta { display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: 15px; color: var(--mute); }
+  .header-meta > span { display: inline-flex; align-items: center; }
+  .header-meta mat-icon { font-size: 20px; width: 20px; height: 20px; margin-right: 6px; }
+  .expires { font-weight: 600; }
+  .expires.soon { color: var(--hot); }
+  .announcement-content { padding: 32px; }
+  .content-body { font-size: 17px; color: var(--ink); line-height: 1.7; white-space: pre-wrap; margin-bottom: 32px; overflow-wrap: anywhere; }
+  .announcement-content h3 { margin: 0 0 16px; font-size: 18px; font-weight: 600; color: var(--ink); }
+  .attachment-list { display: flex; flex-direction: column; gap: 12px; }
   .attachment-item {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    padding: 16px;
-    background: #f9fafb;
-    border: 1px solid #e5e7eb;
-    border-radius: 12px;
-    text-decoration: none;
-    color: inherit;
-    transition: all 0.2s;
+    display: flex; align-items: center; gap: 16px; padding: 16px; min-height: 32px;
+    border: 1px solid var(--line); border-radius: 12px; text-decoration: none; color: var(--ink);
+    transition: border-color 0.2s;
   }
-
-  .attachment-item:hover {
-    background: #f3f4f6;
-    border-color: #d1d5db;
-  }
-
-  .attachment-item mat-icon {
-    font-size: 28px;
-    width: 28px;
-    height: 28px;
-    color: #BA342E;
-    flex-shrink: 0;
-  }
-
-  .attachment-item .file-pdf { color: #ef4444; }
-  .attachment-item .file-image { color: #8b5cf6; }
-  .attachment-item .file-doc { color: #3b82f6; }
-  .attachment-item .file-spreadsheet { color: #22c55e; }
-  .attachment-item .file-video { color: #f97316; }
-  .attachment-item .file-audio { color: #ec4899; }
-
-  .attachment-info {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-  }
-
-  .attachment-info .name {
-    font-weight: 500;
-    color: #1f2937;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .attachment-info .meta {
-    font-size: 0.8125rem;
-    color: #9ca3af;
-  }
-
-  .attachment-item mat-icon:last-child {
-    color: #9ca3af;
-    font-size: 20px;
-    width: 20px;
-    height: 20px;
-  }
-
-  .admin-actions {
-    padding: 16px 32px;
-    display: flex;
-    justify-content: flex-end;
-  }
-
-  .admin-actions button {
-    color: #6b7280;
-  }
-
-  .admin-actions button:hover {
-    background: #f3f4f6;
-  }
-
-  .delete-action { color: #ef4444; }
-
+  .attachment-item:hover { border-color: var(--hot); }
+  .attachment-item mat-icon { flex-shrink: 0; color: var(--mute); }
+  .attachment-item mat-icon:first-child { font-size: 28px; width: 28px; height: 28px; }
+  .attachment-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+  .attachment-info .name { font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .attachment-info .meta { font-size: 13px; color: var(--mute); }
+  .admin-actions { padding: 12px 32px; display: flex; justify-content: flex-end; border-top: 1px solid var(--line); }
+  .admin-actions button { color: var(--ink); }
+  .delete-action { color: var(--hot); }
   .not-found {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: 64px 32px;
-    text-align: center;
-    color: #9ca3af;
-    background: white;
-    border-radius: 16px;
-    box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 64px 24px;
+    text-align: center; color: var(--mute); background: var(--bg-card); border: 1px solid var(--line); border-radius: 12px;
   }
-
-  .not-found mat-icon {
-    font-size: 64px;
-    width: 64px;
-    height: 64px;
-    margin-bottom: 16px;
-    opacity: 0.5;
-  }
-
-  .not-found h2 {
-    margin: 0 0 8px;
-    font-size: 1.5rem;
-    color: #374151;
-  }
-
-  .not-found p {
-    margin: 0 0 24px;
-    font-size: 1rem;
-  }
-
+  .not-found mat-icon { font-size: 48px; width: 48px; height: 48px; margin-bottom: 12px; }
+  .not-found h2 { margin: 0 0 8px; font-size: 24px; color: var(--ink); }
+  .not-found p { margin: 0 0 24px; }
+  :is(a, button):focus-visible { outline: 2px solid var(--hot); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { .attachment-item { transition: none; } }
   @media (max-width: 640px) {
-    .announcement-header, .announcement-content {
-      padding: 24px 16px;
-    }
-
-    .announcement-header h1 {
-      font-size: 1.5rem;
-    }
-
-    .header-meta {
-      flex-direction: column;
-      gap: 8px;
-    }
+    .announcement-detail-page { padding: 16px 16px 48px; }
+    .announcement-header, .announcement-content { padding: 24px 16px; }
+    .admin-actions { padding: 12px 16px; }
+    .header-meta { flex-direction: column; gap: 8px; }
   }
   `],
 })

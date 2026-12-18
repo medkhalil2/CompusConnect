@@ -38,6 +38,15 @@ describe('LoginComponent', () => {
     expect(el.textContent).toContain(`AY ${start}-${start + 1}`);
   });
 
+  it('does not call the API with an empty password and asks for it instead', async () => {
+    const auth = TestBed.inject(AuthService) as unknown as { login: jest.Mock };
+    const snack = TestBed.inject(MatSnackBar) as unknown as { open: jest.Mock };
+    component.selectRole('student');
+    await component.handleLogin();
+    expect(auth.login).not.toHaveBeenCalled();
+    expect(snack.open).toHaveBeenCalledWith('Enter your password', 'OK', expect.anything());
+  });
+
   it('fills a demo account email without inventing its password', () => {
     component.password = 'typed-by-user';
     component.selectRole('faculty');

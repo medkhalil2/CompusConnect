@@ -18,128 +18,52 @@ import { environment } from '../../../../environments/environment';
     MatIconModule,
   ],
   template: `
-  <div class="auth-split-wrapper">
+  <div class="auth-wrapper">
     <div class="auth-container">
-      
-      <!-- Left Panel: Crimson Brand Gradient & Features -->
-      <div class="left-brand-panel">
-        <div class="brand-top-row">
-          <span class="badge-pill">CAMPUSCONNECT SIGN-IN</span>
-          <span class="badge-pill">AY {{ academicYear }}</span>
-        </div>
 
-        <div class="brand-crest-header">
-          <div class="crest-icon-box">
-            <svg viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <path d="M18 2L4 8V17C4 25.5 10 32.5 18 34C26 32.5 32 25.5 32 17V8L18 2Z" fill="#ffffff"/>
-              <path d="M18 5L7 9.8V16.5C7 23.5 11.8 29.5 18 31C24.2 29.5 29 23.5 29 16.5V9.8L18 5Z" fill="#9E1B32"/>
-              <path d="M18 9L23 13H13L18 9Z" fill="#FFFFFF"/>
-              <rect x="14" y="14" width="2" height="7" fill="#FFFFFF"/>
-              <rect x="17" y="14" width="2" height="7" fill="#FFFFFF"/>
-              <rect x="20" y="14" width="2" height="7" fill="#FFFFFF"/>
-              <path d="M11 22H25V24H11V22Z" fill="#FFFFFF"/>
-            </svg>
+      <!-- Poster panel -->
+      <div class="poster-panel">
+        <img src="https://images.unsplash.com/photo-1541339907198-e08756dedf3f?w=1200" alt="" class="poster-img" (error)="$any($event.target).remove()" />
+        <div class="poster-scrim"></div>
+        <div class="poster-content">
+          <span class="ay-pill">AY {{ academicYear }}</span>
+          <div class="poster-bottom">
+            <p class="poster-kicker">Episup University</p>
+            <h2 class="poster-title">Your campus,<br /><em class="hot">in one place</em></h2>
+            <p class="poster-mission">
+              Student life, leadership and campus events for registered students, club executives and faculty.
+            </p>
+            <ul class="poster-features">
+              <li><mat-icon>groups</mat-icon><span>Student clubs and memberships</span></li>
+              <li><mat-icon>confirmation_number</mat-icon><span>One-click RSVP with a ticket code</span></li>
+              <li><mat-icon>dynamic_feed</mat-icon><span>Announcements from your clubs and faculty</span></li>
+            </ul>
           </div>
-          <div>
-            <h2 class="uni-name">Episup University</h2>
-            <span class="ecosystem-tag">CAMPUSCONNECT ECOSYSTEM</span>
-          </div>
-        </div>
-
-        <div class="brand-quote-box">
-          <blockquote class="brand-quote">
-            "Your gateway to student life, leadership, and campus innovation."
-          </blockquote>
-          <p class="brand-mission">
-            Authorized access node for registered undergraduates, postgraduates, club executives, and accredited faculty members.
-          </p>
-        </div>
-
-        <!-- Campus Photo Card with Overlay -->
-        <div class="campus-photo-card">
-          <img src="https://images.unsplash.com/photo-1541339907198-e08756dedf3f?w=800" alt="Episup Main Quadrangle" class="campus-img" />
-          <div class="photo-overlay-info">
-            <span class="net-status-dot">● Network Active</span>
-            <div class="photo-captions">
-              <strong>Main Quadrangle & Student Union</strong>
-              <span>North Campus Sector 04</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- 3 Feature Summary Blocks -->
-        <div class="brand-features-row">
-          <div class="feat-box">
-            <div class="feat-title">
-              <mat-icon>groups</mat-icon>
-              <strong>Student Clubs</strong>
-            </div>
-            <p>Instant access to registered student bodies & governance.</p>
-          </div>
-
-          <div class="feat-box">
-            <div class="feat-title">
-              <mat-icon>confirmation_number</mat-icon>
-              <strong>One-Click RSVP</strong>
-            </div>
-            <p>Register for symposiums, hackathons and guest lectures, and get a ticket code.</p>
-          </div>
-
-          <div class="feat-box">
-            <div class="feat-title">
-              <mat-icon>dynamic_feed</mat-icon>
-              <strong>Unified Feed</strong>
-            </div>
-            <p>Integrated academic alerts and student organization pulses.</p>
-          </div>
-        </div>
-
-        <!-- Left Footer -->
-        <div class="brand-footer-row">
-          <span>Episup Directory Auth v4.19</span>
         </div>
       </div>
 
-      <!-- Right Panel: Sign In Form & Demo Personas -->
-      <div class="right-form-panel">
-        
-        <!-- Top Tabs & Protocol Badge -->
-        <div class="form-panel-top">
-          <div class="form-tabs">
-            <button class="form-tab-btn active">Sign In</button>
-            <a class="form-tab-btn" routerLink="/auth/register">Create Account</a>
-          </div>
-          <span class="protocol-badge">
-            <mat-icon>verified</mat-icon>
-            EPISUP-NET-AUTH
-          </span>
-        </div>
+      <!-- Form panel -->
+      <div class="form-panel">
+        <nav class="form-tabs" aria-label="Account">
+          <span class="form-tab active" aria-current="page">Sign in</span>
+          <a class="form-tab" routerLink="/auth/register">Create account</a>
+        </nav>
 
-        <!-- Headings -->
         <div class="form-headings">
-          <h1 class="welcome-heading">Welcome back</h1>
+          <h1 class="welcome-heading">Welcome <em class="hot">back</em></h1>
           <p class="welcome-sub">
-            Sign in with your Episup University credentials to manage your academic calendar & campus memberships.
+            Sign in with your Episup University credentials to manage your calendar and campus memberships.
           </p>
         </div>
 
-        <!-- One-Click Demo Personas Box -->
         <div class="demo-personas-box" *ngIf="demoLogin" data-testid="demo-personas">
           <div class="demo-box-header">
-            <div class="box-label">
-              <mat-icon class="lightning-icon">bolt</mat-icon>
-              <strong>ONE-CLICK DEMO PERSONAS</strong>
-            </div>
+            <strong class="box-label">One-click demo personas</strong>
             <span class="pass-hint">Password: the seed's SEED_DEMO_PASSWORD</span>
           </div>
 
           <div class="personas-grid">
-            <!-- Student -->
-            <button 
-              class="persona-btn" 
-              [class.active]="selectedRole === 'student'"
-              (click)="selectRole('student')"
-            >
+            <button type="button" class="persona-btn" [class.active]="selectedRole === 'student'" (click)="selectRole('student')">
               <div class="persona-top">
                 <mat-icon>school</mat-icon>
                 <strong>Student</strong>
@@ -148,12 +72,7 @@ import { environment } from '../../../../environments/environment';
               <span class="persona-email">student&#64;episup.edu</span>
             </button>
 
-            <!-- Club Admin -->
-            <button 
-              class="persona-btn" 
-              [class.active]="selectedRole === 'club_admin'"
-              (click)="selectRole('club_admin')"
-            >
+            <button type="button" class="persona-btn" [class.active]="selectedRole === 'club_admin'" (click)="selectRole('club_admin')">
               <div class="persona-top">
                 <mat-icon>groups</mat-icon>
                 <strong>Club Admin</strong>
@@ -162,12 +81,7 @@ import { environment } from '../../../../environments/environment';
               <span class="persona-email">president&#64;episup.edu</span>
             </button>
 
-            <!-- Faculty -->
-            <button 
-              class="persona-btn" 
-              [class.active]="selectedRole === 'faculty'"
-              (click)="selectRole('faculty')"
-            >
+            <button type="button" class="persona-btn" [class.active]="selectedRole === 'faculty'" (click)="selectRole('faculty')">
               <div class="persona-top">
                 <mat-icon>psychology</mat-icon>
                 <strong>Faculty</strong>
@@ -176,12 +90,7 @@ import { environment } from '../../../../environments/environment';
               <span class="persona-email">faculty&#64;episup.edu</span>
             </button>
 
-            <!-- Univ. Admin -->
-            <button 
-              class="persona-btn" 
-              [class.active]="selectedRole === 'admin'"
-              (click)="selectRole('admin')"
-            >
+            <button type="button" class="persona-btn" [class.active]="selectedRole === 'admin'" (click)="selectRole('admin')">
               <div class="persona-top">
                 <mat-icon>admin_panel_settings</mat-icon>
                 <strong>Univ. Admin</strong>
@@ -192,49 +101,41 @@ import { environment } from '../../../../environments/environment';
           </div>
 
           <div class="selected-profile-bar">
-            <span>Selected Profile: <strong>{{ currentProfileText }}</strong></span>
+            <span>Selected profile: <strong>{{ currentProfileText }}</strong></span>
           </div>
         </div>
 
-        <!-- Sign In Form -->
         <form class="auth-fields-form" (ngSubmit)="handleLogin()">
-          
-          <!-- Email Field -->
           <div class="form-group">
-            <div class="label-row">
-              <label for="emailInput">Institutional Email</label>
-            </div>
+            <label for="emailInput">Institutional email</label>
             <div class="input-icon-wrap">
               <span class="at-symbol">&#64;</span>
-              <input 
+              <input
                 id="emailInput"
-                type="email" 
-                [(ngModel)]="email" 
+                type="email"
+                [(ngModel)]="email"
                 name="email"
-                required 
+                required
                 placeholder="student@episup.edu"
               />
             </div>
           </div>
 
-          <!-- Password Field -->
           <div class="form-group">
-            <div class="label-row">
-              <label for="passwordInput">Password</label>
-            </div>
+            <label for="passwordInput">Password</label>
             <div class="input-icon-wrap">
               <mat-icon class="field-icon">key</mat-icon>
-              <input 
+              <input
                 id="passwordInput"
-                [type]="showPassword ? 'text' : 'password'" 
-                [(ngModel)]="password" 
+                [type]="showPassword ? 'text' : 'password'"
+                [(ngModel)]="password"
                 name="password"
-                required 
+                required
                 placeholder="••••••••"
               />
-              <button 
-                type="button" 
-                class="eye-toggle" 
+              <button
+                type="button"
+                class="eye-toggle"
                 (click)="showPassword = !showPassword"
                 aria-label="Toggle password visibility"
               >
@@ -243,7 +144,6 @@ import { environment } from '../../../../environments/environment';
             </div>
           </div>
 
-          <!-- Options Row -->
           <div class="remember-row">
             <label class="checkbox-label">
               <input type="checkbox" [(ngModel)]="rememberMe" name="rememberMe" />
@@ -251,517 +151,283 @@ import { environment } from '../../../../environments/environment';
             </label>
           </div>
 
-          <!-- Primary Submit Button -->
           <button type="submit" class="btn-primary w-full submit-cta">
             <span>Sign in to CampusConnect</span>
             <mat-icon>arrow_forward</mat-icon>
           </button>
         </form>
 
-        <!-- Right Panel Footer -->
         <div class="form-footer-info">
           <div class="security-meta">
             <mat-icon>lock_clock</mat-icon>
             <span>Without "Remember this workstation", closing the browser signs you out.</span>
           </div>
-          <div class="support-meta">
-            <span>Need assistance? support&#64;episup.edu</span>
-          </div>
+          <span>Need assistance? <a href="mailto:support&#64;episup.edu">support&#64;episup.edu</a></span>
         </div>
-
       </div>
 
     </div>
   </div>
   `,
   styles: [`
-  .auth-split-wrapper {
+  :host { display: block; color: var(--ink); }
+  .hot { color: var(--hot); font-style: normal; }
+
+  .auth-wrapper {
     min-height: calc(100vh - 120px);
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 30px 20px;
-    background-color: var(--bg-page);
+    padding: 32px 20px;
+    background: var(--bg-page);
   }
 
   .auth-container {
-    max-width: 1100px;
+    max-width: 1160px;
     width: 100%;
-    background: #ffffff;
-    border: 1px solid #e2e8f0;
-    border-radius: 16px;
-    box-shadow: 0 10px 40px rgba(15, 23, 42, 0.08);
+    background: var(--bg-card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
     display: grid;
-    grid-template-columns: 460px 1fr;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
     overflow: hidden;
-
-    @media (max-width: 900px) {
-      grid-template-columns: 1fr;
-    }
   }
 
-  /* Left Brand Panel */
-  .left-brand-panel {
-    background: linear-gradient(145deg, #9E1B32 0%, #7d1426 50%, #4a0d17 100%);
-    color: #ffffff;
-    padding: 36px 32px;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-
-    @media (max-width: 900px) {
-      display: none;
-    }
-  }
-
-  .brand-top-row {
-    display: flex;
-    justify-content: space-between;
-    margin-bottom: 24px;
-
-    .badge-pill {
-      font-family: var(--font-mono);
-      font-size: 0.65rem;
-      font-weight: 700;
-      color: rgba(255, 255, 255, 0.85);
-      background: rgba(0, 0, 0, 0.2);
-      padding: 3px 8px;
-      border-radius: 4px;
-      letter-spacing: 0.04em;
-    }
-  }
-
-  .brand-crest-header {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    margin-bottom: 20px;
-
-    .crest-icon-box {
-      width: 44px;
-      height: 44px;
-    }
-
-    .uni-name {
-      font-family: var(--font-headline);
-      font-size: 1.35rem;
-      font-weight: 800;
-      margin: 0;
-      line-height: 1.1;
-      color: #ffffff;
-    }
-    .ecosystem-tag {
-      font-family: var(--font-mono);
-      font-size: 0.65rem;
-      letter-spacing: 0.06em;
-      color: rgba(255, 255, 255, 0.7);
-    }
-  }
-
-  .brand-quote-box {
-    margin-bottom: 20px;
-
-    .brand-quote {
-      font-family: var(--font-headline);
-      font-size: 1.05rem;
-      font-weight: 700;
-      line-height: 1.4;
-      margin: 0 0 8px 0;
-      color: #ffffff;
-      padding: 0;
-      border: none;
-    }
-
-    .brand-mission {
-      font-size: 0.8rem;
-      line-height: 1.45;
-      color: rgba(255, 255, 255, 0.8);
-      margin: 0;
-    }
-  }
-
-  .campus-photo-card {
+  /* Poster panel */
+  .poster-panel {
     position: relative;
-    border-radius: 10px;
+    min-height: 560px;
+    background: #2a1218;
     overflow: hidden;
-    height: 140px;
-    margin-bottom: 20px;
-    border: 1px solid rgba(255, 255, 255, 0.15);
-
-    .campus-img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-    }
-
-    .photo-overlay-info {
-      position: absolute;
-      inset: 0;
-      background: linear-gradient(to top, rgba(15, 23, 42, 0.85) 0%, transparent 60%);
-      padding: 10px 12px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-
-      .net-status-dot {
-        align-self: flex-end;
-        font-family: var(--font-mono);
-        font-size: 0.65rem;
-        font-weight: 600;
-        background: rgba(16, 185, 129, 0.9);
-        color: #ffffff;
-        padding: 2px 7px;
-        border-radius: 4px;
-      }
-
-      .photo-captions {
-        strong { display: block; font-size: 0.775rem; color: #ffffff; }
-        span { font-size: 0.6875rem; color: rgba(255, 255, 255, 0.75); }
-      }
-    }
   }
-
-  .brand-features-row {
+  .poster-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .poster-scrim {
+    position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(18,11,13,.15) 20%, rgba(18,11,13,.92));
+  }
+  .poster-content {
+    position: relative;
+    height: 100%;
+    padding: 28px;
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    justify-content: space-between;
+  }
+  .ay-pill {
+    align-self: flex-start;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--ink);
+    background: rgba(18, 11, 13, .7);
+    border: 1px solid var(--line);
+    padding: 4px 10px;
+    border-radius: 999px;
+  }
+  .poster-kicker { margin: 0 0 10px; font-size: 0.875rem; color: var(--ink); }
+  .poster-title {
+    font-family: var(--font-display);
+    font-weight: 800;
+    text-transform: uppercase;
+    line-height: .86;
+    font-size: clamp(48px, 5vw, 72px);
+    color: var(--ink);
+    margin: 0 0 16px;
+  }
+  .poster-mission { margin: 0 0 18px; font-size: 0.9375rem; line-height: 1.5; color: var(--ink); }
+  .poster-features {
+    list-style: none; margin: 0; padding: 14px 0 0;
+    border-top: 1px solid var(--line);
+    display: flex; flex-direction: column; gap: 10px;
+    li { display: flex; align-items: center; gap: 10px; font-size: 0.875rem; color: var(--ink); }
+    mat-icon { font-size: 18px; width: 18px; height: 18px; color: var(--hot); }
+  }
+
+  /* Form panel */
+  .form-panel {
+    padding: 36px 44px;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .form-tabs {
+    display: flex;
+    gap: 22px;
     margin-bottom: 24px;
+    border-bottom: 1px solid var(--line);
 
-    .feat-box {
-      background: rgba(0, 0, 0, 0.15);
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      border-radius: 8px;
-      padding: 10px 12px;
-
-      .feat-title {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        margin-bottom: 2px;
-        mat-icon { font-size: 16px; width: 16px; height: 16px; color: #fca5a5; }
-        strong { font-size: 0.775rem; color: #ffffff; }
-      }
-
-      p {
-        font-size: 0.7rem;
-        color: rgba(255, 255, 255, 0.75);
-        margin: 0;
-        line-height: 1.35;
-      }
-    }
-  }
-
-  .brand-footer-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    font-size: 0.6875rem;
-    font-family: var(--font-mono);
-    color: rgba(255, 255, 255, 0.6);
-    border-top: 1px solid rgba(255, 255, 255, 0.15);
-    padding-top: 14px;
-  }
-
-  /* Right Form Panel */
-  .right-form-panel {
-    padding: 36px 40px;
-    display: flex;
-    flex-direction: column;
-
-    @media (max-width: 600px) {
-      padding: 24px 20px;
-    }
-  }
-
-  .form-panel-top {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 20px;
-
-    .form-tabs {
-      display: flex;
-      background: #f1f5f9;
-      border-radius: 6px;
-      padding: 2px;
-
-      .form-tab-btn {
-        border: none;
-        background: transparent;
-        text-decoration: none;
-        padding: 6px 14px;
-        border-radius: 5px;
-        font-size: 0.8125rem;
-        font-weight: 600;
-        color: #64748b;
-        cursor: pointer;
-
-        &.active {
-          background: #ffffff;
-          color: var(--secondary);
-          box-shadow: 0 1px 2px rgba(0,0,0,0.06);
-        }
-      }
-    }
-
-    .protocol-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      font-family: var(--font-mono);
-      font-size: 0.6875rem;
+    .form-tab {
+      padding: 8px 0 10px;
+      min-height: 32px;
+      font-size: 0.9375rem;
       font-weight: 600;
-      color: var(--primary);
-
-      mat-icon { font-size: 14px; width: 14px; height: 14px; }
+      color: var(--mute);
+      text-decoration: none;
+      border-bottom: 2px solid transparent;
+      margin-bottom: -1px;
+      transition: color .15s ease, border-color .15s ease;
+      &:hover { color: var(--ink); }
+      &.active { color: var(--ink); border-bottom-color: var(--hot); }
     }
   }
 
-  .form-headings {
-    margin-bottom: 20px;
-
-    .welcome-heading {
-      font-family: var(--font-headline);
-      font-size: 1.75rem;
-      font-weight: 800;
-      color: var(--secondary);
-      margin: 0 0 6px 0;
-      letter-spacing: -0.02em;
-    }
-
-    .welcome-sub {
-      font-size: 0.8125rem;
-      color: var(--neutral-600);
-      margin: 0;
-      line-height: 1.45;
-    }
+  .form-headings { margin-bottom: 22px; }
+  .welcome-heading {
+    font-family: var(--font-display);
+    font-weight: 800;
+    text-transform: uppercase;
+    line-height: .86;
+    font-size: clamp(48px, 6vw, 80px);
+    color: var(--ink);
+    margin: 0 0 14px;
   }
+  .welcome-sub { font-size: 0.9375rem; color: var(--mute); margin: 0; line-height: 1.5; max-width: 52ch; }
 
-  /* One-Click Personas */
+  /* Personas */
   .demo-personas-box {
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
-    border-radius: 10px;
+    background: var(--bg-page);
+    border: 1px solid var(--line);
+    border-radius: 12px;
     padding: 14px;
-    margin-bottom: 20px;
+    margin-bottom: 22px;
 
     .demo-box-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 10px;
-
-      .box-label {
-        display: flex;
-        align-items: center;
-        gap: 4px;
-        font-family: var(--font-mono);
-        font-size: 0.7rem;
-        color: var(--secondary);
-        .lightning-icon { font-size: 16px; width: 16px; height: 16px; color: var(--primary); }
-      }
-
-      .pass-hint {
-        font-family: var(--font-mono);
-        font-size: 0.6875rem;
-        color: var(--neutral-500);
-      }
+      display: flex; flex-wrap: wrap; gap: 4px 12px;
+      justify-content: space-between; align-items: center;
+      margin-bottom: 12px;
+      .box-label { font-size: 0.875rem; color: var(--ink); }
+      .pass-hint { font-size: 0.75rem; color: var(--mute); }
     }
 
     .personas-grid {
       display: grid;
-      grid-template-columns: repeat(2, 1fr);
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 8px;
-      margin-bottom: 10px;
-
-      @media (max-width: 500px) {
-        grid-template-columns: 1fr;
-      }
+      margin-bottom: 12px;
+      @media (max-width: 500px) { grid-template-columns: 1fr; }
     }
 
     .persona-btn {
-      background: #ffffff;
-      border: 1px solid #e2e8f0;
-      border-radius: 8px;
-      padding: 8px 10px;
+      background: var(--bg-card);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 10px 12px;
+      min-height: 52px;
       text-align: left;
       cursor: pointer;
-      transition: all 0.15s ease;
+      color: var(--ink);
+      transition: background-color .15s ease, border-color .15s ease;
 
       .persona-top {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        margin-bottom: 2px;
-        mat-icon { font-size: 16px; width: 16px; height: 16px; color: #64748b; }
-        strong { font-size: 0.775rem; color: var(--secondary); }
+        display: flex; align-items: center; gap: 8px; margin-bottom: 2px;
+        mat-icon { font-size: 18px; width: 18px; height: 18px; color: var(--mute); }
+        strong { font-size: 0.875rem; color: var(--ink); }
       }
-
-      .persona-email {
-        font-family: var(--font-mono);
-        font-size: 0.6875rem;
-        color: var(--neutral-500);
-        display: block;
-      }
-
+      .persona-email { font-size: 0.75rem; color: var(--mute); display: block; overflow-wrap: anywhere; }
       .active-badge {
         margin-left: auto;
-        font-family: var(--font-mono);
-        font-size: 0.6rem;
-        font-weight: 700;
-        background: #ffffff;
-        color: var(--primary);
-        padding: 1px 5px;
-        border-radius: 3px;
+        font-size: 0.75rem; font-weight: 600;
+        background: var(--burgundy); color: #fff;
+        padding: 1px 8px; border-radius: 999px;
       }
-
+      &:hover { border-color: var(--hot); }
+      &:focus-visible { outline: 2px solid var(--hot); outline-offset: 2px; }
       &.active {
-        background: var(--primary);
-        border-color: var(--primary);
-
-        .persona-top mat-icon,
-        .persona-top strong,
-        .persona-email {
-          color: #ffffff;
-        }
+        border-color: var(--hot);
+        .persona-top mat-icon { color: var(--hot); }
       }
     }
 
     .selected-profile-bar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 0.725rem;
-      color: var(--neutral-600);
-      border-top: 1px solid #e2e8f0;
-      padding-top: 8px;
-
-      strong { color: var(--secondary); }
-
-      .clearance-pill {
-        font-family: var(--font-mono);
-        font-size: 0.65rem;
-        font-weight: 600;
-        background: #e2e8f0;
-        padding: 1px 6px;
-        border-radius: 3px;
-      }
+      font-size: 0.8125rem;
+      color: var(--mute);
+      border-top: 1px solid var(--line);
+      padding-top: 10px;
+      strong { color: var(--ink); }
     }
   }
 
-  /* Form Fields */
-  .auth-fields-form {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-    margin-bottom: 16px;
-  }
-
+  /* Fields */
+  .auth-fields-form { display: flex; flex-direction: column; gap: 16px; margin-bottom: 8px; }
   .form-group {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-
-    .label-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 0.775rem;
-      font-weight: 600;
-      color: var(--secondary);
-    }
+    display: flex; flex-direction: column; gap: 6px;
+    label { font-size: 0.875rem; font-weight: 600; color: var(--ink); }
 
     .input-icon-wrap {
-      display: flex;
-      align-items: center;
-      background: #ffffff;
-      border: 1px solid #cbd5e1;
-      border-radius: 8px;
-      padding: 8px 12px;
-      gap: 8px;
-      transition: border-color 0.15s ease;
+      display: flex; align-items: center; gap: 10px;
+      background: var(--bg-page);
+      border: 1px solid var(--border-strong, rgba(246,238,236,.28));
+      border-radius: 10px;
+      padding: 0 12px;
+      min-height: 46px;
+      transition: border-color .15s ease;
+      &:focus-within { border-color: var(--hot); }
 
-      &:focus-within {
-        border-color: var(--primary);
-        box-shadow: 0 0 0 2px rgba(158, 27, 50, 0.15);
-      }
-
-      .at-symbol {
-        font-family: var(--font-mono);
-        font-weight: 700;
-        color: #94a3b8;
-      }
-
-      .field-icon {
-        font-size: 18px;
-        color: #94a3b8;
-      }
+      .at-symbol { font-weight: 700; color: var(--mute); }
+      .field-icon { font-size: 18px; width: 18px; height: 18px; color: var(--mute); }
 
       input {
-        border: none;
-        outline: none;
-        flex: 1;
-        font-size: 0.85rem;
-        color: var(--secondary);
+        border: none; outline: none; background: transparent;
+        flex: 1; min-width: 0;
+        font: inherit; font-size: 0.9375rem;
+        color: var(--ink);
+        padding: 10px 0;
+        &::placeholder { color: var(--mute); }
       }
 
       .eye-toggle {
-        border: none;
-        background: transparent;
-        color: #94a3b8;
-        cursor: pointer;
-        padding: 0;
-        display: flex;
-        align-items: center;
-        &:hover { color: var(--secondary); }
-        mat-icon { font-size: 18px; }
+        border: none; background: transparent; color: var(--mute);
+        cursor: pointer; padding: 0; width: 32px; height: 32px;
+        display: flex; align-items: center; justify-content: center;
+        &:hover { color: var(--ink); }
+        &:focus-visible { outline: 2px solid var(--hot); border-radius: 6px; }
+        mat-icon { font-size: 20px; width: 20px; height: 20px; }
       }
     }
   }
 
   .remember-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    font-size: 0.75rem;
-
+    font-size: 0.875rem;
     .checkbox-label {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      color: var(--neutral-600);
-      cursor: pointer;
+      display: flex; align-items: center; gap: 8px; min-height: 32px;
+      color: var(--ink); cursor: pointer;
+      input { accent-color: var(--burgundy); width: 16px; height: 16px; }
     }
   }
 
   .submit-cta {
-    padding: 12px;
-    font-size: 0.875rem;
-    font-weight: 700;
-    margin-top: 6px;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    min-height: 48px; padding: 12px;
+    font-size: 0.9375rem; font-weight: 700;
+    margin-top: 4px;
   }
 
-  /* Footer */
   .form-footer-info {
-    border-top: 1px solid #f1f5f9;
-    margin-top: 20px;
-    padding-top: 14px;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    font-size: 0.7rem;
-    color: var(--neutral-500);
-
+    border-top: 1px solid var(--line);
+    margin-top: 20px; padding-top: 14px;
+    display: flex; flex-direction: column; gap: 6px;
+    font-size: 0.8125rem; color: var(--mute);
     .security-meta {
-      display: flex;
-      align-items: center;
-      gap: 4px;
-      font-family: var(--font-mono);
-      mat-icon { font-size: 14px; width: 14px; height: 14px; }
+      display: flex; align-items: flex-start; gap: 6px;
+      mat-icon { font-size: 16px; width: 16px; height: 16px; flex-shrink: 0; margin-top: 1px; }
     }
+    a { color: var(--ink); text-decoration: underline; text-decoration-color: var(--hot); text-underline-offset: 3px; }
   }
 
   .w-full { width: 100%; }
+
+  @media (max-width: 1000px) {
+    .auth-container { grid-template-columns: 1fr; max-width: 640px; }
+    .poster-panel { display: none; }
+  }
+  @media (max-width: 600px) {
+    .auth-wrapper { padding: 16px 12px; }
+    .form-panel { padding: 24px 18px; }
+    .welcome-heading { font-size: 48px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+  }
   `]
 })
 export class LoginComponent {
@@ -805,6 +471,12 @@ export class LoginComponent {
   }
 
   async handleLogin(): Promise<void> {
+    // The grey "••••••••" in an empty password box is only a placeholder; the server rejects an empty password
+    // as a validation error, so say what is missing instead.
+    if (!this.email.trim() || !this.password) {
+      this.snackBar.open(this.email.trim() ? 'Enter your password' : 'Enter your email', 'OK', { duration: 5000 });
+      return;
+    }
     try {
       await this.auth.login({ email: this.email, password: this.password, rememberMe: this.rememberMe });
     } catch {

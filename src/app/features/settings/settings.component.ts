@@ -238,131 +238,119 @@ import { Notification } from '../../core/models';
   </div>
   `,
   styles: [`
-  .settings-page {
-    max-width: 800px;
-    margin: 0 auto;
-  }
+  :host { display: block; }
+  .settings-page { max-width: 1280px; margin: 0 auto; padding: 32px 0 64px; color: var(--ink); }
 
-  .page-header {
-    margin-bottom: 24px;
-  }
-
+  .page-header { margin-bottom: 24px; }
   .page-header h1 {
-    margin: 0 0 4px;
-    font-size: 1.75rem;
-    font-weight: 700;
+    margin: 0 0 12px; font-family: var(--font-display); font-weight: 800; text-transform: uppercase;
+    line-height: 0.86; font-size: clamp(48px, 7vw, 88px); color: var(--ink);
   }
-
-  .subtitle {
-    margin: 0;
-    color: #6b7280;
-    font-size: 1rem;
-  }
+  .subtitle { margin: 0; color: var(--mute); font-size: 15px; }
 
   .settings-tabs {
-    background: white;
+    --mat-tab-header-active-label-text-color: var(--ink);
+    --mat-tab-header-active-focus-label-text-color: var(--ink);
+    --mat-tab-header-active-hover-label-text-color: var(--ink);
+    --mat-tab-header-inactive-label-text-color: var(--mute);
+    --mat-tab-header-inactive-focus-label-text-color: var(--ink);
+    --mat-tab-header-inactive-hover-label-text-color: var(--ink);
+    --mat-tab-header-divider-color: var(--line);
+    --mat-tab-header-active-ripple-color: var(--hot);
+    --mat-tab-header-inactive-ripple-color: var(--hot);
+    --mdc-tab-indicator-active-indicator-color: var(--hot);
+    --mat-tab-header-label-text-font: 'Figtree', sans-serif;
+    --mat-tab-header-label-text-size: 15px;
+    --mat-tab-header-label-text-weight: 600;
+    background: var(--bg-card);
+    border: 1px solid var(--line);
     border-radius: 12px;
-    box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+    box-shadow: none;
+    overflow: hidden;
   }
+  ::ng-deep .settings-tabs .mat-mdc-tab-header { background: transparent; padding: 0 4px; }
+  ::ng-deep .settings-tabs .mat-mdc-tab { min-width: 0; height: 48px; padding: 0 20px; }
+  ::ng-deep .settings-tabs .mat-mdc-tab-body-wrapper { background: transparent; }
 
-  ::ng-deep .settings-tabs .mat-mdc-tab-header {
-    background: #f9fafb;
-    border-radius: 12px 12px 0 0;
-  }
+  .tab-content { padding: 24px; }
 
-  ::ng-deep .settings-tabs .mat-mdc-tab {
-    min-width: 140px;
-    height: 48px;
-    font-weight: 500;
-  }
-
-  .tab-content {
-    padding: 24px;
-  }
-
-  .settings-form {
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-  }
-
-  .settings-form h3 {
-    margin: 0;
-    font-size: 1.125rem;
-    font-weight: 600;
-    color: #1f2937;
-  }
-
-  .setting-note {
-    margin: 0 0 12px;
-    color: #6b7280;
-    font-size: 0.875rem;
-  }
+  .settings-form { display: flex; flex-direction: column; gap: 16px; max-width: 640px; }
+  .settings-form h3 { margin: 0; font-size: 18px; font-weight: 600; color: var(--ink); }
+  .setting-note { margin: 0 0 12px; color: var(--mute); font-size: 14px; }
 
   .setting-card {
+    --mdc-outlined-card-container-color: transparent;
+    --mdc-outlined-card-outline-color: var(--line);
+    --mdc-outlined-card-container-shape: 12px;
+    --mat-card-subtitle-text-color: var(--mute);
+    background: rgba(246, 238, 236, 0.03);
+    color: var(--ink);
+    border-radius: 12px;
+    box-shadow: none;
     margin-bottom: 8px;
   }
 
-  .setting-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 16px;
+  .setting-row, .setting-actions { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+  .setting-info { flex: 1; min-width: 0; }
+  .setting-info h4, .setting-actions h4 { margin: 0 0 4px; font-size: 16px; font-weight: 600; color: var(--ink); }
+  .setting-info p, .setting-actions p { margin: 0; font-size: 14px; color: var(--mute); }
+
+  .setting-card ::ng-deep .mat-mdc-card-content { padding: 16px; }
+  .setting-card ::ng-deep .mat-mdc-form-field-subscript-wrapper { display: none; }
+  .setting-card {
+    --mat-slide-toggle-selected-track-color: var(--burgundy);
+    --mat-slide-toggle-selected-handle-color: #fff;
+    --mat-slide-toggle-selected-hover-track-color: var(--burgundy);
+    --mat-slide-toggle-selected-focus-track-color: var(--burgundy);
+    --mat-slide-toggle-selected-pressed-track-color: var(--burgundy);
+    --mat-slide-toggle-selected-hover-handle-color: #fff;
+    --mat-slide-toggle-selected-focus-handle-color: #fff;
+    --mat-slide-toggle-selected-pressed-handle-color: #fff;
+    --mat-slide-toggle-unselected-track-color: rgba(246, 238, 236, 0.18);
+    --mat-slide-toggle-unselected-hover-track-color: rgba(246, 238, 236, 0.18);
+    --mat-slide-toggle-unselected-focus-track-color: rgba(246, 238, 236, 0.18);
+    --mat-slide-toggle-unselected-pressed-track-color: rgba(246, 238, 236, 0.18);
+    --mat-slide-toggle-unselected-handle-color: #d9cfcd;
+    --mat-slide-toggle-unselected-hover-handle-color: #fff;
+    --mat-slide-toggle-unselected-focus-handle-color: #fff;
+    --mat-slide-toggle-unselected-pressed-handle-color: #fff;
+    --mat-slide-toggle-unselected-track-outline-color: #8f8281;
   }
 
-  .setting-actions {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 16px;
-  }
+  .full-width { width: 100%; }
+  .form-actions { display: flex; justify-content: flex-end; padding-top: 8px; }
+  .form-actions button { min-width: 180px; min-height: 40px; }
+  .setting-actions button { white-space: nowrap; flex-shrink: 0; }
 
-  .setting-info {
-    flex: 1;
-    min-width: 0;
+  .settings-form ::ng-deep .mat-mdc-raised-button.mat-primary:not(:disabled) {
+    --mdc-protected-button-container-color: var(--burgundy);
+    --mdc-protected-button-label-text-color: #fff;
+    --mat-protected-button-container-color: var(--burgundy);
+    --mat-protected-button-label-text-color: #fff;
+    background-color: var(--burgundy); color: #fff; box-shadow: none;
   }
-
-  .setting-info h4 {
-    margin: 0 0 4px;
-    font-size: 0.9375rem;
-    font-weight: 600;
-    color: #1f2937;
+  .settings-form ::ng-deep .mat-mdc-raised-button.mat-primary:disabled { opacity: 0.55; }
+  .settings-form ::ng-deep .mat-mdc-outlined-button {
+    --mdc-outlined-button-label-text-color: var(--ink);
+    --mdc-outlined-button-outline-color: var(--hot);
+    --mat-outlined-button-label-text-color: var(--ink);
+    --mat-outlined-button-outline-color: var(--hot);
+    border-width: 1.5px; min-height: 40px;
   }
-
-  .setting-info p {
-    margin: 0;
-    font-size: 0.8125rem;
-    color: #6b7280;
+  .settings-form ::ng-deep .mat-mdc-outlined-button.mat-warn {
+    --mdc-outlined-button-label-text-color: #ff8a8a;
+    --mdc-outlined-button-outline-color: #ff8a8a;
+    --mat-outlined-button-label-text-color: #ff8a8a;
+    --mat-outlined-button-outline-color: #ff8a8a;
   }
-
-  .full-width {
-    width: 100%;
-  }
-
-  .form-actions {
-    display: flex;
-    justify-content: flex-end;
-    padding-top: 8px;
-  }
-
-  .form-actions button {
-    min-width: 180px;
-  }
+  ::ng-deep .settings-form .mat-divider { border-top-color: var(--line); }
 
   @media (max-width: 640px) {
-    .tab-content {
-      padding: 16px;
-    }
-
-    .setting-row {
-      flex-direction: column;
-      align-items: flex-start;
-    }
-
-    .setting-row mat-slide-toggle,
-    .setting-row mat-form-field {
-      width: 100%;
-    }
+    .settings-page { padding: 24px 16px 48px; }
+    .tab-content { padding: 16px; }
+    .setting-row, .setting-actions { flex-direction: column; align-items: flex-start; }
+    .setting-row mat-form-field { width: 100%; }
+    .form-actions button { width: 100%; }
   }
   `],
 })

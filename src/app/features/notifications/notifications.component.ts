@@ -36,14 +36,14 @@ import { Notification, NotificationType } from '../../core/models';
   <div class="notifications-page">
     <header class="page-header">
       <div>
-        <h1>Notifications</h1>
+        <h1>Your<br><em>notifications</em></h1>
         <p class="subtitle">Stay updated with what's happening</p>
       </div>
       <div class="header-actions">
         @if (notificationService.unreadCount() > 0) {
           <button mat-raised-button color="primary" (click)="markAllRead()">
             <mat-icon>done_all</mat-icon>
-            Mark All Read
+            Mark all read
           </button>
         }
       </div>
@@ -69,7 +69,7 @@ import { Notification, NotificationType } from '../../core/models';
                   role="button"
                   tabindex="0"
                 >
-                  <div class="notification-icon" [style.background-color]="getColor(notif.type)">
+                  <div class="notification-icon" [class.hot]="notif.type === 'event_cancelled'">
                     <mat-icon>{{ getIcon(notif.type) }}</mat-icon>
                   </div>
                   <div class="notification-content">
@@ -82,7 +82,7 @@ import { Notification, NotificationType } from '../../core/models';
                     <p class="notification-message">{{ notif.message }}</p>
                     <div class="notification-meta">
                       <span>{{ formatTime(notif.createdAt) }}</span>
-                      <span class="type-badge" [style.background-color]="getColor(notif.type)">
+                      <span class="type-badge" [class.hot]="notif.type === 'event_cancelled'">
                         {{ getTypeLabel(notif.type) }}
                       </span>
                     </div>
@@ -109,7 +109,7 @@ import { Notification, NotificationType } from '../../core/models';
                 <div class="empty-state">
                   <mat-icon>notifications_none</mat-icon>
                   <h3>No notifications</h3>
-                  <p>You're all caught up!</p>
+                  <p>You're all caught up.</p>
                 </div>
               }
             </div>
@@ -141,7 +141,7 @@ import { Notification, NotificationType } from '../../core/models';
                 role="button"
                 tabindex="0"
               >
-                <div class="notification-icon" [style.background-color]="getColor(notif.type)">
+                <div class="notification-icon" [class.hot]="notif.type === 'event_cancelled'">
                   <mat-icon>{{ getIcon(notif.type) }}</mat-icon>
                 </div>
                 <div class="notification-content">
@@ -152,7 +152,7 @@ import { Notification, NotificationType } from '../../core/models';
                   <p class="notification-message">{{ notif.message }}</p>
                   <div class="notification-meta">
                     <span>{{ formatTime(notif.createdAt) }}</span>
-                    <span class="type-badge" [style.background-color]="getColor(notif.type)">
+                    <span class="type-badge" [class.hot]="notif.type === 'event_cancelled'">
                       {{ getTypeLabel(notif.type) }}
                     </span>
                   </div>
@@ -167,7 +167,7 @@ import { Notification, NotificationType } from '../../core/models';
               <div class="empty-state">
                 <mat-icon>notifications_active</mat-icon>
                 <h3>No unread notifications</h3>
-                <p>You're all caught up!</p>
+                <p>You're all caught up.</p>
               </div>
             }
           </div>
@@ -177,223 +177,65 @@ import { Notification, NotificationType } from '../../core/models';
   </div>
   `,
   styles: [`
-  .notifications-page {
-    max-width: 800px;
-    margin: 0 auto;
-  }
-
-  .page-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    gap: 24px;
-    margin-bottom: 24px;
-    flex-wrap: wrap;
-  }
-
+  :host { display: block; font-family: var(--font-body); }
+  .notifications-page { max-width: 840px; margin: 0 auto; padding: 24px 24px 64px; color: var(--ink); }
+  .page-header { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; margin-bottom: 24px; flex-wrap: wrap; }
   .page-header h1 {
-    margin: 0 0 4px;
-    font-size: 1.75rem;
-    font-weight: 700;
+    margin: 0 0 12px; font-family: var(--font-display); font-weight: 800; text-transform: uppercase;
+    line-height: 0.86; font-size: clamp(48px, 7vw, 88px); color: var(--ink);
   }
+  .page-header h1 em { font-style: normal; color: var(--hot); }
+  .subtitle { margin: 0; color: var(--mute); font-size: 15px; }
+  .page-header button { min-height: 40px; }
 
-  .subtitle {
-    margin: 0;
-    color: #6b7280;
-    font-size: 1rem;
-  }
-
-  .notifications-tabs {
-    background: white;
-    border-radius: 12px;
-    box-shadow: 0 2px 8px rgba(0,0,0,0.06);
-  }
-
-  ::ng-deep .notifications-tabs .mat-mdc-tab-header {
-    background: #f9fafb;
-    border-radius: 12px 12px 0 0;
-  }
-
-  ::ng-deep .notifications-tabs .mat-mdc-tab {
-    min-width: 160px;
-    height: 48px;
-    font-weight: 500;
-  }
-
-  .tab-content {
-    padding: 16px;
-  }
-
-  .notifications-list {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
+  .notifications-tabs { background: var(--bg-card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  ::ng-deep .notifications-tabs .mat-mdc-tab-header { background: transparent; border-bottom: 1px solid var(--line); }
+  ::ng-deep .notifications-tabs .mat-mdc-tab { min-width: 140px; height: 48px; font-weight: 600; }
+  ::ng-deep .notifications-tabs .mat-mdc-tab .mdc-tab__text-label { color: var(--mute); }
+  ::ng-deep .notifications-tabs .mat-mdc-tab.mdc-tab--active .mdc-tab__text-label { color: var(--ink); }
+  ::ng-deep .notifications-tabs .mdc-tab-indicator__content--underline { border-color: var(--hot) !important; }
+  .tab-content { padding: 16px; }
+  .notifications-list { display: flex; flex-direction: column; gap: 8px; }
 
   .notification-item {
-    display: flex;
-    align-items: flex-start;
-    gap: 12px;
-    padding: 16px;
-    border-radius: 12px;
-    background: white;
-    box-shadow: 0 1px 4px rgba(0,0,0,0.04);
-    border: 1px solid #f3f4f6;
-    transition: all 0.2s;
-    cursor: pointer;
+    display: flex; align-items: flex-start; gap: 12px; padding: 16px; cursor: pointer;
+    border-radius: 12px; background: var(--bg-page); border: 1px solid var(--line); border-left: 3px solid var(--line);
+    transition: border-color 0.2s;
   }
-
-  .notification-item:hover {
-    box-shadow: 0 4px 12px rgba(0,0,0,0.08);
-    border-color: #e5e7eb;
-  }
-
-  .notification-item.unread {
-    background: #fef2f1;
-    border-color: #fecaca;
-  }
+  .notification-item:hover { border-color: var(--hot); }
+  .notification-item.unread { border-left-color: #9E1B32; background: var(--bg-card); }
+  .notification-item:focus-visible { outline: 2px solid var(--hot); outline-offset: 2px; }
 
   .notification-icon {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 44px;
-    height: 44px;
-    border-radius: 12px;
-    color: white;
-    flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; flex-shrink: 0;
+    border-radius: 8px; border: 1px solid var(--line); color: var(--mute);
   }
+  .notification-icon.hot { border-color: var(--hot); color: var(--hot); }
+  .notification-icon mat-icon { font-size: 22px; width: 22px; height: 22px; }
+  .notification-content { flex: 1; min-width: 0; }
+  .notification-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 4px; }
+  .notification-header h3 { margin: 0; font-size: 16px; font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+  .unread-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--hot); flex-shrink: 0; margin-top: 7px; }
+  .notification-message { margin: 0 0 8px; font-size: 14px; color: var(--mute); line-height: 1.5; overflow-wrap: anywhere; }
+  .notification-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; color: var(--mute); }
+  .type-badge { display: inline-block; padding: 1px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; border: 1px solid var(--line); color: var(--mute); }
+  .type-badge.hot { border-color: var(--hot); color: var(--hot); }
+  .notification-actions { flex-shrink: 0; }
+  .notification-actions button { color: var(--mute); }
+  .notification-actions button:hover { color: var(--ink); }
 
-  .notification-icon mat-icon {
-    font-size: 22px;
-    width: 22px;
-    height: 22px;
-  }
+  .empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 64px 24px; text-align: center; color: var(--mute); }
+  .empty-state mat-icon { font-size: 48px; width: 48px; height: 48px; margin-bottom: 12px; }
+  .empty-state h3 { margin: 0 0 8px; font-size: 18px; color: var(--ink); }
+  .empty-state p { margin: 0; }
+  .loading-state { display: flex; flex-direction: column; align-items: center; padding: 64px; gap: 16px; color: var(--mute); }
+  mat-paginator { background: transparent; }
 
-  .notification-content {
-    flex: 1;
-    min-width: 0;
-  }
-
-  .notification-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    gap: 12px;
-    margin-bottom: 6px;
-  }
-
-  .notification-header h3 {
-    margin: 0;
-    font-size: 1rem;
-    font-weight: 600;
-    color: #1f2937;
-  }
-
-  .unread-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: #BA342E;
-    flex-shrink: 0;
-    margin-top: 4px;
-  }
-
-  .notification-message {
-    margin: 0 0 8px;
-    font-size: 0.875rem;
-    color: #4b5563;
-    line-height: 1.5;
-  }
-
-  .notification-meta {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    font-size: 0.75rem;
-    color: #9ca3af;
-  }
-
-  .type-badge {
-    display: inline-block;
-    padding: 2px 8px;
-    border-radius: 10px;
-    font-size: 0.625rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: white;
-  }
-
-  .notification-actions {
-    flex-shrink: 0;
-  }
-
-  .notification-actions button {
-    color: #9ca3af;
-  }
-
-  .notification-actions button:hover {
-    background: #f3f4f6;
-    color: #374151;
-  }
-
-  .empty-state {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: 64px 32px;
-    text-align: center;
-    color: #9ca3af;
-  }
-
-  .empty-state mat-icon {
-    font-size: 64px;
-    width: 64px;
-    height: 64px;
-    margin-bottom: 16px;
-    opacity: 0.5;
-  }
-
-  .empty-state h3 {
-    margin: 0 0 8px;
-    font-size: 1.125rem;
-    color: #374151;
-  }
-
-  .empty-state p {
-    margin: 0;
-    font-size: 0.875rem;
-  }
-
-  .loading-state {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: 64px;
-    gap: 16px;
-    color: #6b7280;
-  }
-
+  @media (prefers-reduced-motion: reduce) { .notification-item { transition: none; } }
   @media (max-width: 640px) {
-    .tab-content {
-      padding: 12px;
-    }
-
-    .notification-item {
-      padding: 12px;
-    }
-
-    .notification-icon {
-      width: 40px;
-      height: 40px;
-    }
-
-    .notification-header h3 {
-      font-size: 0.9375rem;
-    }
+    .notifications-page { padding: 16px 16px 48px; }
+    .tab-content { padding: 12px; }
+    .notification-item { padding: 12px; }
   }
   `],
 })
@@ -510,14 +352,14 @@ export class NotificationsComponent implements OnInit {
 
   getTypeLabel(type: NotificationType): string {
     const labels: Record<NotificationType, string> = {
-      event_registration: 'Event Registration',
-      event_reminder: 'Event Reminder',
-      event_cancelled: 'Event Cancelled',
-      event_updated: 'Event Updated',
-      club_invitation: 'Club Invitation',
-      club_announcement: 'Club Announcement',
+      event_registration: 'Event registration',
+      event_reminder: 'Event reminder',
+      event_cancelled: 'Event cancelled',
+      event_updated: 'Event updated',
+      club_invitation: 'Club invitation',
+      club_announcement: 'Club announcement',
       announcement_published: 'Announcement',
-      waitlist_promoted: 'Waitlist Promoted',
+      waitlist_promoted: 'Waitlist promoted',
       system: 'System',
     };
     return labels[type];

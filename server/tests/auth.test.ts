@@ -322,6 +322,20 @@ describe('auth', () => {
     expect(patched.body.user.preferences).toBeUndefined();
   });
 
+  it('PATCH /api/auth/profile accepts an uploaded image data URL and rejects other schemes', async () => {
+    await makeUser();
+    const { agent, res } = await login('someone@episup.edu');
+    const hdr = { Authorization: `Bearer ${res.body.accessToken}` };
+    const dataUrl = `data:image/jpeg;base64,${'A'.repeat(30_000)}`;
+    const ok = await agent.patch('/api/auth/profile').set(hdr).send({ avatarUrl: dataUrl });
+    expect(ok.status).toBe(200);
+    expect(ok.body.user.avatarUrl).toBe(dataUrl);
+    const bad = await agent.patch('/api/auth/profile').set(hdr).send({ avatarUrl: 'javascript:alert(1)' });
+    expect(bad.status).toBe(400);
+    const svg = await agent.patch('/api/auth/profile').set(hdr).send({ avatarUrl: 'data:image/svg+xml;base64,AAAA' });
+    expect(svg.status).toBe(400);
+  });
+
   it('DELETE /api/auth/account returns 409 SOLE_PRESIDENT naming the clubs when the user is the only president of one', async () => {
     const user = await makeUser();
     await makeClub('Robotics', user._id);

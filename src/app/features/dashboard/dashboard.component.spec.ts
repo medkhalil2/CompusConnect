@@ -134,7 +134,7 @@ describe('DashboardComponent', () => {
 
   it('renders the signed-in user data rather than literals', () => {
     const text = el.textContent ?? '';
-    expect(text).toContain('Welcome back, Ada');
+    expect(text).toContain('Ada, you have 1 event scheduled this week');
     expect(text).toContain('Robotics Night');
     expect(text).toContain('TKT-77');
     expect(text).toContain('Chess Club');
@@ -146,6 +146,27 @@ describe('DashboardComponent', () => {
     for (const invented of ['REG-8921', 'Priya', 'BioTech', 'Episup Central Sync', 'Week 6 of 16']) {
       expect(text).not.toContain(invented);
     }
+  });
+
+  it('the Cancel button on a registered poster withdraws that registration', () => {
+    const cancel = el.querySelector<HTMLButtonElement>('.registered-event-item button');
+    expect(cancel?.getAttribute('aria-label')).toBe('Cancel registration for Robotics Night');
+
+    cancel!.click();
+
+    expect(eventService.cancelRegistration).toHaveBeenCalledWith('e1');
+  });
+
+  it('marks a waitlisted registration as waitlisted, not confirmed', () => {
+    (eventService['getUserRegistration'] as jest.Mock).mockReturnValue({
+      id: 'r', eventId: 'e1', userId: 'u1', status: 'waitlisted', waitlistPosition: 2, registeredAt: new Date(),
+    });
+    registrations.set([...registrations()]);
+    fixture.detectChanges();
+
+    const stamp = el.querySelector('.registered-event-item .stamp')?.textContent ?? '';
+    expect(stamp).toContain('Waitlisted #2');
+    expect(stamp).not.toContain('Confirmed');
   });
 
   it('does not recommend a club the user already belongs to', () => {
